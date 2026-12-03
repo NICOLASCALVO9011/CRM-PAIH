@@ -139,6 +139,20 @@ tbody tr.link:hover td { background: #f6f9fc; }
 .timeline li { border-left: 3px solid var(--line); padding: 0 0 0 10px; font-size: .84rem; }
 .timeline li.propuesta { border-left-color: var(--teal); } .timeline li.etapa { border-left-color: var(--m-fact); } .timeline li.nota { border-left-color: var(--m-adm); }
 .timeline small { color: var(--muted); display: block; }
+.timeline li.actividad { border-left-color: var(--c, var(--teal)); }
+.timeline li.actividad .act { font-weight: 600; display: block; }
+.timeline li.actividad .act span { color: var(--c, var(--teal)); }
+.opciones { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.opciones legend { font-size: .82rem; color: var(--muted); margin-bottom: 4px; padding: 0; }
+.opcion { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: .82rem; cursor: pointer; }
+.opcion input { margin: 0; accent-color: var(--c); }
+.opcion.activa { border-color: var(--c); color: var(--c); font-weight: 600; }
+.proximo { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.proximo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.atajos { display: flex; flex-wrap: wrap; gap: 6px; }
+.atajos button { padding: 3px 10px; font-size: .8rem; }
+.atajos button.activo { border-color: var(--teal); color: var(--teal); font-weight: 600; }
+select.posponer { width: auto; padding: 0 4px; font-size: .76rem; height: auto; border: none; background: transparent; color: var(--muted); cursor: pointer; }
 
 /* Ficha de datos */
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: .86rem; }

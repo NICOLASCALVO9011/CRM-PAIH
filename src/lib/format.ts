@@ -1,4 +1,4 @@
-import type { Etapa, EstadoCliente, EstadoPropuesta, Tarea, Entidad } from "./types";
+import type { Canal, Etapa, EstadoCliente, EstadoPropuesta, ResultadoActividad, Tarea, Entidad } from "./types";
 
 export const ETAPAS: { id: Etapa; nombre: string; prob: number; color: string }[] = [
   { id: "prospecto", nombre: "Prospecto", prob: 10, color: "var(--muted)" },
@@ -68,12 +68,38 @@ export const ROLES_COMPRA: Record<string, string> = {
 };
 export const TIPOS_TAREA: Record<Tarea["tipo"], string> = {
   llamada: "Llamada",
+  visita: "Visita",
   correo: "Correo",
+  whatsapp: "WhatsApp",
   reunion: "Reunión",
   demo: "Demo",
   propuesta: "Propuesta",
   otro: "Otro",
 };
+
+/** Cómo fue el contacto en una actividad. */
+export const CANALES: Record<Canal, string> = {
+  llamada: "Llamada",
+  visita: "Visita presencial",
+  reunion: "Reunión virtual",
+  correo: "Correo",
+  whatsapp: "WhatsApp",
+  demo: "Demo del tablero",
+  otro: "Otro",
+};
+
+/** Resultado de una actividad, del mejor al peor. */
+export const RESULTADOS: Record<ResultadoActividad, { nombre: string; color: string }> = {
+  avanza: { nombre: "Avanzó: hay un acuerdo", color: "var(--m-rad)" },
+  interesado: { nombre: "Interesado, sin compromiso", color: "var(--teal)" },
+  objecion: { nombre: "Puso una objeción", color: "var(--warn)" },
+  sin_respuesta: { nombre: "No se logró contactar", color: "var(--muted)" },
+  no_interesado: { nombre: "No está interesado", color: "var(--bad)" },
+};
+
+/** Canal sugerido para la actividad que cumple una tarea de cierto tipo. */
+export const canalDeTarea = (tipo: Tarea["tipo"]): Canal =>
+  tipo === "propuesta" ? "correo" : tipo === "otro" ? "llamada" : tipo;
 
 export const cop = (n: number | null | undefined) => "$ " + Math.round(Number(n) || 0).toLocaleString("es-CO");
 export const copCorto = (n: number) => {

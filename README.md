@@ -16,9 +16,9 @@ registro en una base de datos compartida, en lugar del navegador.
 | **Inicio** | Valor mensual en juego y ponderado, ganadas del mes, tareas vencidas y de la semana, propuestas por aprobar. |
 | **Embudo** | Tablero por etapa: Prospecto → Primer contacto → Demo del tablero → Propuesta enviada → Negociación → Ganada / Perdida. Se arrastra o se cambia con el selector. Al marcar perdida pide el motivo. |
 | **Entidades** | Clínicas, hospitales e IPS con NIT, tipo, complejidad, sedes y camas. Contactos con su rol en la compra; uno se marca como **gerente** y la propuesta sale a su nombre y cargo. |
-| **Oportunidad** | Datos, propuestas con sus versiones, tareas y el historial con notas. Botón para abrir el cotizador. |
+| **Oportunidad** | Datos, propuestas con sus versiones, tareas y el historial con notas y actividades. **Registrar actividad** guarda una llamada, visita, correo, WhatsApp, reunión o demo con quién se habló y el resultado, y agenda el próximo paso. Botón para abrir el cotizador. |
 | **Propuestas** | Control de todas las propuestas: pendientes de aprobación, aprobadas sin enviar, enviadas, aceptadas, no aceptadas y rechazadas. |
-| **Tareas** | Vencidas, de hoy y próximas, por responsable. |
+| **Tareas** | Vencidas, de hoy y próximas, por responsable. Al marcar hecha una tarea de una oportunidad se registra el resultado y el próximo paso. Se pueden posponer en un clic. |
 | **Configuración** | Equipo y roles, prefijo del consecutivo, días de seguimiento, y paquetes y tarifas del cotizador. |
 
 ### Flujo de una propuesta
@@ -32,6 +32,13 @@ registro en una base de datos compartida, en lugar del navegador.
 7. **Aceptada** pasa la oportunidad a *Ganada* y la entidad a *Cliente activo*.
 
 Si una oportunidad abierta pasa 15 días sin actividad (configurable), aparece sola una tarea para retomar el contacto.
+
+### Próximo paso obligatorio
+
+Toda oportunidad abierta debe tener al menos una tarea pendiente. Al crear una oportunidad se pide el primer
+paso; al registrar una actividad o cumplir la última tarea pendiente, el CRM no deja guardar sin agendar el
+siguiente (la base de datos lo exige). Las oportunidades que quedan sin próximo paso (por ejemplo, las
+importadas de Excel) aparecen en **Inicio › Sin próximo paso** y con un aviso en la oportunidad.
 
 ### Roles
 
@@ -55,7 +62,8 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20261206000100_versiones_aprobadas.sql`](supabase/migrations/20261206000100_versiones_aprobadas.sql),
    [`20261206000200_responsable_oportunidad.sql`](supabase/migrations/20261206000200_responsable_oportunidad.sql) y
    [`20261207000000_seguridad.sql`](supabase/migrations/20261207000000_seguridad.sql) y
-   [`20261208000000_avisos.sql`](supabase/migrations/20261208000000_avisos.sql).
+   [`20261208000000_avisos.sql`](supabase/migrations/20261208000000_avisos.sql) y
+   [`20261209000000_actividades.sql`](supabase/migrations/20261209000000_actividades.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -210,12 +218,14 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20261207000000_seguridad.sql \
                -f supabase/tests/stub_avisos.sql \
                -f supabase/migrations/20261208000000_avisos.sql \
+               -f supabase/migrations/20261209000000_actividades.sql \
                -f supabase/tests/flujo.sql \
                -f supabase/tests/seguridad.sql \
-               -f supabase/tests/avisos.sql
+               -f supabase/tests/avisos.sql \
+               -f supabase/tests/actividades.sql
 ```
 
-Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK` y `AVISOS OK`. `avisos.sql` prueba el formulario de contacto
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK` y `ACTIVIDADES OK`. `avisos.sql` prueba el formulario de contacto
 (sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
 de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.

@@ -354,8 +354,12 @@ export function OportunidadForm({
     cierre_estimado: oportunidad?.cierre_estimado ?? "",
     motivo_perdida: oportunidad?.motivo_perdida ?? "",
     responsable_id: oportunidad?.responsable_id ?? session?.user.id ?? null,
+    paso_titulo: "Primer contacto con el gerente",
+    paso_tipo: "llamada" as Tarea["tipo"],
+    paso_vence: hoy(),
   };
   const f = useForm(base, abierto);
+  const pidePrimerPaso = !oportunidad && !etapaFinal(f.v.etapa);
   useEffect(() => {
     if (!abierto || entidadId || oportunidad) return;
     supabase
@@ -368,6 +372,8 @@ export function OportunidadForm({
   const enviar = async () => {
     if (!f.v.titulo.trim()) return f.setError("Escriba un nombre para la oportunidad.");
     if (f.v.etapa === "perdida" && !f.v.motivo_perdida) return f.setError("Elija el motivo de pérdida.");
+    if (pidePrimerPaso && !f.v.paso_titulo.trim()) return f.setError("Escriba el primer paso: toda oportunidad abierta debe tener una tarea pendiente.");
+    if (pidePrimerPaso && (!f.v.paso_vence || f.v.paso_vence < hoy())) return f.setError("El primer paso necesita una fecha de hoy en adelante.");
     f.setOcupado(true);
     let entidad_id = f.v.entidad_id;
     if (!oportunidad && !entidadId && entidad_id === "__nueva") {
@@ -404,9 +410,28 @@ export function OportunidadForm({
       ? supabase.from("oportunidades").update(datos).eq("id", oportunidad.id).select("*, entidades(id,nombre,ciudad)").single()
       : supabase.from("oportunidades").insert(datos).select("*, entidades(id,nombre,ciudad)").single();
     const { data, error } = await q;
+    if (error) {
+      f.setOcupado(false);
+      return f.setError(errorText(error));
+    }
+    const nueva = data as Oportunidad;
+    if (pidePrimerPaso) {
+      const { error: e2 } = await supabase.from("tareas").insert({
+        oportunidad_id: nueva.id,
+        entidad_id: nueva.entidad_id,
+        titulo: f.v.paso_titulo.trim(),
+        tipo: f.v.paso_tipo,
+        vence: f.v.paso_vence,
+        responsable_id: nueva.responsable_id,
+      });
+      if (e2) {
+        f.setOcupado(false);
+        // La oportunidad ya quedó creada: se avisa y se abre igual para agendar desde allí.
+        alert("La oportunidad se creó, pero no pude agendar el primer paso: " + errorText(e2) + ". Agéndelo desde la oportunidad.");
+      }
+    }
     f.setOcupado(false);
-    if (error) return f.setError(errorText(error));
-    onGuardado(data as Oportunidad);
+    onGuardado(nueva);
   };
 
   return (
@@ -492,6 +517,34 @@ export function OportunidadForm({
           )}
         </label>
       </div>
+      {pidePrimerPaso && (
+        <div className="proximo">
+          <div className="proximo-head">
+            <b>Primer paso</b>
+            <span className="note">Obligatorio: toda oportunidad abierta debe tener una tarea pendiente.</span>
+          </div>
+          <label>
+            Qué sigue
+            <input value={f.v.paso_titulo} onChange={(e) => f.set("paso_titulo", e.target.value)} maxLength={300} />
+          </label>
+          <div className="row">
+            <label className="grow">
+              Tipo
+              <select value={f.v.paso_tipo} onChange={(e) => f.set("paso_tipo", e.target.value as Tarea["tipo"])}>
+                {Object.entries(TIPOS_TAREA).map(([k, t]) => (
+                  <option key={k} value={k}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grow">
+              Fecha
+              <input type="date" value={f.v.paso_vence} min={hoy()} onChange={(e) => f.set("paso_vence", e.target.value)} />
+            </label>
+          </div>
+        </div>
+      )}
       <p className="note">El valor mensual se actualiza solo cuando se envía una propuesta desde el cotizador.</p>
     </Modal>
   );

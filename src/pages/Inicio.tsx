@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
-import { cop, copCorto, fechaHora, hoy, sumarDias } from "../lib/format";
+import { cop, copCorto, diasDesde, etapa as etapaDe, fechaHora, hoy, sumarDias } from "../lib/format";
 import type { Oportunidad, Propuesta, Tarea } from "../lib/types";
 import { Cargando, ErrorBox, Panel, Pill } from "../components/ui";
 import { TaskList } from "../components/TaskList";
@@ -36,6 +36,16 @@ export default function Inicio() {
       .lte("vence", sumarDias(hoy(), 7))
       .order("vence")
       .limit(60);
+    if (soloMias && perfil) q = q.eq("responsable_id", perfil.id);
+    return q;
+  }, [soloMias, perfil?.id]);
+  // Oportunidades abiertas sin ninguna tarea pendiente: las que se pueden olvidar.
+  const sinPaso = useQuery(() => {
+    let q = supabase
+      .from("oportunidades_sin_proximo_paso")
+      .select("id,titulo,etapa,responsable_id,actualizado_en,entidades(nombre)")
+      .order("actualizado_en")
+      .limit(30);
     if (soloMias && perfil) q = q.eq("responsable_id", perfil.id);
     return q;
   }, [soloMias, perfil?.id]);
@@ -111,11 +121,12 @@ export default function Inicio() {
           }
         >
           <ErrorBox error={tareas.error} reintentar={tareas.reload} />
-          {tareas.loading && !tareas.data ? <Cargando /> : <TaskList tareas={ts} onCambio={tareas.reload} vacio="No hay tareas vencidas ni para los próximos 7 días." />}
+          {tareas.loading && !tareas.data ? <Cargando /> : <TaskList tareas={ts} onCambio={() => { tareas.reload(); sinPaso.reload(); }} vacio="No hay tareas vencidas ni para los próximos 7 días." />}
           <Link to="/tareas" className="note">Ver todas las tareas</Link>
         </Panel>
 
         <div className="stack">
+          <SinProximoPaso filas={(sinPaso.data as SinPaso[] | null) ?? []} cargando={sinPaso.loading && !sinPaso.data} error={sinPaso.error} soloMias={soloMias} nombre={nombre} />
           {puedeAprobar && (
             <Panel titulo={`Por aprobar (${porAprobar.length})`} color="fact">
               {porAprobar.length ? (
@@ -167,5 +178,48 @@ export default function Inicio() {
       </div>
       <TareaForm abierto={nueva} onCerrar={() => setNueva(false)} onGuardado={() => { setNueva(false); tareas.reload(); }} />
     </>
+  );
+}
+
+type SinPaso = Pick<Oportunidad, "id" | "titulo" | "etapa" | "responsable_id" | "actualizado_en"> & { entidades: { nombre: string } | null };
+
+/** Oportunidades abiertas sin tarea pendiente, de la más antigua a la más reciente. */
+function SinProximoPaso({
+  filas,
+  cargando,
+  error,
+  soloMias,
+  nombre,
+}: {
+  filas: SinPaso[];
+  cargando: boolean;
+  error: string;
+  soloMias: boolean;
+  nombre: (id: string | null) => string;
+}) {
+  if (cargando) return null;
+  if (!filas.length && !error) return null;
+  return (
+    <Panel titulo={`Sin próximo paso (${filas.length})`} color="fact">
+      <ErrorBox error={error} />
+      <p className="note" style={{ marginTop: 0 }}>Oportunidades abiertas sin ninguna tarea pendiente. Registre la última actividad o agende el siguiente paso.</p>
+      <ul className="tasks">
+        {filas.map((o) => (
+          <li key={o.id}>
+            <div className="tt">
+              <b>
+                <Link to={`/oportunidades/${o.id}`}>{o.entidades?.nombre ?? o.titulo}</Link>
+              </b>
+              <div className="meta">
+                <span>{o.titulo}</span>
+                <span>{etapaDe(o.etapa).nombre}</span>
+                <span>Sin movimiento hace {diasDesde(o.actualizado_en)} días</span>
+                {!soloMias && <span>{nombre(o.responsable_id)}</span>}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
