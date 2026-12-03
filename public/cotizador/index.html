@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cotizador PAIH</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: navy brand header like the PAIH dashboards, entity bar, users | quote columns, then the generated proposal as a document. Single light theme on purpose: it matches the dashboards and the printed proposal. */
+:root{
+  color-scheme:light;
+  --bg:#eef3f9; --surface:#ffffff; --fg:#14243a; --muted:#5a6a80; --line:#d5deea; --chip:#eef2f7;
+  --navy:#1b3358; --navy-2:#24467a; --teal:#1f9aa0; --green:#4c9a3a;
+  --m-fact:#a9782e; --m-rad:#2e8b45; --m-glo:#b23a3a; --m-prod:#b8436e; --m-inv:#2f6fd0; --m-fin:#1b3358; --m-asis:#1f9aa0; --m-adm:#6b5aa6;
+  --warn:#a3520b; --warn-soft:#fdf0e3; --ok-soft:#e4f3f3;
+  --display:"Montserrat",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:14px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--navy)}
+.inner{max-width:1240px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.brand{background:var(--navy);color:#fff;margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px)}
+.brand .inner{display:flex;align-items:center;gap:16px;padding-block:14px}
+.brand img{width:58px;height:auto;flex:none}
+.brand h1{font-family:var(--display);font-size:1.35rem;margin:0;color:#fff;text-wrap:balance}
+.brand p{margin:2px 0 0;color:#c9d6ea;font-size:.88rem}
+.brand p b{color:#fff}
+.stripe{height:4px;background:linear-gradient(90deg,var(--m-fact) 0 20%,var(--m-rad) 20% 40%,var(--m-glo) 40% 60%,var(--m-prod) 60% 80%,var(--m-inv) 80%)}
+main.inner{padding-block:20px 48px;display:flex;flex-direction:column;gap:20px}
+h2,h3{font-family:var(--display);text-wrap:balance;margin:0;color:var(--navy)}
+h2{font-size:1.05rem} h3{font-size:.9rem}
+.lead{margin:0;color:var(--muted);max-width:75ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}
+.panel>.head{color:#fff;padding:10px 16px;font-family:var(--display);font-weight:700;font-size:.98rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.panel>.body{padding:16px;display:flex;flex-direction:column;gap:14px}
+.h-navy{background:var(--navy)} .h-teal{background:var(--teal)} .h-fact{background:var(--m-fact)} .h-rad{background:var(--m-rad)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--muted);font-weight:500}
+input,select,textarea{font:inherit;color:var(--fg);background:#f6f9fc;border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-width:0}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.field-grow{flex:1 1 220px}
+.check{flex-direction:row;align-items:center;gap:6px;color:var(--fg);font-size:.85rem}
+button{font:inherit;font-weight:600;border-radius:6px;padding:8px 12px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--navy)}
+.head button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.4);color:#fff;padding:5px 10px}
+button.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+button.navy{background:var(--navy);border-color:var(--navy);color:#fff}
+button.ghost{border-color:transparent;background:transparent;color:var(--muted);padding:4px 6px}
+button.ghost:hover{color:var(--m-glo)}
+.tablebox{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%}
+.users{min-width:660px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--chip);font-weight:600}
+td input,td select{width:100%;padding:5px 7px}
+tr:last-child td{border-bottom:none}
+.note{font-size:.8rem;color:var(--muted);margin:0}
+.badge{display:inline-flex;align-items:center;background:var(--ok-soft);color:var(--navy);font-weight:700;border-radius:999px;padding:3px 12px;font-size:.82rem;border:1px solid var(--teal)}
+.warnbox{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:8px 10px;font-size:.82rem}
+.money{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lines{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.lines li{display:flex;justify-content:space-between;gap:12px}
+.lines li span:first-child{color:var(--muted)}
+.total{border-top:2px solid var(--navy);padding-top:10px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.total strong{font-family:var(--display);font-size:1.35rem;color:var(--navy)}
+.areas{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--chip);border-radius:6px;padding:3px 8px;font-size:.8rem}
+details summary{cursor:pointer;font-weight:600;color:var(--navy)}
+.rates label{justify-content:space-between}
+.rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
+.pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.pk div{border:1px solid var(--line);border-top:4px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.8rem}
+.pk div.on{border-color:var(--teal);border-top-color:var(--teal);background:var(--ok-soft)}
+.pk b{display:block;color:var(--navy);font-family:var(--display)}
+textarea{width:100%;min-height:90px;font-family:var(--mono);font-size:.8rem}
+.toast{font-size:.8rem;color:var(--teal);min-height:1.2em}
+
+/* Proposal document */
+.doc{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;color:#1d2a3c}
+.doc-cover{background:var(--navy);color:#fff;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center;padding:22px 28px}
+.doc-cover .t{font-family:var(--display);font-size:1.5rem;font-weight:800;margin:0;color:#fff}
+.doc-cover .s{color:#c9d6ea;margin:4px 0 0}
+.doc-cover dl{display:grid;grid-template-columns:auto auto;gap:2px 14px;margin:0;font-size:.85rem}
+.doc-cover dt{color:#c9d6ea} .doc-cover dd{margin:0;font-weight:600}
+.doc-state{display:inline-block;margin-top:8px;font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:4px;background:#fff;color:var(--navy)}
+.doc-state.draft{background:#f0c66b;color:#4a3200}
+.doc-body{padding:24px 28px;display:flex;flex-direction:column;gap:22px;max-width:900px}
+.doc-logo{display:flex;justify-content:center}
+.doc-logo img{width:min(340px,100%);height:auto}
+.doc h4{font-family:var(--display);color:var(--navy);font-size:1rem;margin:0 0 8px;padding-bottom:4px;border-bottom:2px solid var(--teal)}
+.doc p{margin:0 0 8px;max-width:75ch}
+.mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.mod{border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:.8rem}
+.mod b{display:block;color:#fff;padding:5px 10px;font-family:var(--display)}
+.mod span{display:block;padding:6px 10px;color:#3a4a60}
+.mod.opt{border-style:dashed;border-color:#9aa6b5}
+.mod .up{color:var(--navy);font-weight:600;border-top:1px dashed var(--line);margin-top:2px}
+.doc table th{background:var(--navy);color:#fff}
+.doc table td.r,.doc table th.r{text-align:right}
+.doc tfoot td{font-weight:700;background:var(--ok-soft)}
+.doc ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.doc ul li{position:relative;padding-left:24px;max-width:75ch}
+.doc ul li::before{content:"";position:absolute;left:5px;top:.5em;width:8px;height:8px;background:var(--teal);transform:rotate(45deg);border-radius:1px}
+.doc ul li:nth-child(4n+2)::before{background:var(--m-rad)} .doc ul li:nth-child(4n+3)::before{background:var(--m-fact)} .doc ul li:nth-child(4n+4)::before{background:var(--navy)}
+.tabs{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.tabs .inner{display:flex;gap:4px;overflow-x:auto}
+.tabs a{display:inline-flex;align-items:center;gap:6px;padding:12px 14px;color:var(--muted);font-weight:600;text-decoration:none;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs a[aria-current="page"]{color:var(--navy);border-bottom-color:var(--teal)}
+.tabs a:focus-visible{outline:2px solid var(--teal)}
+.count{background:var(--m-glo);color:#fff;border-radius:999px;font-size:.72rem;padding:1px 7px}
+.statusbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:.78rem;font-weight:700;border:1px solid}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.st-borrador{color:#5a6a80;background:#eef2f7;border-color:#cdd6e2}
+.st-pendiente{color:#8a5a00;background:#fff4dc;border-color:#f0c66b}
+.st-aprobada{color:#1e6b33;background:#e5f4ea;border-color:#8cc79e}
+.st-rechazada{color:#9b2c2c;background:#fbe9e9;border-color:#e3a1a1}
+.st-modificada{color:#6b4fa0;background:#f1ecfa;border-color:#c4b2e6}
+.reg td{vertical-align:top}
+.reg .act{display:flex;gap:6px;flex-wrap:wrap}
+.reg .act button{padding:4px 9px;font-size:.8rem}
+.approve-box{display:flex;flex-wrap:wrap;gap:8px;align-items:end;background:var(--chip);border-radius:8px;padding:10px;margin-top:8px}
+.hist{font-size:.75rem;color:var(--muted);margin:4px 0 0;padding:0;list-style:none}
+button:disabled{opacity:.5;cursor:not-allowed}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:20px}
+.sign div{border-top:1px solid #8796ab;padding-top:6px;font-size:.82rem;color:#3a4a60}
+@media (max-width:600px){.sign{grid-template-columns:1fr}.doc-body,.doc-cover{padding-left:16px;padding-right:16px}}
+@media print{
+  body{background:#fff}
+  .brand,.no-print,#app,.tabs,.statusbar{display:none!important}
+  main.inner{padding:0}
+  .doc{border:none;border-radius:0}
+  .doc-cover,.doc table th,.mod b,.doc tfoot td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+@media (prefers-reduced-motion:no-preference){button{transition:background .15s,border-color .15s}}
+</style>
+<style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+</head>
+<body>
+
+
+<header class="brand">
+  <div class="inner">
+    <img src="data:image/webp;base64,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" alt="Logo PAIH">
+    <div>
+      <h1>PAIH · Cotizador de analítica hospitalaria</h1>
+      <p>Transformando datos hospitalarios en decisiones <b>a un clic</b></p>
+    </div>
+  </div>
+  <div class="stripe"></div>
+</header>
+<nav class="tabs" aria-label="Secciones">
+  <div class="inner">
+    <a href="#cotizar" data-view="cotizar">Cotizar</a>
+    <a href="#propuestas" data-view="propuestas">Propuestas <span class="count" id="pend-count" hidden></span></a>
+    <a href="#configuracion" data-view="configuracion">Configuración</a>
+  </div>
+</nav>
+
+<main class="inner">
+ <div id="view-cotizar" style="display:flex;flex-direction:column;gap:20px">
+  <div id="app" style="display:flex;flex-direction:column;gap:20px">
+    <p class="lead">Registre quiénes usarán los tableros en la entidad. El cotizador sugiere el paquete según las áreas, suma usuarios adicionales y licencias de Power BI, y al final arma la propuesta comercial con esos datos. Las filas que aparecen al abrir son un ejemplo.</p>
+
+    <section class="panel" aria-labelledby="ent-h">
+      <div class="head h-navy" id="ent-h">Entidad</div>
+      <div class="body">
+        <div class="row">
+          <label class="field-grow">Nombre de la entidad<input id="ent-name" value="Clínica de ejemplo S.A.S."></label>
+          <label>NIT<input id="ent-nit" value="900.000.000-0" style="width:140px"></label>
+          <label>Ciudad<input id="ent-city" value="Bogotá D.C." style="width:140px"></label>
+          <label>Tipo<select id="ent-type"><option value="privada">Clínica privada</option><option value="ese">ESE pública</option></select></label>
+          <label>Complejidad<select id="ent-level"><option>Baja</option><option selected>Mediana</option><option>Alta</option></select></label>
+          <label>Sedes<input id="ent-sites" type="number" min="1" value="1" style="width:76px"></label>
+        </div>
+        <div class="row">
+          <label class="field-grow">Nombre del gerente<input id="ent-manager" value="Dr(a). Nombre Apellido"></label>
+          <label>Cargo<input id="ent-manager-role" value="Gerente general" style="width:170px"></label>
+          <label class="field-grow">Elaborada por<input id="seller" value="Equipo comercial PAIH"></label>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="panel" aria-labelledby="users-h">
+        <div class="head h-rad"><span id="users-h">Usuarios que usarán PAIH</span>
+          <span class="row" style="gap:8px"><button id="add">Agregar usuario</button><button id="clear">Vaciar lista</button></span></div>
+        <div class="body">
+          <div class="tablebox">
+            <table class="users">
+              <thead><tr><th style="width:24%">Nombre</th><th style="width:20%">Cargo</th><th style="width:26%">Área</th><th style="width:16%">Acceso</th><th style="width:10%">Licencia propia</th><th></th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <p class="note"><b>Consulta</b> ve los tableros. <b>Analista</b> además filtra a fondo, exporta y pide páginas nuevas. Marque <b>Licencia propia</b> si la persona ya tiene Power BI Pro pagado por la entidad.</p>
+          <details>
+            <summary>Cargar varios usuarios desde Excel</summary>
+            <p class="note">Copie desde Excel cuatro columnas en este orden y péguelas aquí: Nombre, Cargo, Área, Acceso. Si el área no coincide con la lista, se asigna Gerencia.</p>
+            <textarea id="paste" placeholder="Ana Pérez	Jefe de cartera	Cartera	Analista"></textarea>
+            <div class="row"><button id="import">Agregar a la lista</button><label class="check"><input type="checkbox" id="replace"> Reemplazar la lista actual</label></div>
+            <div class="toast" id="import-msg" role="status"></div>
+          </details>
+        </div>
+      </section>
+
+      <aside class="panel" aria-labelledby="q-h">
+        <div class="head h-fact" id="q-h">Cálculo</div>
+        <div class="body">
+          <div><span class="badge" id="pkg-badge">Paquete</span></div>
+          <p class="note" id="pkg-why"></p>
+          <div class="areas" id="area-chips"></div>
+          <div class="warnbox" id="warn" hidden></div>
+          <h3>Pago único</h3>
+          <ul class="lines" id="once"></ul>
+          <h3>Mensual</h3>
+          <ul class="lines" id="monthly"></ul>
+          <div class="row">
+            <label class="check"><input type="checkbox" id="annual" checked> Contrato anual (descuento en mensualidad)</label>
+            <label class="check"><input type="checkbox" id="pilot"> Piloto (descuento en implementación)</label>
+            <label class="check"><input type="checkbox" id="resell" checked> PAIH factura las licencias Power BI</label>
+            <label class="check"><input type="checkbox" id="iva"> Mostrar con IVA 19 %</label>
+          </div>
+          <div class="total"><span>Total primer año</span><strong class="money" id="y1"></strong></div>
+          <p class="note" id="y1-detail"></p>
+          <button type="button" class="ghost" id="goto-doc" style="color:var(--teal);align-self:flex-start;padding:0">Ver la propuesta generada ↓</button>
+        </div>
+      </aside>
+    </div>
+
+  </div>
+
+  <section id="propuesta" aria-label="Propuesta comercial generada">
+    <div class="statusbar">
+      <div class="row" style="gap:10px;align-items:center">
+        <h2 style="margin:0">Propuesta <span id="cur-num">sin consecutivo</span></h2>
+        <span class="pill st-borrador" id="cur-state">Borrador</span>
+      </div>
+      <div class="row" style="gap:8px">
+        <button id="new-prop">Nueva propuesta</button>
+        <button class="navy" id="send">Enviar a aprobación</button>
+      </div>
+      <p class="note" id="cur-note" style="flex-basis:100%"></p>
+    </div>
+    <div class="row no-print" style="justify-content:flex-end;margin-bottom:10px;gap:8px">
+      <button class="primary" id="word">Descargar en Word</button>
+      <button id="copy">Copiar texto</button>
+      <button class="navy" id="print" hidden>Imprimir o guardar PDF</button>
+    </div>
+    <p class="toast no-print" id="copy-msg" role="status"></p>
+    <textarea id="copy-fallback" class="no-print" hidden readonly></textarea>
+    <article class="doc" id="doc"></article>
+  </section>
+ </div>
+
+ <div id="view-propuestas" hidden style="display:flex;flex-direction:column;gap:20px">
+  <section class="panel">
+    <div class="head h-navy">Registro de propuestas
+      <label class="check" style="color:#fff">Estado
+        <select id="reg-filter" style="background:#fff;color:var(--fg)"><option value="">Todas</option><option value="pendiente">Pendientes</option><option value="aprobada">Aprobadas</option><option value="rechazada">Rechazadas</option></select></label></div>
+    <div class="body">
+      <p class="note">Cada propuesta recibe un consecutivo al enviarse a aprobación. El director comercial la aprueba o la rechaza con su código. Solo las aprobadas se descargan en Word o PDF. Si una propuesta aprobada se modifica, vuelve a aprobación como una nueva versión con el mismo consecutivo.</p>
+      <div class="tablebox"><table class="reg" style="min-width:820px">
+        <thead><tr><th>Consecutivo</th><th>Entidad</th><th>Paquete</th><th>Total año 1</th><th>Actualizada</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <tbody id="reg-rows"></tbody>
+      </table></div>
+      <p class="warnbox">Fase 1: el registro, el consecutivo y las aprobaciones se guardan en este navegador. Para que el director apruebe desde su propio equipo hay que pasar a la fase 2 del roadmap (base de datos compartida e inicio de sesión).</p>
+      <div class="row"><button id="export-reg">Copiar registro (CSV)</button><span class="toast" id="reg-msg" role="status"></span></div>
+    </div>
+  </section>
+ </div>
+
+ <div id="view-configuracion" hidden style="display:flex;flex-direction:column;gap:20px">
+  <section class="panel">
+    <div class="head h-teal">Aprobación y consecutivos</div>
+    <div class="body">
+      <div class="row">
+        <label class="field-grow">Director comercial<input id="cfg-director" value="Director comercial PAIH"></label>
+        <label class="field-grow">Cargo<input id="cfg-director-role" value="Director comercial"></label>
+        <label>Código de aprobación<input id="cfg-pin" type="password" autocomplete="new-password" placeholder="Defina un código" style="width:170px"></label>
+      </div>
+      <div class="row">
+        <label>Prefijo del consecutivo<input id="cfg-prefix" value="PAIH-2026-" style="width:150px"></label>
+        <label>Siguiente número<input id="cfg-next" type="number" min="1" value="1" style="width:110px"></label>
+        <p class="note" style="flex:1 1 260px">Ejemplo del próximo consecutivo: <b id="cfg-preview"></b></p>
+      </div>
+      <p class="note">El código lo debe conocer solo el director comercial. En esta fase protege contra aprobaciones por error, no contra alguien que tenga acceso a este computador.</p>
+    </div>
+  </section>
+    <section class="panel" aria-labelledby="pk-h">
+      <div class="head h-navy" id="pk-h">Paquetes y reglas</div>
+      <div class="body">
+        <div class="pk" id="pk-cards"></div>
+        <p class="note">El paquete sale de las áreas de los usuarios: solo áreas del ciclo de ingreso da Esencial; si aparece Cartera, Financiera, Tesorería, Presupuesto o Inventario sube a Profesional; si aparece un área asistencial, de talento humano o contratación sube a Integral. Con más de una sede se suma el valor por sede adicional.</p>
+
+      </div>
+    </section>
+  <section class="panel">
+    <div class="head h-fact">Tarifas y condiciones (COP, antes de IVA)</div>
+    <div class="body">
+      <div class="rates" id="rates"></div>
+      <div class="row"><button id="reset-rates">Volver a las tarifas de referencia</button></div>
+    </div>
+  </section>
+ </div>
+</main>
+
+<script>
+const AREAS = {
+  "Gerencia":"base","Facturación":"esencial","Radicación y glosas":"esencial","Auditoría de cuentas":"esencial","Producción / estadística":"esencial",
+  "Cartera":"profesional","Financiera / contabilidad":"profesional","Tesorería":"profesional","Presupuesto":"profesional","Inventario y farmacia":"profesional",
+  "Asistencial / médica":"integral","Enfermería":"integral","Citas y consulta externa":"integral","Urgencias / triage":"integral","Cirugía":"integral","Talento humano / nómina":"integral","Contratación":"integral"
+};
+const TIER_ORDER={esencial:1,profesional:2,integral:3};
+const MODULES=[
+  {n:"Facturación",c:"--m-fact",t:"esencial",d:"Facturación ejecutiva, snapshot, producción por usuario, servicios sin facturar"},
+  {n:"Radicación",c:"--m-rad",t:"esencial",d:"Envío, radicación por entidad, oportunidad de radicación"},
+  {n:"Glosas",c:"--m-glo",t:"esencial",d:"Semáforo de glosas, trámites cosecha, gestión de trámites, explorador"},
+  {n:"Producción",c:"--m-prod",t:"esencial",d:"Resumen, top 10, RIPS, detalle y plan / contrato"},
+  {n:"Financieros",c:"--m-fin",t:"profesional",d:"Cartera por edades, SIHO, pasivos, NIIF, tesorería, conciliaciones, presupuesto"},
+  {n:"Inventario",c:"--m-inv",t:"profesional",d:"Existencias, vencimientos, remisiones, órdenes de compra, consumos, farmacia"},
+  {n:"Asistenciales",c:"--m-asis",t:"integral",d:"Citas, ingresos y egresos, estancia, triage, cirugías, interconsultas, historia clínica, rutas integrales"},
+  {n:"Administrativos",c:"--m-adm",t:"integral",d:"Contratos y su ejecución, PBS, cubrimientos, nómina y provisiones"}
+];
+const PKG = [
+  {id:"esencial",name:"Esencial · Ciclo de ingreso",short:"Esencial",desc:"Facturación, radicación, glosas y producción",weeks:4},
+  {id:"profesional",name:"Profesional",short:"Profesional",desc:"Esencial + financieros (cartera, NIIF, tesorería, presupuesto) e inventario",weeks:6},
+  {id:"integral",name:"Integral",short:"Integral",desc:"Las 164 páginas, incluidas asistenciales y administrativas",weeks:8}
+];
+const DEFAULT_RATES = {
+  impl_esencial:4000000, impl_profesional:7000000, impl_integral:12000000,
+  mes_esencial:900000, mes_profesional:1600000, mes_integral:2500000,
+  usu_esencial:10, usu_profesional:20, usu_integral:35,
+  usuario_extra:40000, sede_impl:2000000, sede_mes:400000,
+  licencia_pro:49000, margen_licencia:15, desc_anual:10, desc_piloto:30,
+  horas_esencial:4, horas_profesional:8, horas_integral:16, hora_extra:120000,
+  anticipo:50, vigencia_dias:30
+};
+const RATE_LABELS = {
+  impl_esencial:"Implementación Esencial",impl_profesional:"Implementación Profesional",impl_integral:"Implementación Integral",
+  mes_esencial:"Mensualidad Esencial",mes_profesional:"Mensualidad Profesional",mes_integral:"Mensualidad Integral",
+  usu_esencial:"Usuarios incluidos Esencial",usu_profesional:"Usuarios incluidos Profesional",usu_integral:"Usuarios incluidos Integral",
+  usuario_extra:"Usuario adicional al mes",sede_impl:"Implementación por sede adicional",sede_mes:"Mensualidad por sede adicional",
+  licencia_pro:"Power BI Pro por usuario al mes",margen_licencia:"Margen sobre licencias (%)",desc_anual:"Descuento contrato anual (%)",desc_piloto:"Descuento piloto en implementación (%)",
+  horas_esencial:"Horas de acompañamiento al mes · Esencial",horas_profesional:"Horas de acompañamiento al mes · Profesional",horas_integral:"Horas de acompañamiento al mes · Integral",hora_extra:"Hora adicional de acompañamiento",
+  anticipo:"Anticipo de implementación (%)",vigencia_dias:"Vigencia de la propuesta (días)"
+};
+const SAMPLE = [
+  ["Ejemplo · Gerente general","Gerente","Gerencia","Consulta",false],
+  ["Ejemplo · Subgerente financiero","Subgerente","Financiera / contabilidad","Analista",false],
+  ["Ejemplo · Jefe de facturación","Jefe","Facturación","Analista",false],
+  ["Ejemplo · Coordinador de glosas","Coordinador","Radicación y glosas","Analista",false],
+  ["Ejemplo · Profesional de cartera","Profesional","Cartera","Consulta",false],
+  ["Ejemplo · Auditor médico","Auditor","Auditoría de cuentas","Consulta",true],
+  ["Ejemplo · Estadístico","Profesional","Producción / estadística","Analista",false]
+];
+const store = {
+  get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+let rates = Object.assign({}, DEFAULT_RATES, store.get("paih-rates-v3")||{});
+let users = store.get("paih-users") || SAMPLE.map(r=>({name:r[0],role:r[1],area:r[2],access:r[3],own:r[4]}));
+const $ = id => document.getElementById(id);
+const fmt = n => "$ " + Math.round(n).toLocaleString("es-CO");
+const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ENT_FIELDS=["ent-name","ent-nit","ent-city","ent-type","ent-level","ent-sites","ent-manager","ent-manager-role","seller"];
+const CHECKS=["annual","pilot","resell","iva"];
+
+const saved = store.get("paih-entity");
+if(saved){ for(const k of ENT_FIELDS) if(saved[k]!=null) $(k).value=saved[k];
+  for(const k of CHECKS) if(saved[k]!=null) $(k).checked=saved[k]; }
+
+function areaOptions(sel){return Object.keys(AREAS).map(a=>`<option${a===sel?" selected":""}>${esc(a)}</option>`).join("")}
+function renderRows(){
+  $("rows").innerHTML = users.map((u,i)=>`<tr>
+    <td><input id="n${i}" data-i="${i}" data-k="name" value="${esc(u.name)}" aria-label="Nombre"></td>
+    <td><input id="r${i}" data-i="${i}" data-k="role" value="${esc(u.role)}" aria-label="Cargo"></td>
+    <td><select id="a${i}" data-i="${i}" data-k="area" aria-label="Área">${areaOptions(u.area)}</select></td>
+    <td><select id="x${i}" data-i="${i}" data-k="access" aria-label="Acceso"><option${u.access==="Consulta"?" selected":""}>Consulta</option><option${u.access==="Analista"?" selected":""}>Analista</option></select></td>
+    <td style="text-align:center"><input id="o${i}" type="checkbox" data-i="${i}" data-k="own" ${u.own?"checked":""} aria-label="Licencia propia"></td>
+    <td><button class="ghost" data-del="${i}" aria-label="Quitar usuario">Quitar</button></td></tr>`).join("") ||
+    `<tr><td colspan="6" class="note" style="padding:14px">Aún no hay usuarios. Use «Agregar usuario» o pegue la lista desde Excel.</td></tr>`;
+}
+$("rows").addEventListener("input",e=>{const t=e.target,i=t.dataset.i; if(i==null)return; users[i][t.dataset.k]= t.type==="checkbox"?t.checked:t.value; calc();});
+$("rows").addEventListener("click",e=>{const d=e.target.dataset.del; if(d!=null){users.splice(+d,1);renderRows();calc();}});
+$("add").onclick=()=>{users.push({name:"",role:"",area:"Gerencia",access:"Consulta",own:false});renderRows();calc();$("n"+(users.length-1)).focus();};
+let clearArmed=false;
+$("clear").onclick=()=>{ if(!clearArmed){clearArmed=true;$("clear").textContent="¿Seguro? Pulse otra vez";setTimeout(()=>{clearArmed=false;$("clear").textContent="Vaciar lista"},3000);return;}
+  users=[];clearArmed=false;$("clear").textContent="Vaciar lista";renderRows();calc();};
+
+$("import").onclick=()=>{
+  const lines=$("paste").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const areaKeys=Object.keys(AREAS); const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+  const added=lines.map(l=>{const c=l.split(/\t|;|,/).map(s=>s.trim());
+    const area=areaKeys.find(a=>norm(a)===norm(c[2]||""))||areaKeys.find(a=>c[2]&&norm(a).includes(norm(c[2])))||"Gerencia";
+    return {name:c[0]||"",role:c[1]||"",area,access:/anal/i.test(c[3]||"")?"Analista":"Consulta",own:false};});
+  if(!added.length){$("import-msg").textContent="No encontré filas. Pegue al menos una línea con el nombre.";return;}
+  users=$("replace").checked?added:users.concat(added); $("paste").value="";
+  $("import-msg").textContent=`Se agregaron ${added.length} usuarios.`; renderRows(); calc();
+};
+
+function renderRates(){
+  $("rates").innerHTML=Object.keys(DEFAULT_RATES).map(k=>`<label>${RATE_LABELS[k]}<input id="rate-${k}" type="number" min="0" step="any" data-rate="${k}" value="${rates[k]}"></label>`).join("");
+}
+$("rates").addEventListener("input",e=>{const k=e.target.dataset.rate; if(!k)return; rates[k]=+e.target.value||0; store.set("paih-rates-v3",rates); calc();});
+$("reset-rates").onclick=()=>{rates=Object.assign({},DEFAULT_RATES);store.set("paih-rates-v3",rates);renderRates();calc();};
+
+const today=new Date();
+const fmtDate=d=>d.toLocaleDateString("es-CO",{day:"numeric",month:"long",year:"numeric"});
+// ---- Configuración, consecutivos y aprobaciones (fase 1: en este navegador) ----
+const CFG_DEFAULT={director:"Director comercial PAIH",directorRole:"Director comercial",pin:"",prefix:"PAIH-"+today.getFullYear()+"-",next:1};
+let cfg=Object.assign({},CFG_DEFAULT,store.get("paih-config")||{});
+let reg=store.get("paih-proposals")||[];
+let currentId=store.get("paih-current")||null;
+const CFG_MAP={"cfg-director":"director","cfg-director-role":"directorRole","cfg-pin":"pin","cfg-prefix":"prefix","cfg-next":"next"};
+for(const [id,k] of Object.entries(CFG_MAP)) $(id).value=cfg[k];
+const nextNum=()=>cfg.prefix+String(Math.max(1,+cfg.next||1)).padStart(4,"0");
+function cfgPreview(){$("cfg-preview").textContent=nextNum();}
+for(const [id,k] of Object.entries(CFG_MAP)) $(id).addEventListener("input",()=>{cfg[k]=k==="next"?Math.max(1,+$(id).value||1):$(id).value;store.set("paih-config",cfg);cfgPreview();calc();});
+cfgPreview();
+const saveReg=()=>{store.set("paih-proposals",reg);store.set("paih-current",currentId);};
+const cur=()=>reg.find(r=>r.id===currentId)||null;
+function snapshot(){const ent={};ENT_FIELDS.forEach(k=>ent[k]=$(k).value);CHECKS.forEach(k=>ent[k]=$(k).checked);return {ent,users:JSON.parse(JSON.stringify(users)),rates:Object.assign({},rates)};}
+const sameSnap=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function curState(){const r=cur(); if(!r) return "borrador"; if(!sameSnap(r.snap,snapshot())) return "modificada"; return r.status;}
+const STATE_TXT={borrador:"Borrador",pendiente:"Pendiente de aprobación",aprobada:"Aprobada",rechazada:"Rechazada",modificada:"Modificada sin aprobar"};
+const canExport=()=>curState()==="aprobada";
+const docNo=()=>{const r=cur();return r?`${r.num}${r.version>1?" v"+r.version:""}`:"Borrador sin consecutivo";};
+const stamp=d=>new Date(d).toLocaleString("es-CO",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+function updateStatus(){
+  const st=curState(), r=cur();
+  $("cur-num").textContent=r?docNo():"sin consecutivo";
+  $("cur-state").className="pill st-"+st; $("cur-state").textContent=STATE_TXT[st];
+  const notes={borrador:"Cuando la propuesta esté lista, envíela a aprobación para asignarle el consecutivo.",
+    pendiente:`Esperando aprobación de ${cfg.director}. Mientras tanto no se puede descargar.`,
+    aprobada:r&&r.approvedAt?`Aprobada por ${r.approvedBy} el ${stamp(r.approvedAt)}; ya puede descargarla y enviarla al cliente.`:"",
+    rechazada:r?`Rechazada${r.comment?": «"+r.comment+"»":""}. Ajuste la propuesta y envíela de nuevo.`:"",
+    modificada:"Cambió datos después del último envío. Envíela otra vez a aprobación; se guarda como nueva versión del mismo consecutivo."};
+  $("cur-note").textContent=notes[st];
+  $("send").textContent=r?(st==="pendiente"?"Ya está en aprobación":"Enviar nueva versión a aprobación"):"Enviar a aprobación";
+  $("send").disabled=st==="pendiente"||st==="aprobada"||!users.length;
+  $("word").disabled=!canExport(); $("print").disabled=!canExport();
+  $("word").title=$("print").title=canExport()?"":"Disponible cuando el director comercial apruebe la propuesta";
+  const pend=reg.filter(x=>x.status==="pendiente").length;
+  $("pend-count").hidden=!pend; $("pend-count").textContent=pend;
+}
+$("send").onclick=()=>{
+  const now=new Date().toISOString(), q=last; let r=cur();
+  const sum={pkg:q.P.short,y1:q.y1,iva:q.iva,entity:$("ent-name").value};
+  if(!r){ r={id:"p"+Date.now(),num:nextNum(),version:1,created:now,history:[]}; cfg.next=(+cfg.next||1)+1; store.set("paih-config",cfg); $("cfg-next").value=cfg.next; cfgPreview(); reg.unshift(r); currentId=r.id; }
+  else r.version+=1;
+  Object.assign(r,{snap:snapshot(),sum,status:"pendiente",updated:now,approvedAt:null,approvedBy:null,comment:""});
+  r.history.push({at:now,action:`Enviada a aprobación (versión ${r.version})`,by:$("seller").value});
+  saveReg(); calc(); renderReg();
+  $("copy-msg").textContent=`Propuesta ${r.num} enviada a aprobación. El director la aprueba en la pestaña Propuestas.`;
+};
+$("new-prop").onclick=()=>{currentId=null;saveReg();users=[];renderRows();
+  ["ent-name","ent-nit","ent-city","ent-manager"].forEach(k=>$(k).value="");$("ent-sites").value=1;calc();$("ent-name").focus();
+  $("copy-msg").textContent="Nueva propuesta en blanco. Llene la entidad y los usuarios.";};
+function openProp(id){const r=reg.find(x=>x.id===id); if(!r) return;
+  currentId=id; users=JSON.parse(JSON.stringify(r.snap.users));
+  ENT_FIELDS.forEach(k=>{if(r.snap.ent[k]!=null)$(k).value=r.snap.ent[k]}); CHECKS.forEach(k=>{if(r.snap.ent[k]!=null)$(k).checked=r.snap.ent[k]});
+  if(!sameSnap(r.snap.rates,rates)){rates=Object.assign({},rates,r.snap.rates);store.set("paih-rates-v3",rates);renderRates();}
+  saveReg(); renderRows(); calc(); location.hash="cotizar";}
+let openBox=null;
+function renderReg(){
+  const f=$("reg-filter").value; const rows=reg.filter(r=>!f||r.status===f);
+  $("reg-rows").innerHTML=rows.map(r=>`<tr>
+    <td><b>${esc(r.num)}</b>${r.version>1?` <span class="note">v${r.version}</span>`:""}</td>
+    <td>${esc(r.sum.entity)}</td><td>${esc(r.sum.pkg)}</td><td class="money">${fmt(r.sum.y1)}${r.sum.iva?"":" + IVA"}</td>
+    <td>${stamp(r.updated)}</td>
+    <td><span class="pill st-${r.status}">${STATE_TXT[r.status]}</span>
+      <ul class="hist">${r.history.slice(-3).map(h=>`<li>${stamp(h.at)} · ${esc(h.action)}${h.by?" · "+esc(h.by):""}</li>`).join("")}</ul></td>
+    <td><div class="act"><button data-open="${r.id}">Abrir</button>${r.status==="pendiente"?`<button class="navy" data-review="${r.id}">Revisar y aprobar</button>`:""}</div>
+      ${openBox===r.id?`<div class="approve-box">
+        <label>Código del director<input id="ap-pin" type="password" autocomplete="off" style="width:140px"></label>
+        <label style="flex:1 1 160px">Comentario<input id="ap-comment" placeholder="Opcional al aprobar"></label>
+        <button class="primary" data-approve="${r.id}">Aprobar</button><button data-reject="${r.id}">Rechazar</button>
+        <span class="toast" id="ap-msg" role="status" style="flex-basis:100%"></span></div>`:""}</td></tr>`).join("")||
+    `<tr><td colspan="7" class="note" style="padding:14px">${reg.length?"No hay propuestas con ese estado.":"Aún no hay propuestas. En Cotizar, use «Enviar a aprobación» para registrar la primera."}</td></tr>`;
+  updateStatus();
+}
+$("reg-filter").addEventListener("change",renderReg);
+$("reg-rows").addEventListener("click",e=>{const d=e.target.dataset;
+  if(d.open) openProp(d.open);
+  if(d.review){openBox=openBox===d.review?null:d.review;renderReg();if(openBox)$("ap-pin").focus();}
+  const id=d.approve||d.reject; if(!id) return;
+  const r=reg.find(x=>x.id===id), msg=$("ap-msg");
+  if(!cfg.pin){msg.textContent="Primero defina el código de aprobación en Configuración.";return;}
+  if($("ap-pin").value!==cfg.pin){msg.textContent="El código no coincide. Intente de nuevo.";return;}
+  const c=$("ap-comment").value.trim();
+  if(d.reject&&!c){msg.textContent="Escriba en el comentario por qué se rechaza.";return;}
+  const now=new Date().toISOString();
+  Object.assign(r,{status:d.approve?"aprobada":"rechazada",updated:now,comment:c,approvedAt:d.approve?now:null,approvedBy:d.approve?cfg.director:null});
+  r.history.push({at:now,action:(d.approve?"Aprobada":"Rechazada")+(c?": "+c:""),by:cfg.director});
+  openBox=null; saveReg(); renderReg(); calc();
+});
+$("goto-doc").onclick=()=>$("propuesta").scrollIntoView({behavior:"smooth"});
+$("export-reg").onclick=()=>{
+  const lines=[["Consecutivo","Versión","Entidad","Paquete","Total año 1","IVA","Estado","Actualizada","Aprobada por","Comentario"].join(";"),
+    ...reg.map(r=>[r.num,r.version,r.sum.entity,r.sum.pkg,Math.round(r.sum.y1),r.sum.iva?"Incluido":"No incluido",STATE_TXT[r.status],stamp(r.updated),r.approvedBy||"",r.comment||""].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(";"))].join("\n");
+  const ok=()=>$("reg-msg").textContent="Registro copiado. Péguelo en Excel.";
+  try{navigator.clipboard.writeText(lines).then(ok,()=>$("reg-msg").textContent="No se pudo copiar en este navegador.")}catch(e){$("reg-msg").textContent="No se pudo copiar en este navegador."}
+};
+// ---- Navegación entre páginas ----
+function route(){const v=(location.hash||"#cotizar").slice(1); const view=["cotizar","propuestas","configuracion"].includes(v)?v:"cotizar";
+  ["cotizar","propuestas","configuracion"].forEach(x=>{$("view-"+x).hidden=x!==view;});
+  document.querySelectorAll(".tabs a").forEach(a=>a.dataset.view===view?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  if(view==="propuestas") renderReg(); window.scrollTo(0,0);}
+window.addEventListener("hashchange",route);
+
+function upgrades(q){const cur=TIER_ORDER[q.pkg];
+  return PKG.filter(p=>TIER_ORDER[p.id]>cur).map(p=>({id:p.id,name:p.name,short:p.short,
+    adds:MODULES.filter(m=>TIER_ORDER[m.t]>cur&&TIER_ORDER[m.t]<=TIER_ORDER[p.id]).map(m=>m.n).join(", ").replace(/, ([^,]*)$/," y $1"),
+    impl:rates["impl_"+p.id]-rates["impl_"+q.pkg], mes:rates["mes_"+p.id]-rates["mes_"+q.pkg]}));}
+function acomp(q){
+  const weeks=q.P.weeks+(q.sites-1)*2, analysts=users.filter(u=>u.access==="Analista").length;
+  const inc={esencial:"Soporte por correo y WhatsApp, corrección de incidencias, actualización de los tableros ante cambios del sistema y una sesión de revisión de indicadores cada trimestre.",
+    profesional:"Todo lo del Esencial más un comité mensual de indicadores (1 hora, virtual) con la gerencia y los líderes de área.",
+    integral:"Todo lo del Profesional más dos páginas nuevas a la medida por trimestre y acompañamiento a comités de calidad y junta directiva."}[q.pkg];
+  const resp={esencial:"2 días hábiles",profesional:"1 día hábil",integral:"4 horas hábiles"}[q.pkg];
+  return [
+    ["Implementación y puesta en marcha",`${weeks} semanas desde la firma y el pago del anticipo`],
+    ["Capacitación inicial",`${analysts} usuario(s) analista(s) en sesiones prácticas y una sesión de uso para usuarios de consulta`],
+    ["Duración del acompañamiento",q.annual?"12 meses desde la puesta en marcha, renovables":"Mes a mes, mientras la suscripción esté vigente"],
+    ["Horas de acompañamiento incluidas",`${rates["horas_"+q.pkg]} horas al mes (no acumulables)`],
+    ["Qué incluye",inc],
+    ["Tiempo de respuesta a solicitudes",resp+", en horario hábil"],
+    ["Horas adicionales",`${fmt(rates.hora_extra*q.tax)} por hora${q.iva?"":" más IVA"}, previa aprobación de la entidad`]];
+}
+let last={};
+function calc(){
+  const sites=Math.max(1,+$("ent-sites").value||1);
+  const tiers=users.map(u=>AREAS[u.area]||"base");
+  const pkg = tiers.includes("integral")?"integral":tiers.includes("profesional")?"profesional":"esencial";
+  const P=PKG.find(p=>p.id===pkg);
+  const n=users.length, included=rates["usu_"+pkg], extra=Math.max(0,n-included);
+  const own=users.filter(u=>u.own).length, lic=n-own;
+  const annual=$("annual").checked, pilot=$("pilot").checked, resell=$("resell").checked, iva=$("iva").checked;
+  const tax=iva?1.19:1;
+
+  const implBase=rates["impl_"+pkg], implSites=(sites-1)*rates.sede_impl;
+  const implDisc=pilot?(implBase+implSites)*rates.desc_piloto/100:0;
+  const impl=implBase+implSites-implDisc;
+  const mesBase=rates["mes_"+pkg], mesSites=(sites-1)*rates.sede_mes, mesExtra=extra*rates.usuario_extra;
+  const mesDisc=annual?(mesBase+mesSites+mesExtra)*rates.desc_anual/100:0;
+  const svcMes=mesBase+mesSites+mesExtra-mesDisc;
+  const licMes=resell?lic*rates.licencia_pro*(1+rates.margen_licencia/100):0;
+  const mes=svcMes+licMes;
+  const y1=(impl+mes*12)*tax;
+
+  $("pkg-badge").textContent="Paquete "+P.name;
+  const why={esencial:"Todos los usuarios están en áreas del ciclo de ingreso o en gerencia.",
+    profesional:"Hay usuarios de áreas financieras, presupuesto o inventario.",
+    integral:"Hay usuarios de áreas asistenciales, talento humano o contratación."}[pkg];
+  $("pkg-why").textContent=`${why} ${n} usuarios, ${included} incluidos en el paquete${extra?`, ${extra} adicionales`:""}.`;
+  const counts={}; users.forEach(u=>counts[u.area]=(counts[u.area]||0)+1);
+  $("area-chips").innerHTML=Object.entries(counts).map(([a,c])=>`<span class="chip">${esc(a)} · ${c}</span>`).join("");
+
+  const w=[];
+  if(!n) w.push("Agregue al menos un usuario para cotizar.");
+  if(users.some(u=>!u.name.trim())) w.push("Hay usuarios sin nombre.");
+  if($("ent-type").value==="ese"&&!annual) w.push("Las ESE suelen contratar por vigencia anual; conviene marcar contrato anual.");
+  $("warn").hidden=!w.length; $("warn").textContent=w.join(" ");
+
+  const L=(a,b)=>`<li><span>${a}</span><span class="money">${b}</span></li>`;
+  $("once").innerHTML=L(`Implementación ${P.short}`,fmt(implBase*tax))+
+    (implSites?L(`${sites-1} sede(s) adicional(es)`,fmt(implSites*tax)):"")+
+    (implDisc?L(`Descuento piloto ${rates.desc_piloto} %`,"− "+fmt(implDisc*tax)):"")+
+    L("<b>Subtotal pago único</b>",`<b>${fmt(impl*tax)}</b>`);
+  $("monthly").innerHTML=L("Suscripción del paquete",fmt(mesBase*tax))+
+    (mesSites?L(`${sites-1} sede(s) adicional(es)`,fmt(mesSites*tax)):"")+
+    (extra?L(`${extra} usuario(s) adicional(es)`,fmt(mesExtra*tax)):"")+
+    (mesDisc?L(`Descuento anual ${rates.desc_anual} %`,"− "+fmt(mesDisc*tax)):"")+
+    (resell?L(`${lic} licencia(s) Power BI Pro`,fmt(licMes*tax)):L("Licencias Power BI","Las paga la entidad"))+
+    L("<b>Subtotal mensual</b>",`<b>${fmt(mes*tax)}</b>`);
+  $("y1").textContent=fmt(y1);
+  $("y1-detail").textContent=`Pago único más 12 mensualidades${iva?", con IVA":", antes de IVA"}. Por usuario: ${n?fmt(y1/n/12):"—"} al mes en promedio.${!resell&&lic?` La entidad debe tener ${lic} licencia(s) Power BI Pro.`:""}`;
+
+  $("pk-cards").innerHTML=PKG.map(p=>`<div class="${p.id===pkg?"on":""}"><b>${p.name}</b>${p.desc}<br>${fmt(rates["impl_"+p.id])} + ${fmt(rates["mes_"+p.id])}/mes · ${rates["usu_"+p.id]} usuarios</div>`).join("");
+
+  last={P,pkg,n,included,extra,lic,own,sites,annual,pilot,resell,iva,tax,implBase,implSites,implDisc,impl,mesBase,mesSites,mesExtra,mesDisc,licMes,mes,y1};
+  renderDoc(last);
+  if(typeof updateStatus==="function") updateStatus();
+  store.set("paih-users",users);
+  const ent={}; ENT_FIELDS.forEach(k=>ent[k]=$(k).value); CHECKS.forEach(k=>ent[k]=$(k).checked); store.set("paih-entity",ent);
+}
+
+function apprLine(){const r=typeof cur==="function"?cur():null; return r&&curState()==="aprobada"?`<br><small>Aprobó: ${esc(r.approvedBy)} · ${esc(cfg.directorRole)} · ${stamp(r.approvedAt)}</small>`:"";}
+function renderDoc(q){
+  const t=q.tax, ivaTxt=q.iva?"IVA incluido":"Valores antes de IVA";
+  const name=$("ent-name").value||"la entidad", type=$("ent-type").value==="ese"?"Empresa Social del Estado":"Institución prestadora de servicios de salud";
+  const valid=new Date(today); valid.setDate(valid.getDate()+(+rates.vigencia_dias||30));
+  const R=(c,v,cls="")=>`<tr><td>${c}</td><td class="r money ${cls}">${v}</td></tr>`;
+  const analysts=users.filter(u=>u.access==="Analista").length;
+  const ups=upgrades(q);
+  const mods=MODULES.map(m=>{const on=TIER_ORDER[m.t]<=TIER_ORDER[q.pkg];const u=ups.find(x=>x.id===m.t);
+    return `<div class="mod ${on?"":"opt"}"><b style="background:var(${m.c})">${m.n}${on?"":" · Opción de compra"}</b><span>${m.d}</span>${on?"":`<span class="up">Con paquete ${u.short}: + ${fmt(u.impl*q.tax)} y + ${fmt(u.mes*q.tax)}/mes</span>`}</div>`;}).join("");
+  const upRows=ups.map(u=>`<tr><td>Pasar a paquete <b>${u.name}</b>: agrega ${u.adds}</td><td class="r money">+ ${fmt(u.impl*q.tax)}</td><td class="r money">+ ${fmt(u.mes*q.tax)}</td></tr>`).join("");
+  $("doc").innerHTML=`
+  <div class="doc-cover">
+    <div><p class="t">Propuesta comercial</p><p class="s">Plataforma de Analítica e Inteligencia Hospitalaria · Paquete ${esc(q.P.name)}</p>${typeof curState==="function"&&curState()!=="aprobada"?`<span class="doc-state draft">Borrador · ${STATE_TXT[curState()]}</span>`:`<span class="doc-state">Aprobada</span>`}</div>
+    <dl><dt>Propuesta</dt><dd>${esc(docNo())}</dd><dt>Fecha</dt><dd>${fmtDate(today)}</dd><dt>Válida hasta</dt><dd>${fmtDate(valid)}</dd></dl>
+  </div>
+  <div class="stripe"></div>
+  <div class="doc-body">
+    <div class="doc-logo"><img src="data:image/webp;base64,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" alt="PAIH Plataforma de Analítica e Inteligencia Hospitalaria"></div>
+    <section>
+      <h4>1. Destinatario</h4>
+      <p><b>${esc(name)}</b>${$("ent-nit").value?` · NIT ${esc($("ent-nit").value)}`:""}${$("ent-city").value?` · ${esc($("ent-city").value)}`:""}<br>
+      ${type}, complejidad ${esc($("ent-level").value.toLowerCase())}, ${q.sites} sede(s).<br>
+      Atención: <b>${esc($("ent-manager").value)}</b>, ${esc($("ent-manager-role").value)}</p>
+    </section>
+    <section>
+      <h4>2. Presentación</h4>
+      <p>PAIH convierte los datos que la institución ya registra en su sistema de información hospitalaria en tableros de Power BI listos para decidir. Con un clic, la gerencia y los equipos ven el ciclo completo de ingreso: lo atendido, lo facturado, lo radicado, lo glosado y lo recaudado, junto con los indicadores financieros y asistenciales que exige la operación diaria.</p>
+      <p>Para ${esc(name)} proponemos el paquete <b>${esc(q.P.name)}</b> para ${q.n} usuario(s), con implementación en aproximadamente <b>${q.P.weeks+(q.sites-1)*2} semanas</b>.</p>
+    </section>
+    <section>
+      <h4>3. Alcance</h4>
+      <p>Módulos incluidos en el paquete ${esc(q.P.short)} (los marcados como opción de compra se pueden agregar en cualquier momento):</p>
+      <div class="mods">${mods}</div>
+      <ul style="margin-top:10px">
+        <li>Conexión a la base de datos de la institución y actualización automática diaria.</li>
+        <li>Configuración de accesos por usuario y por área.</li>
+        <li>Capacitación de ${analysts} usuario(s) analista(s) y sesión de uso para usuarios de consulta.</li>
+        <li>Acompañamiento profesional mensual según la sección 4.</li>
+      </ul>
+    </section>
+    <section>
+      <h4>4. Acompañamiento profesional</h4>
+      <div class="tablebox"><table style="min-width:480px">
+        <tbody>${acomp(q).map(([a,b])=>`<tr><td style="width:34%;font-weight:600;color:var(--navy)">${a}</td><td>${esc(b)}</td></tr>`).join("")}</tbody>
+      </table></div>
+    </section>
+    <section>
+      <h4>5. Usuarios</h4>
+      <div class="tablebox"><table style="min-width:520px">
+        <thead><tr><th>#</th><th>Nombre</th><th>Cargo</th><th>Área</th><th>Acceso</th></tr></thead>
+        <tbody>${users.map((u,i)=>`<tr><td>${i+1}</td><td>${esc(u.name)||"(sin nombre)"}</td><td>${esc(u.role)}</td><td>${esc(u.area)}</td><td>${esc(u.access)}${u.own?" · licencia propia":""}</td></tr>`).join("")||`<tr><td colspan="5">Sin usuarios registrados.</td></tr>`}</tbody>
+      </table></div>
+    </section>
+    <section>
+      <h4>6. Inversión</h4>
+      <div class="tablebox"><table style="min-width:420px">
+        <thead><tr><th>Pago único de implementación</th><th class="r">Valor</th></tr></thead>
+        <tbody>${R("Implementación paquete "+esc(q.P.short),fmt(q.implBase*t))}${q.implSites?R(`${q.sites-1} sede(s) adicional(es)`,fmt(q.implSites*t)):""}${q.implDisc?R(`Descuento piloto (${rates.desc_piloto} %)`,"− "+fmt(q.implDisc*t)):""}</tbody>
+        <tfoot>${R("Total implementación",fmt(q.impl*t))}</tfoot>
+      </table></div>
+      <div class="tablebox" style="margin-top:12px"><table style="min-width:420px">
+        <thead><tr><th>Suscripción mensual</th><th class="r">Valor</th></tr></thead>
+        <tbody>${R(`Suscripción ${esc(q.P.short)} (${q.included} usuarios incluidos)`,fmt(q.mesBase*t))}${q.mesSites?R(`${q.sites-1} sede(s) adicional(es)`,fmt(q.mesSites*t)):""}${q.extra?R(`${q.extra} usuario(s) adicional(es)`,fmt(q.mesExtra*t)):""}${q.mesDisc?R(`Descuento por contrato anual (${rates.desc_anual} %)`,"− "+fmt(q.mesDisc*t)):""}${q.resell?R(`${q.lic} licencia(s) Microsoft Power BI Pro`,fmt(q.licMes*t)):""}</tbody>
+        <tfoot>${R("Total mensual",fmt(q.mes*t))}</tfoot>
+      </table></div>
+      <div class="tablebox" style="margin-top:12px"><table style="min-width:420px">
+        <tfoot>${R(`<span style="font-size:1rem">Inversión total primer año (implementación + 12 meses)</span>`,`<span style="font-size:1.05rem">${fmt(q.y1)}</span>`)}</tfoot>
+      </table></div>
+      <p class="note" style="margin-top:6px">${ivaTxt}. ${q.resell?"":`Las licencias Microsoft Power BI Pro (${q.lic}) las adquiere directamente la institución. `}${q.own?`${q.own} usuario(s) ya cuentan con licencia propia.`:""}</p>
+    </section>
+    ${ups.length?`<section>
+      <h4>6.1 Opciones de compra</h4>
+      <div class="tablebox"><table style="min-width:520px">
+        <thead><tr><th>Opción</th><th class="r">Implementación adicional</th><th class="r">Mensualidad adicional</th></tr></thead>
+        <tbody>${upRows}</tbody>
+      </table></div>
+      <p class="note" style="margin-top:6px">Valores adicionales sobre la propuesta actual, a tarifa de lista. ${q.iva?"IVA incluido.":"Antes de IVA."}</p>
+    </section>`:""}
+    <section>
+      <h4>7. Condiciones comerciales</h4>
+      <ul>
+        <li>Implementación: ${rates.anticipo} % de anticipo a la firma y ${100-rates.anticipo} % a la entrega y puesta en marcha.</li>
+        <li>Suscripción: pago <b>mes anticipado</b>, dentro de los primeros 5 días de cada mes, a partir de la puesta en marcha${q.annual?", con contrato por 12 meses":""}. El pago anticipado cubre las licencias y la capacidad de Microsoft Power BI del periodo.</li>
+        <li>Si el pago no se recibe a tiempo, el acceso a los tableros puede suspenderse hasta ponerse al día.</li>
+        <li>Valores en pesos colombianos. ${q.iva?"Incluyen IVA del 19 %.":"No incluyen IVA del 19 %."}</li>
+        <li>El tratamiento de datos se rige por la Ley 1581 de 2012; los tableros se publican solo para usuarios autorizados de la institución.</li>
+        <li>Esta propuesta es válida hasta el ${fmtDate(valid)}.</li>
+      </ul>
+    </section>
+    <div class="sign">
+      <div>${esc($("seller").value)}<br>PAIH · Plataforma de Analítica e Inteligencia Hospitalaria${apprLine()}</div>
+      <div>${esc($("ent-manager").value)}<br>${esc($("ent-manager-role").value)} · ${esc(name)}</div>
+    </div>
+  </div>`;
+}
+
+ENT_FIELDS.forEach(id=>$(id).addEventListener("input",calc));
+CHECKS.forEach(id=>$(id).addEventListener("change",calc));
+
+$("copy").onclick=()=>{
+  const txt=$("doc").innerText.replace(/\n{3,}/g,"\n\n");
+  const done=()=>{$("copy-msg").textContent="Propuesta copiada. Péguela en Word o en un correo."};
+  const fail=()=>{const f=$("copy-fallback");f.hidden=false;f.value=txt;f.focus();f.select();$("copy-msg").textContent="Seleccioné el texto: cópielo con Ctrl+C.";};
+  try{navigator.clipboard.writeText(txt).then(done,fail)}catch(e){fail()}
+};
+let standalone=false; try{standalone=window.top===window.self}catch(e){}
+if(standalone){$("print").hidden=false;$("print").onclick=()=>{if(canExport())window.print();};}
+// ---- Exportar a Word (.docx) ----
+const DOCX_URL="docx.umd.js"; // docx 8.5.0 (MIT), copia local para no depender de un CDN
+function loadDocx(){return window.docx?Promise.resolve(window.docx):new Promise((ok,ko)=>{const s=document.createElement("script");s.src=DOCX_URL;s.onload=()=>ok(window.docx);s.onerror=()=>ko(new Error("load"));document.head.appendChild(s);});}
+function imgToPng(img){return new Promise(res=>{const go=()=>{const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext("2d").drawImage(img,0,0);
+  const b=atob(c.toDataURL("image/png").split(",")[1]);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);res({data:u,w:img.naturalWidth,h:img.naturalHeight});};
+  img.complete?go():img.onload=go;});}
+const HEX={navy:"1B3358",teal:"1F9AA0",soft:"E4F3F3",line:"D5DEEA",muted:"5A6A80","--m-fact":"A9782E","--m-rad":"2E8B45","--m-glo":"B23A3A","--m-prod":"B8436E","--m-inv":"2F6FD0","--m-fin":"1B3358","--m-asis":"1F9AA0","--m-adm":"6B5AA6"};
+async function buildWord(){
+  const D=await loadDocx(); const q=last;
+  const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,ShadingType,BorderStyle,AlignmentType,ImageRun}=D;
+  const FONT="Calibri";
+  const T=(text,o={})=>new TextRun(Object.assign({text:String(text),font:FONT,size:20},o));
+  const P=(runs,o={})=>new Paragraph(Object.assign({children:Array.isArray(runs)?runs:[T(runs)],spacing:{after:80}},o));
+  const NB={style:BorderStyle.NONE,size:0,color:"FFFFFF"};
+  const noB={top:NB,bottom:NB,left:NB,right:NB};
+  const lineB={top:{style:BorderStyle.SINGLE,size:4,color:HEX.line},bottom:{style:BorderStyle.SINGLE,size:4,color:HEX.line},left:NB,right:NB};
+  const W=(w,i)=>w?{width:{size:w[i],type:WidthType.PERCENTAGE}}:{};
+  const cell=(children,o={})=>new TableCell(Object.assign({children:Array.isArray(children)?children:[children],margins:{top:80,bottom:80,left:120,right:120}},o));
+  const fill=c=>({fill:c,type:ShadingType.CLEAR,color:"auto"});
+  const H=(t)=>new Paragraph({children:[T(t,{bold:true,size:26,color:HEX.navy})],spacing:{before:280,after:120},border:{bottom:{style:BorderStyle.SINGLE,size:12,color:HEX.teal,space:2}}});
+  const bullet=t=>new Paragraph({children:[T(t)],numbering:{reference:"paih-bullets",level:0},spacing:{after:80}});
+  const tax=q.tax, name=$("ent-name").value||"la entidad";
+  const valid=new Date(today); valid.setDate(valid.getDate()+(+rates.vigencia_dias||30));
+  const full={size:100,type:WidthType.PERCENTAGE};
+
+  // Portada
+  const cover=new Table({width:full,borders:noB,rows:[new TableRow({children:[
+    cell([P([T("Propuesta comercial",{bold:true,size:36,color:"FFFFFF"})]),P([T("Plataforma de Analítica e Inteligencia Hospitalaria · Paquete "+q.P.name,{size:20,color:"C9D6EA"})])],{shading:fill(HEX.navy),borders:noB,width:{size:62,type:WidthType.PERCENTAGE},margins:{top:240,bottom:240,left:280,right:120}}),
+    cell([["Propuesta",docNo()],["Fecha",fmtDate(today)],["Válida hasta",fmtDate(valid)]].map(([a,b])=>P([T(a+"  ",{color:"C9D6EA",size:18}),T(b,{bold:true,color:"FFFFFF",size:18})],{spacing:{after:20}})),{shading:fill(HEX.navy),borders:noB,margins:{top:240,bottom:240,left:120,right:280}})
+  ]})]});
+  const stripe=new Table({width:full,borders:noB,rows:[new TableRow({height:{value:80,rule:"exact"},children:["--m-fact","--m-rad","--m-glo","--m-prod","--m-inv"].map(c=>new TableCell({children:[new Paragraph({children:[T("",{size:2})]})],shading:fill(HEX[c]),borders:noB,width:{size:20,type:WidthType.PERCENTAGE}}))})]});
+  const logo=await imgToPng(document.querySelector(".doc-logo img"));
+  const logoP=new Paragraph({alignment:AlignmentType.CENTER,spacing:{before:240,after:120},children:[new ImageRun({data:logo.data,transformation:{width:300,height:Math.round(300*logo.h/logo.w)}})]});
+
+  // Destinatario y presentación
+  const type=$("ent-type").value==="ese"?"Empresa Social del Estado":"Institución prestadora de servicios de salud";
+  const dest=[H("1. Destinatario"),
+    P([T(name,{bold:true}),T(($("ent-nit").value?" · NIT "+$("ent-nit").value:"")+($("ent-city").value?" · "+$("ent-city").value:""))]),
+    P(`${type}, complejidad ${$("ent-level").value.toLowerCase()}, ${q.sites} sede(s).`),
+    P([T("Atención: "),T($("ent-manager").value,{bold:true}),T(", "+$("ent-manager-role").value)])];
+  const pres=[H("2. Presentación"),
+    P("PAIH convierte los datos que la institución ya registra en su sistema de información hospitalaria en tableros de Power BI listos para decidir. Con un clic, la gerencia y los equipos ven el ciclo completo de ingreso: lo atendido, lo facturado, lo radicado, lo glosado y lo recaudado, junto con los indicadores financieros y asistenciales que exige la operación diaria."),
+    P([T(`Para ${name} proponemos el paquete `),T(q.P.name,{bold:true}),T(` para ${q.n} usuario(s), con implementación en aproximadamente `),T(`${q.P.weeks+(q.sites-1)*2} semanas`,{bold:true}),T(".")])];
+
+  // Alcance
+  const ups=upgrades(q);
+  const modCell=m=>{const on=TIER_ORDER[m.t]<=TIER_ORDER[q.pkg];const u=ups.find(x=>x.id===m.t);return cell([
+      new Paragraph({children:[T(m.n+(on?"":" · Opción de compra"),{bold:true,color:"FFFFFF",size:20})],shading:fill(HEX[m.c]),spacing:{after:60}}),
+      P([T(m.d,{size:17,color:"3A4A60"})]),...(on?[]:[P([T(`Con paquete ${u.short}: + ${fmt(u.impl*q.tax)} y + ${fmt(u.mes*q.tax)}/mes`,{size:17,bold:true,color:HEX.navy})])])],{borders:{top:{style:BorderStyle.SINGLE,size:4,color:HEX.line},bottom:{style:BorderStyle.SINGLE,size:4,color:HEX.line},left:{style:BorderStyle.SINGLE,size:4,color:HEX.line},right:{style:BorderStyle.SINGLE,size:4,color:HEX.line}},width:{size:25,type:WidthType.PERCENTAGE}});};
+  const mods=new Table({width:full,rows:[0,4].map(i=>new TableRow({children:MODULES.slice(i,i+4).map(modCell)}))});
+  const analysts=users.filter(u=>u.access==="Analista").length;
+  const alc=[H("3. Alcance"),P(`Módulos incluidos en el paquete ${q.P.short} (los marcados como opción de compra se pueden agregar en cualquier momento):`),mods,new Paragraph({text:"",spacing:{after:60}}),
+    bullet("Conexión a la base de datos de la institución y actualización automática diaria."),
+    bullet("Configuración de accesos por usuario y por área."),
+    bullet(`Capacitación de ${analysts} usuario(s) analista(s) y sesión de uso para usuarios de consulta.`),
+    bullet("Acompañamiento profesional mensual según la sección 4.")];
+  const AW=[34,66];
+  const acoT=[H("4. Acompañamiento profesional"),new Table({width:full,columnWidths:AW.map(x=>Math.round(x*101)),rows:acomp(q).map(([a,b])=>new TableRow({children:[
+    cell(P([T(a,{bold:true,color:HEX.navy,size:19})],{spacing:{after:0}}),Object.assign({borders:lineB,shading:fill("F3F6FA")},W(AW,0))),
+    cell(P([T(b,{size:19})],{spacing:{after:0}}),Object.assign({borders:lineB},W(AW,1)))]}))})];
+
+  // Tablas
+  const head=(cols,w)=>new TableRow({tableHeader:true,children:cols.map((c,i)=>cell(P([T(c,{bold:true,color:"FFFFFF",size:18})],{alignment:i&&c==="Valor"?AlignmentType.RIGHT:AlignmentType.LEFT,spacing:{after:0}}),Object.assign({shading:fill(HEX.navy),borders:noB},W(w,i))))});
+  const row=(cols,o={})=>new TableRow({children:cols.map((c,i)=>cell(P([T(c,{bold:!!o.bold,size:o.size||19})],{alignment:o.right&&i===cols.length-1?AlignmentType.RIGHT:AlignmentType.LEFT,spacing:{after:0}}),Object.assign({borders:lineB,shading:o.fill?fill(o.fill):undefined},W(o.w,i))))});
+  const UW=[6,32,18,24,20];
+  const usersT=new Table({width:full,columnWidths:UW.map(x=>Math.round(x*101)),rows:[head(["#","Nombre","Cargo","Área","Acceso"],UW),...(users.length?users.map((u,i)=>row([String(i+1),u.name||"(sin nombre)",u.role,u.area,u.access+(u.own?" · licencia propia":"")],{w:UW})):[row(["","Sin usuarios registrados.","","",""])])]});
+  const money=v=>fmt(v*tax);
+  const implRows=[row(["Implementación paquete "+q.P.short,money(q.implBase)],{right:1})];
+  if(q.implSites)implRows.push(row([`${q.sites-1} sede(s) adicional(es)`,money(q.implSites)],{right:1}));
+  if(q.implDisc)implRows.push(row([`Descuento piloto (${rates.desc_piloto} %)`,"− "+money(q.implDisc)],{right:1}));
+  implRows.push(row(["Total implementación",money(q.impl)],{right:1,bold:1,fill:HEX.soft}));
+  const mesRows=[row([`Suscripción ${q.P.short} (${q.included} usuarios incluidos)`,money(q.mesBase)],{right:1})];
+  if(q.mesSites)mesRows.push(row([`${q.sites-1} sede(s) adicional(es)`,money(q.mesSites)],{right:1}));
+  if(q.extra)mesRows.push(row([`${q.extra} usuario(s) adicional(es)`,money(q.mesExtra)],{right:1}));
+  if(q.mesDisc)mesRows.push(row([`Descuento por contrato anual (${rates.desc_anual} %)`,"− "+money(q.mesDisc)],{right:1}));
+  if(q.resell)mesRows.push(row([`${q.lic} licencia(s) Microsoft Power BI Pro`,money(q.licMes)],{right:1}));
+  mesRows.push(row(["Total mensual",money(q.mes)],{right:1,bold:1,fill:HEX.soft}));
+  const inv=[H("6. Inversión"),
+    new Table({width:full,rows:[head(["Pago único de implementación","Valor"]),...implRows]}),new Paragraph({text:"",spacing:{after:120}}),
+    new Table({width:full,rows:[head(["Suscripción mensual","Valor"]),...mesRows]}),new Paragraph({text:"",spacing:{after:120}}),
+    new Table({width:full,rows:[row(["Inversión total primer año (implementación + 12 meses)",fmt(q.y1)],{right:1,bold:1,fill:HEX.soft,size:22})]}),
+    P([T((q.iva?"IVA incluido. ":"Valores antes de IVA. ")+(q.resell?"":`Las licencias Microsoft Power BI Pro (${q.lic}) las adquiere directamente la institución. `)+(q.own?`${q.own} usuario(s) ya cuentan con licencia propia.`:""),{size:17,color:HEX.muted})],{spacing:{before:80}})];
+  const OW=[56,22,22];
+  const opt=ups.length?[new Paragraph({children:[T("6.1 Opciones de compra",{bold:true,size:22,color:HEX.navy})],spacing:{before:200,after:100}}),
+    new Table({width:full,columnWidths:OW.map(x=>Math.round(x*101)),rows:[head(["Opción","Implementación adicional","Mensualidad adicional"],OW),
+      ...ups.map(u=>new TableRow({children:[`Pasar a paquete ${u.name}: agrega ${u.adds}`,"+ "+fmt(u.impl*q.tax),"+ "+fmt(u.mes*q.tax)].map((c,i)=>cell(P([T(c,{size:19})],{alignment:i?AlignmentType.RIGHT:AlignmentType.LEFT,spacing:{after:0}}),Object.assign({borders:lineB},W(OW,i))))}))]}),
+    P([T("Valores adicionales sobre la propuesta actual, a tarifa de lista. "+(q.iva?"IVA incluido.":"Antes de IVA."),{size:17,color:HEX.muted})],{spacing:{before:80}})]:[];
+  const cond=[H("7. Condiciones comerciales"),
+    bullet(`Implementación: ${rates.anticipo} % de anticipo a la firma y ${100-rates.anticipo} % a la entrega y puesta en marcha.`),
+    bullet("Suscripción: pago mes anticipado, dentro de los primeros 5 días de cada mes, a partir de la puesta en marcha"+(q.annual?", con contrato por 12 meses":"")+". El pago anticipado cubre las licencias y la capacidad de Microsoft Power BI del periodo."),
+    bullet("Si el pago no se recibe a tiempo, el acceso a los tableros puede suspenderse hasta ponerse al día."),
+    bullet("Valores en pesos colombianos. "+(q.iva?"Incluyen IVA del 19 %.":"No incluyen IVA del 19 %.")),
+    bullet("El tratamiento de datos se rige por la Ley 1581 de 2012; los tableros se publican solo para usuarios autorizados de la institución."),
+    bullet("Esta propuesta es válida hasta el "+fmtDate(valid)+".")];
+  const signB={top:{style:BorderStyle.SINGLE,size:6,color:"8796AB"},bottom:NB,left:NB,right:NB};
+  const sign=new Table({width:full,borders:noB,rows:[new TableRow({children:[
+    cell([P($("seller").value),P([T("PAIH · Plataforma de Analítica e Inteligencia Hospitalaria",{size:18,color:HEX.muted})]),...(cur()&&cur().approvedAt?[P([T(`Aprobó: ${cur().approvedBy} · ${cfg.directorRole} · ${stamp(cur().approvedAt)}`,{size:16,color:HEX.muted,italics:true})])]:[])],{borders:signB,width:{size:45,type:WidthType.PERCENTAGE}}),
+    cell(P(""),{borders:noB,width:{size:10,type:WidthType.PERCENTAGE}}),
+    cell([P($("ent-manager").value),P([T($("ent-manager-role").value+" · "+name,{size:18,color:HEX.muted})])],{borders:signB,width:{size:45,type:WidthType.PERCENTAGE}})]})]});
+
+  const doc=new Document({creator:"PAIH",title:"Propuesta comercial "+docNo(),styles:{default:{document:{run:{font:FONT,size:20}}}},
+    numbering:{config:[{reference:"paih-bullets",levels:[{level:0,format:D.LevelFormat.BULLET,text:"◆",alignment:AlignmentType.LEFT,style:{run:{color:HEX.teal,size:16},paragraph:{indent:{left:420,hanging:280}}}}]}]},
+    sections:[{properties:{page:{margin:{top:720,bottom:720,left:900,right:900}}},children:[
+      cover,stripe,logoP,...dest,...pres,...alc,...acoT,H("5. Usuarios"),usersT,...inv,...opt,...cond,new Paragraph({text:"",spacing:{after:600}}),sign]}]});
+  const blob=await Packer.toBlob(doc);
+  const safe=name.normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"");
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`Propuesta_${docNo().replace(/[^A-Za-z0-9-]+/g,"_")}_${safe||"entidad"}.docx`;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
+}
+$("word").onclick=async()=>{
+  if(!canExport()){$("copy-msg").textContent="La propuesta se descarga cuando el director comercial la aprueba.";return;}
+  if(!standalone){$("copy-msg").textContent="La descarga de Word funciona en el archivo descargado (cotizador-paih-web.html). Aquí puede copiar la propuesta.";return;}
+  const b=$("word");b.disabled=true;$("copy-msg").textContent="Generando el documento de Word…";
+  try{await buildWord();$("copy-msg").textContent="Listo: se descargó la propuesta en Word.";}
+  catch(e){$("copy-msg").textContent=e.message==="load"?"No pude cargar el generador de Word. Revise la conexión a internet e intente de nuevo.":"No se pudo generar el Word: "+e.message;}
+  b.disabled=false;
+};
+
+
+renderRows(); renderRates(); calc(); renderReg(); route();
+</script>
+
+<script>
+/* ===== Puente con el CRM PAIH =====
+   Cuando el cotizador se abre dentro del CRM (?crm=1 o ?crm=tarifas), el registro, los consecutivos
+   y las aprobaciones viven en la base de datos del CRM, no en este navegador. El CRM envía la
+   entidad, la propuesta y las tarifas; el cotizador devuelve la cotización al enviarla a aprobación. */
+(function(){
+  const params=new URLSearchParams(location.search);
+  const MODE=params.get("crm"); if(!MODE) return;
+  const parentOrigin=location.origin;
+  const post=m=>{try{window.parent.postMessage(m,parentOrigin)}catch(e){}};
+  document.documentElement.classList.add("crm");
+  const css=document.createElement("style");
+  css.textContent=`.crm .brand,.crm #new-prop,.crm .tabs a[data-view="propuestas"],.crm #view-configuracion>section:first-child,.crm #view-propuestas{display:none!important}
+  .crm body{background:transparent} .crm main.inner{padding-top:12px} .crm .tabs{top:0}
+  .crm.tarifas .tabs,.crm.tarifas #view-cotizar{display:none!important}
+  .crm .lead{display:none}`;
+  document.head.appendChild(css);
+  if(MODE==="tarifas"){document.documentElement.classList.add("tarifas"); if(location.hash!=="#configuracion") location.hash="configuracion";}
+
+  // Dentro del CRM sí se permite descargar Word e imprimir.
+  standalone=true; $("print").hidden=false; $("print").onclick=()=>{if(canExport())window.print();};
+  let canEditRates=false, sending=false, entDefaults=null;
+
+  function applyProposal(p){
+    if(!p){reg=[];currentId=null;return;}
+    const r={id:p.id,num:p.num,version:p.version,status:p.status,snap:p.snap,approvedBy:p.approvedBy||"",approvedAt:p.approvedAt||null,comment:p.comment||"",history:[],sum:{},updated:p.updated||new Date().toISOString()};
+    reg=[r]; currentId=r.id;
+  }
+  function setRatesEditable(){
+    document.querySelectorAll("#rates input").forEach(i=>i.disabled=!canEditRates);
+    $("reset-rates").disabled=!canEditRates;
+    $("reset-rates").title=canEditRates?"":"Solo el director comercial cambia las tarifas";
+  }
+  window.addEventListener("message",e=>{
+    if(e.origin!==parentOrigin||e.source!==window.parent) return;
+    const m=e.data||{};
+    if(m.type==="paih:load"){
+      cfg.director=m.director||cfg.director; cfg.directorRole=m.directorRole||cfg.directorRole;
+      canEditRates=!!m.canEditRates;
+      const cr=typeof cur==="function"?cur():null;
+      if(m.proposal&&cr&&cr.id===m.proposal.id&&cr.version===m.proposal.version){applyProposal(m.proposal);calc();return;}
+      const baseRates=Object.assign({},DEFAULT_RATES,m.rates||{});
+      if(m.proposal&&m.proposal.snap){
+        const s=m.proposal.snap;
+        applyProposal(m.proposal);
+        users=JSON.parse(JSON.stringify(s.users||[]));
+        ENT_FIELDS.forEach(k=>{if(s.ent&&s.ent[k]!=null)$(k).value=s.ent[k]}); CHECKS.forEach(k=>{if(s.ent&&s.ent[k]!=null)$(k).checked=s.ent[k]});
+        rates=Object.assign({},baseRates,s.rates||{});
+      }else{
+        applyProposal(null);
+        entDefaults=m.entity||{};
+        ENT_FIELDS.forEach(k=>{if(entDefaults[k]!=null)$(k).value=entDefaults[k]});
+        users=[]; rates=baseRates;
+      }
+      renderRates(); setRatesEditable(); renderRows(); calc(); route();
+      $("copy-msg").textContent="";
+    }
+    if(m.type==="paih:state"){
+      sending=false;
+      if(m.error){$("copy-msg").textContent=m.error; updateStatus(); return;}
+      applyProposal(m.proposal); calc();
+      $("copy-msg").textContent=`Propuesta ${m.proposal.num}${m.proposal.version>1?" v"+m.proposal.version:""} enviada a aprobación. El director la aprueba en el CRM, en Propuestas.`;
+    }
+  });
+  $("send").onclick=()=>{
+    if(sending) return;
+    const q=last; if(!users.length){$("copy-msg").textContent="Agregue al menos un usuario.";return;}
+    sending=true; $("send").disabled=true; $("copy-msg").textContent="Enviando a aprobación…";
+    post({type:"paih:submit",proposalId:currentId,snap:snapshot(),
+      summary:{paquete:q.P.name,usuarios:q.n,implementacion:q.impl*q.tax,mensual:q.mes*q.tax,primer_anio:q.y1,iva:q.iva}});
+  };
+  const sendRates=()=>{ if(canEditRates) post({type:"paih:rates",rates:Object.assign({},rates)}); };
+  let rt=null;
+  $("rates").addEventListener("input",()=>{clearTimeout(rt);rt=setTimeout(sendRates,600);});
+  $("reset-rates").addEventListener("click",()=>setTimeout(sendRates,0));
+  // Altura para que el CRM muestre el cotizador sin doble barra de desplazamiento.
+  let lastH=0; const sendH=()=>{const h=document.documentElement.scrollHeight; if(Math.abs(h-lastH)>4){lastH=h;post({type:"paih:height",height:h});}};
+  try{new ResizeObserver(sendH).observe(document.body);}catch(e){setInterval(sendH,800);}
+  window.addEventListener("hashchange",()=>setTimeout(sendH,50));
+  post({type:"paih:ready"});
+})();
+</script>
+</body>
+</html>

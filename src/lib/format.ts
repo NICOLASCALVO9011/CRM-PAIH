@@ -1,0 +1,108 @@
+import type { Etapa, EstadoCliente, EstadoPropuesta, Tarea, Entidad } from "./types";
+
+export const ETAPAS: { id: Etapa; nombre: string; prob: number; color: string }[] = [
+  { id: "prospecto", nombre: "Prospecto", prob: 10, color: "var(--muted)" },
+  { id: "contacto", nombre: "Primer contacto", prob: 20, color: "var(--m-inv)" },
+  { id: "demo", nombre: "Demo del tablero", prob: 40, color: "var(--m-fact)" },
+  { id: "propuesta", nombre: "Propuesta enviada", prob: 60, color: "var(--teal)" },
+  { id: "negociacion", nombre: "Negociación", prob: 80, color: "var(--m-adm)" },
+  { id: "ganada", nombre: "Ganada", prob: 100, color: "var(--m-rad)" },
+  { id: "perdida", nombre: "Perdida", prob: 0, color: "var(--m-glo)" },
+];
+export const ETAPAS_ABIERTAS = ETAPAS.filter((e) => e.id !== "ganada" && e.id !== "perdida");
+export const etapa = (id: string) => ETAPAS.find((e) => e.id === id) ?? ETAPAS[0];
+
+export const MOTIVOS_PERDIDA: Record<string, string> = {
+  precio: "Precio",
+  otro_proveedor: "Eligió otro proveedor",
+  presupuesto: "Sin presupuesto",
+  sin_respuesta: "Sin respuesta",
+  no_prioridad: "No es prioridad ahora",
+  otro: "Otro",
+};
+
+export const ESTADO_PROPUESTA: Record<EstadoPropuesta | "reemplazada", string> = {
+  pendiente: "Pendiente de aprobación",
+  aprobada: "Aprobada",
+  rechazada: "Rechazada",
+  reemplazada: "Reemplazada",
+};
+export const ESTADO_CLIENTE: Record<EstadoCliente, string> = {
+  sin_enviar: "Sin enviar",
+  enviada: "Enviada al cliente",
+  aceptada: "Aceptada",
+  no_aceptada: "No aceptada",
+};
+export const ESTADO_ENTIDAD: Record<Entidad["estado"], string> = {
+  prospecto: "Prospecto",
+  negociacion: "En negociación",
+  cliente: "Cliente activo",
+  perdido: "Perdido",
+};
+export const ORIGENES: Record<string, string> = {
+  "": "Sin definir",
+  referido: "Referido",
+  evento: "Evento",
+  prospeccion: "Prospección",
+  aliado: "Aliado",
+  web: "Página web",
+  otro: "Otro",
+};
+export const ROLES_COMPRA: Record<string, string> = {
+  gerente: "Gerente (firma)",
+  decisor: "Decisor",
+  influenciador: "Influenciador",
+  tecnico: "Usuario técnico",
+  otro: "Otro",
+};
+export const TIPOS_TAREA: Record<Tarea["tipo"], string> = {
+  llamada: "Llamada",
+  correo: "Correo",
+  reunion: "Reunión",
+  demo: "Demo",
+  propuesta: "Propuesta",
+  otro: "Otro",
+};
+
+export const cop = (n: number | null | undefined) => "$ " + Math.round(Number(n) || 0).toLocaleString("es-CO");
+export const copCorto = (n: number) => {
+  const v = Number(n) || 0;
+  if (v >= 1e9) return "$ " + (v / 1e9).toLocaleString("es-CO", { maximumFractionDigits: 1 }) + " mil M";
+  if (v >= 1e6) return "$ " + (v / 1e6).toLocaleString("es-CO", { maximumFractionDigits: 1 }) + " M";
+  return cop(v);
+};
+
+/** Fecha local de Colombia en formato AAAA-MM-DD. */
+export const hoy = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+export const sumarDias = (iso: string, d: number) => {
+  const f = new Date(iso + "T12:00:00");
+  f.setDate(f.getDate() + d);
+  return f.toISOString().slice(0, 10);
+};
+export const fecha = (iso: string | null | undefined) =>
+  iso ? new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : "—";
+export const fechaHora = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleString("es-CO", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+export const diasDesde = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
+
+export function vencimiento(t: Pick<Tarea, "vence" | "hecha">) {
+  if (t.hecha) return { txt: "Hecha", cls: "ok" };
+  const h = hoy();
+  if (t.vence < h) return { txt: "Vencida · " + fecha(t.vence), cls: "bad" };
+  if (t.vence === h) return { txt: "Hoy", cls: "warn" };
+  return { txt: fecha(t.vence), cls: "" };
+}
+
+/** Descarga filas como CSV con separador ; (Excel en español). */
+export function descargarCSV(nombre: string, filas: (string | number | boolean | null | undefined)[][]) {
+  const csv = "﻿" + filas.map((f) => f.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = nombre;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(a.href);
+    a.remove();
+  }, 1000);
+}
