@@ -123,6 +123,11 @@ tbody tr.link:hover td { background: #f6f9fc; }
 .card .e { font-size: .8rem; color: var(--fg); }
 .card .m { display: flex; justify-content: space-between; gap: 6px; font-size: .75rem; color: var(--muted); }
 .card select { padding: 2px 4px; font-size: .75rem; margin-top: 4px; }
+.card.enfriandose { background: var(--warn-soft); border-color: #e8c9a6; }
+.card.fria { background: var(--bad-soft); border-color: #e5b7b7; }
+.card .dias { font-weight: 600; } .card .dias.al_dia { color: var(--m-rad); } .card .dias.enfriandose { color: var(--warn); } .card .dias.fria { color: var(--bad); }
+.card .px { font-size: .75rem; color: var(--fg); line-height: 1.3; }
+.card .px.vencido { color: var(--warn); font-weight: 600; } .card .px.falta { color: var(--bad); font-weight: 600; }
 
 /* Lista de tareas */
 .tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }

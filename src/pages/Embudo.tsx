@@ -3,9 +3,10 @@ import { Link, useNavigate } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
-import { ETAPAS, MOTIVOS_PERDIDA, etapasPermitidas, puedePasar, copCorto, diasDesde, etapa as etapaDe, descargarCSV, cop, fecha } from "../lib/format";
+import { ETAPAS, MOTIVOS_PERDIDA, etapasPermitidas, puedePasar, copCorto, diasDesde, etapa as etapaDe, descargarCSV, cop, fecha, hoy } from "../lib/format";
 import type { Etapa, Oportunidad } from "../lib/types";
 import { Cargando, ErrorBox, Modal } from "../components/ui";
+import { LIMITES_POR_DEFECTO, SALUD, saludDe, type LimitesEtapa, type ProximoPaso } from "../lib/salud";
 import { OportunidadForm } from "../components/forms";
 
 export default function Embudo() {
@@ -14,6 +15,7 @@ export default function Embudo() {
   const [resp, setResp] = useState("");
   const [buscar, setBuscar] = useState("");
   const [cerradas, setCerradas] = useState(false);
+  const [soloFrias, setSoloFrias] = useState(false);
   const [nueva, setNueva] = useState(false);
   const [sobre, setSobre] = useState<Etapa | null>(null);
   const [perder, setPerder] = useState<{ o: Oportunidad; motivo: string } | null>(null);
@@ -21,15 +23,33 @@ export default function Embudo() {
 
   const q = useQuery(() => supabase.from("oportunidades").select("*, entidades(id,nombre,ciudad)").order("actualizado_en", { ascending: false }), []);
   const lista = (q.data as Oportunidad[] | null) ?? [];
+  // Próximo paso de cada oportunidad: su tarea pendiente más cercana.
+  const pend = useQuery(
+    () => supabase.from("tareas").select("oportunidad_id,titulo,vence").eq("hecha", false).not("oportunidad_id", "is", null).order("vence").limit(2000),
+    [],
+  );
+  const conf = useQuery(() => supabase.from("configuracion").select("limites_etapa").eq("id", 1).maybeSingle(), []);
+  const limites: LimitesEtapa = (conf.data as { limites_etapa?: LimitesEtapa } | null)?.limites_etapa ?? LIMITES_POR_DEFECTO;
+  const proximos = useMemo(() => {
+    const m = new Map<string, ProximoPaso>();
+    for (const t of (pend.data as { oportunidad_id: string; titulo: string; vence: string }[] | null) ?? []) {
+      if (!m.has(t.oportunidad_id)) m.set(t.oportunidad_id, { titulo: t.titulo, vence: t.vence });
+    }
+    return m;
+  }, [pend.data]);
+  const salud = (o: Oportunidad) => saludDe(o, proximos.get(o.id), limites);
 
   const filtradas = useMemo(() => {
     const b = buscar.trim().toLowerCase();
     return lista.filter(
       (o) =>
         (!resp || o.responsable_id === resp) &&
-        (!b || o.titulo.toLowerCase().includes(b) || (o.entidades?.nombre ?? "").toLowerCase().includes(b)),
+        (!b || o.titulo.toLowerCase().includes(b) || (o.entidades?.nombre ?? "").toLowerCase().includes(b)) &&
+        (!soloFrias || ["fria", "enfriandose"].includes(saludDe(o, proximos.get(o.id), limites).salud)),
     );
-  }, [lista, resp, buscar]);
+  }, [lista, resp, buscar, soloFrias, proximos, limites]);
+  const frias = lista.filter((o) => (!resp || o.responsable_id === resp) && salud(o).salud === "fria").length;
+  const tibias = lista.filter((o) => (!resp || o.responsable_id === resp) && salud(o).salud === "enfriandose").length;
 
   const columnas = ETAPAS.filter((e) => cerradas || (e.id !== "ganada" && e.id !== "perdida"));
 
@@ -53,11 +73,12 @@ export default function Embudo() {
     const { error } = await supabase.from("oportunidades").update({ etapa: et, probabilidad: prob, motivo_perdida: motivo }).eq("id", o.id);
     if (error) setError(errorText(error));
     q.reload();
+    pend.reload();
   };
 
   const exportar = () =>
     descargarCSV(`embudo-paih-${new Date().toISOString().slice(0, 10)}.csv`, [
-      ["Entidad", "Oportunidad", "Etapa", "Valor mensual", "Probabilidad %", "Valor ponderado", "Cierre estimado", "Responsable", "Días en la etapa", "Motivo de pérdida"],
+      ["Entidad", "Oportunidad", "Etapa", "Valor mensual", "Probabilidad %", "Valor ponderado", "Cierre estimado", "Responsable", "Días en la etapa", "Estado", "Próximo paso", "Fecha del próximo paso", "Motivo de pérdida"],
       ...filtradas.map((o) => [
         o.entidades?.nombre,
         o.titulo,
@@ -68,6 +89,9 @@ export default function Embudo() {
         o.cierre_estimado ?? "",
         nombre(o.responsable_id),
         diasDesde(o.etapa_desde),
+        SALUD[salud(o).salud].nombre,
+        proximos.get(o.id)?.titulo ?? "",
+        proximos.get(o.id)?.vence ?? "",
         MOTIVOS_PERDIDA[o.motivo_perdida] ?? "",
       ]),
     ]);
@@ -99,6 +123,14 @@ export default function Embudo() {
               </option>
             ))}
           </select>
+        </label>
+        <label className="check" style={{ paddingBottom: 8 }} title="Oportunidades que pasaron los días de su etapa, con el próximo paso vencido o sin próximo paso">
+          <input type="checkbox" checked={soloFrias} onChange={(e) => setSoloFrias(e.target.checked)} /> Solo frías o enfriándose
+          {(frias > 0 || tibias > 0) && (
+            <span className="note">
+              {" "}({frias} {frias === 1 ? "fría" : "frías"}, {tibias} enfriándose)
+            </span>
+          )}
         </label>
         <label className="check" style={{ paddingBottom: 8 }}>
           <input type="checkbox" checked={cerradas} onChange={(e) => setCerradas(e.target.checked)} /> Mostrar ganadas y perdidas
@@ -140,10 +172,14 @@ export default function Embudo() {
                   </small>
                 </div>
                 <div className="cards">
-                  {items.map((o) => (
+                  {items.map((o) => {
+                    const sa = salud(o);
+                    const px = proximos.get(o.id);
+                    return (
                     <article
                       key={o.id}
-                      className="card"
+                      className={"card " + sa.salud}
+                      title={sa.motivo || undefined}
                       draggable
                       onDragStart={(e) => e.dataTransfer.setData("text/plain", o.id)}
                       onClick={(e) => {
@@ -159,8 +195,19 @@ export default function Embudo() {
                       </span>
                       <span className="m">
                         <span>{nombre(o.responsable_id)}</span>
-                        <span title="Días en esta etapa">{diasDesde(o.etapa_desde)} d</span>
+                        {sa.salud !== "cerrada" ? (
+                          <span className={"dias " + sa.salud} title={`${sa.dias} días en esta etapa; máximo recomendado ${sa.limite}`}>
+                            {sa.dias} de {sa.limite} d
+                          </span>
+                        ) : (
+                          <span title="Días en esta etapa">{sa.dias} d</span>
+                        )}
                       </span>
+                      {sa.salud !== "cerrada" && (
+                        <span className={"px" + (!px ? " falta" : px.vence < hoy() ? " vencido" : "")}>
+                          {px ? <>Próximo: {px.titulo} · {px.vence === hoy() ? "hoy" : fecha(px.vence)}</> : "Sin próximo paso"}
+                        </span>
+                      )}
                       {o.cierre_estimado && <span className="m"><span>Cierre {fecha(o.cierre_estimado)}</span></span>}
                       <select value={o.etapa} onChange={(e) => mover(o, e.target.value as Etapa)} aria-label="Cambiar etapa" disabled={o.etapa === "ganada" || o.etapa === "perdida"}>
                         {etapasPermitidas(o.etapa).map((e) => (
@@ -170,7 +217,8 @@ export default function Embudo() {
                         ))}
                       </select>
                     </article>
-                  ))}
+                    );
+                  })}
                   {!items.length && <p className="note" style={{ textAlign: "center", padding: 8 }}>Sin oportunidades</p>}
                 </div>
               </section>

@@ -14,7 +14,7 @@ registro en una base de datos compartida, en lugar del navegador.
 | Sección | Para qué sirve |
 |---|---|
 | **Inicio** | Valor mensual en juego y ponderado, ganadas del mes, tareas vencidas y de la semana, propuestas por aprobar. |
-| **Embudo** | Tablero por etapa: Prospecto → Primer contacto → Demo del tablero → Propuesta enviada → Negociación → Ganada / Perdida. Se arrastra o se cambia con el selector. Al marcar perdida pide el motivo. |
+| **Embudo** | Tablero por etapa: Prospecto → Primer contacto → Demo del tablero → Propuesta enviada → Negociación → Ganada / Perdida. Se arrastra o se cambia con el selector. Al marcar perdida pide el motivo. Cada tarjeta muestra los días en la etapa contra el máximo recomendado y el próximo paso; se pone **amarilla** al pasar el máximo o con el próximo paso vencido y **roja** al doblarlo o sin próximo paso. Filtro «Solo frías o enfriándose». |
 | **Entidades** | Clínicas, hospitales e IPS con NIT, tipo, complejidad, sedes y camas. Contactos con su rol en la compra; uno se marca como **gerente** y la propuesta sale a su nombre y cargo. |
 | **Oportunidad** | Datos, propuestas con sus versiones, tareas y el historial con notas y actividades. **Registrar actividad** guarda una llamada, visita, correo, WhatsApp, reunión o demo con quién se habló y el resultado, y agenda el próximo paso. Botón para abrir el cotizador. |
 | **Propuestas** | Control de todas las propuestas: pendientes de aprobación, aprobadas sin enviar, enviadas, aceptadas, no aceptadas y rechazadas. |
@@ -64,7 +64,8 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20261207000000_seguridad.sql`](supabase/migrations/20261207000000_seguridad.sql) y
    [`20261208000000_avisos.sql`](supabase/migrations/20261208000000_avisos.sql) y
    [`20261209000000_actividades.sql`](supabase/migrations/20261209000000_actividades.sql) y
-   [`20261210000000_avisos_diarios.sql`](supabase/migrations/20261210000000_avisos_diarios.sql).
+   [`20261210000000_avisos_diarios.sql`](supabase/migrations/20261210000000_avisos_diarios.sql) y
+   [`20261211000000_dias_por_etapa.sql`](supabase/migrations/20261211000000_dias_por_etapa.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -234,14 +235,16 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20261208000000_avisos.sql \
                -f supabase/migrations/20261209000000_actividades.sql \
                -f supabase/migrations/20261210000000_avisos_diarios.sql \
+               -f supabase/migrations/20261211000000_dias_por_etapa.sql \
                -f supabase/tests/flujo.sql \
                -f supabase/tests/seguridad.sql \
                -f supabase/tests/avisos.sql \
                -f supabase/tests/actividades.sql \
-               -f supabase/tests/avisos_diarios.sql
+               -f supabase/tests/avisos_diarios.sql \
+               -f supabase/tests/dias_por_etapa.sql
 ```
 
-Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK` y `AVISOS DIARIOS OK`. `avisos.sql` prueba el formulario de contacto
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK` y `DIAS POR ETAPA OK`. `avisos.sql` prueba el formulario de contacto
 (sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
 de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.
