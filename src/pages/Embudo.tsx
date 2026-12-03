@@ -38,6 +38,13 @@ export default function Embudo() {
     }
     return m;
   }, [pend.data]);
+  // Cuántas personas de la entidad participan en cada oportunidad (comité de compra).
+  const comite = useQuery(() => supabase.from("oportunidad_contactos").select("oportunidad_id").limit(5000), []);
+  const personas = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of (comite.data as { oportunidad_id: string }[] | null) ?? []) m.set(r.oportunidad_id, (m.get(r.oportunidad_id) ?? 0) + 1);
+    return m;
+  }, [comite.data]);
   const guias = useQuery(() => supabase.from("guia_etapas").select("*"), []);
   const guiaDe = (et: Etapa) => ((guias.data as GuiaEtapa[] | null) ?? []).find((g) => g.etapa === et);
   const salud = (o: Oportunidad) => saludDe(o, proximos.get(o.id), limites);
@@ -217,6 +224,11 @@ export default function Embudo() {
                       {sa.salud !== "cerrada" && (
                         <span className={"px" + (!px ? " falta" : px.vence < hoy() ? " vencido" : "")}>
                           {px ? <>Próximo: {px.titulo} · {px.vence === hoy() ? "hoy" : fecha(px.vence)}</> : "Sin próximo paso"}
+                        </span>
+                      )}
+                      {sa.salud !== "cerrada" && o.etapa !== "prospecto" && (personas.get(o.id) ?? 0) < 2 && (
+                        <span className="px falta" title="En clínicas y hospitales decide un grupo: registre a más personas en la oportunidad">
+                          {(personas.get(o.id) ?? 0) === 0 ? "Sin contactos en la oportunidad" : "Solo 1 persona del cliente"}
                         </span>
                       )}
                       {o.cierre_estimado && <span className="m"><span>Cierre {fecha(o.cierre_estimado)}</span></span>}

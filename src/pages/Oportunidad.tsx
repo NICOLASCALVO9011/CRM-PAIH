@@ -11,6 +11,7 @@ import { TaskList } from "../components/TaskList";
 import { PropuestaAcciones } from "../components/PropuestaAcciones";
 import { ActividadForm } from "../components/ActividadForm";
 import { GuiaPanel } from "../components/GuiaPanel";
+import { ComitePanel } from "../components/ComitePanel";
 
 export default function OportunidadPage() {
   const { id = "" } = useParams();
@@ -151,6 +152,7 @@ export default function OportunidadPage() {
 
         <div className="stack">
           <GuiaPanel oportunidad={o} onCambio={(criterios_ok) => (op.setData as (v: unknown) => void)({ ...o, criterios_ok })} />
+          <ComitePanel key={o.id + (eventos.data ? String((eventos.data as Evento[]).length) : "")} oportunidad={o} />
           <Panel titulo="Datos">
             <dl className="facts">
               <dt>Entidad</dt>
