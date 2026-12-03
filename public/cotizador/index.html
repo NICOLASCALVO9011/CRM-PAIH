@@ -69,6 +69,13 @@ tr:last-child td{border-bottom:none}
 .chip{background:var(--chip);border-radius:6px;padding:3px 8px;font-size:.8rem}
 details summary{cursor:pointer;font-weight:600;color:var(--navy)}
 .rates label{justify-content:space-between}
+.num{position:relative;display:block;width:100%}
+.num input{width:100%;text-align:right;font-variant-numeric:tabular-nums}
+.num.pesos input{padding-left:24px}
+.num.porcentaje input{padding-right:26px}
+.num.pesos::before,.num.porcentaje::after{position:absolute;top:50%;transform:translateY(-50%);color:#5A6A80;pointer-events:none;font-weight:600}
+.num.pesos::before{content:"$";left:10px}
+.num.porcentaje::after{content:"%";right:10px}
 .rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px}
 .pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
 .pk div{border:1px solid var(--line);border-top:4px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.8rem}
@@ -400,10 +407,40 @@ $("import").onclick=()=>{
   $("import-msg").textContent=`Se agregaron ${added.length} usuarios.`; renderRows(); calc();
 };
 
-function renderRates(){
-  $("rates").innerHTML=Object.keys(DEFAULT_RATES).map(k=>`<label>${RATE_LABELS[k]}<input id="rate-${k}" type="number" min="0" step="any" data-rate="${k}" value="${rates[k]}"></label>`).join("");
+// Tipo de cada tarifa: pesos ($ 4.000.000), entero (10) o porcentaje (15 %).
+const RATE_TIPO = k => /^(margen_licencia|desc_anual|desc_piloto|anticipo)$/.test(k) ? "porcentaje"
+  : /^(usu_|horas_|vigencia_dias)/.test(k) ? "entero" : "pesos";
+const miles = d => d.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+function numTexto(n, tipo){
+  if(n===null||n===undefined||!isFinite(n)) return "";
+  if(tipo==="porcentaje"){const [e,d]=String(Math.round(n*100)/100).split(".");return miles(e)+(d?","+d:"");}
+  return miles(String(Math.round(n)));
 }
-$("rates").addEventListener("input",e=>{const k=e.target.dataset.rate; if(!k)return; rates[k]=+e.target.value||0; store.set("paih-rates-v3",rates); calc();});
+function numLimpiar(t, tipo){
+  if(tipo==="porcentaje"){
+    const [e,...r]=t.replace(/[^\d,]/g,"").split(","); const d=r.join("").slice(0,2); const ent=e.replace(/^0+(?=\d)/,""); const coma=t.includes(",");
+    if(!ent&&!coma) return {texto:"",valor:0};
+    return {texto:miles(ent||"0")+(coma?","+d:""), valor:Number((ent||"0")+"."+(d||"0"))};
+  }
+  const d=t.replace(/\D/g,"").replace(/^0+(?=\d)/,"");
+  return {texto:d?miles(d):"", valor:d?Number(d):0};
+}
+function renderRates(){
+  $("rates").innerHTML=Object.keys(DEFAULT_RATES).map(k=>{const t=RATE_TIPO(k);
+    return `<label>${RATE_LABELS[k].replace(/ \(%\)$/,"")}<span class="num ${t}"><input id="rate-${k}" type="text" inputmode="${t==="porcentaje"?"decimal":"numeric"}" autocomplete="off" data-rate="${k}" value="${numTexto(rates[k],t)}"></span></label>`;}).join("");
+}
+$("rates").addEventListener("input",e=>{
+  const el=e.target, k=el.dataset.rate; if(!k)return;
+  const t=RATE_TIPO(k);
+  const antes=el.value.slice(0,el.selectionStart??el.value.length).replace(/[^\d,]/g,"").length;
+  let {texto,valor}=numLimpiar(el.value,t);
+  if(t==="porcentaje"&&valor>100){valor=100;texto="100";}
+  el.value=texto;
+  let pos=texto.length,n=0; if(antes===0)pos=0; else for(let i=0;i<texto.length;i++){if(/[\d,]/.test(texto[i]))n++; if(n===antes){pos=i+1;break;}}
+  el.setSelectionRange(pos,pos);
+  rates[k]=valor; store.set("paih-rates-v3",rates); calc();
+});
+$("rates").addEventListener("focusout",e=>{const k=e.target.dataset&&e.target.dataset.rate; if(k) e.target.value=numTexto(rates[k],RATE_TIPO(k));});
 $("reset-rates").onclick=()=>{rates=Object.assign({},DEFAULT_RATES);store.set("paih-rates-v3",rates);renderRates();calc();};
 
 const today=new Date();

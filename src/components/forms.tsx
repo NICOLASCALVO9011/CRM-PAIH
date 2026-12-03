@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Modal } from "./ui";
+import { NumeroInput } from "./NumeroInput";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { ETAPAS, MOTIVOS_PERDIDA, ORIGENES, ROLES_COMPRA, TIPOS_TAREA, hoy } from "../lib/format";
@@ -159,11 +160,11 @@ export function EntidadForm({
         </label>
         <label style={{ width: 80 }}>
           Sedes
-          <input type="number" min={1} value={f.v.sedes} onChange={(e) => f.set("sedes", Number(e.target.value))} />
+          <NumeroInput tipo="entero" value={f.v.sedes} onChange={(n) => f.set("sedes", n ?? 1)} />
         </label>
         <label style={{ width: 90 }}>
           Camas
-          <input type="number" min={0} value={f.v.camas ?? ""} onChange={(e) => f.set("camas", e.target.value === "" ? null : Number(e.target.value))} />
+          <NumeroInput tipo="entero" value={f.v.camas} onChange={(n) => f.set("camas", n)} />
         </label>
       </div>
       <div className="row">
@@ -455,8 +456,8 @@ export function OportunidadForm({
           </select>
         </label>
         <label style={{ width: 110 }}>
-          Probabilidad %
-          <input type="number" min={0} max={100} value={f.v.probabilidad} onChange={(e) => f.set("probabilidad", Number(e.target.value))} />
+          Probabilidad
+          <NumeroInput tipo="porcentaje" max={100} value={f.v.probabilidad} onChange={(n) => f.set("probabilidad", Math.round(n ?? 0))} />
         </label>
       </div>
       {f.v.etapa === "perdida" && (
@@ -475,7 +476,7 @@ export function OportunidadForm({
       <div className="row">
         <label className="grow">
           Valor mensual estimado (COP)
-          <input type="number" min={0} step={10000} value={f.v.valor_mensual} onChange={(e) => f.set("valor_mensual", Number(e.target.value))} />
+          <NumeroInput tipo="pesos" value={f.v.valor_mensual} onChange={(n) => f.set("valor_mensual", n ?? 0)} />
         </label>
         <label className="grow">
           Cierre estimado
