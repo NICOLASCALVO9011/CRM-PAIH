@@ -4,6 +4,7 @@ import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { ETAPAS, MOTIVOS_PERDIDA, ORIGENES, ROLES_COMPRA, TIPOS_TAREA, hoy } from "../lib/format";
 import type { Contacto, Entidad, Oportunidad, Tarea } from "../lib/types";
+import { baseNit, dvNit, nitCompleto } from "../lib/nit";
 
 type Guardado<T> = (fila: T) => void;
 
@@ -53,7 +54,7 @@ export function EntidadForm({
   const { session } = useSession();
   const base = {
     nombre: entidad?.nombre ?? "",
-    nit: entidad?.nit ?? "",
+    nit: baseNit(entidad?.nit),
     tipo: entidad?.tipo ?? "privada",
     complejidad: entidad?.complejidad ?? "Mediana",
     ciudad: entidad?.ciudad ?? "",
@@ -67,8 +68,10 @@ export function EntidadForm({
   const f = useForm(base, abierto);
   const enviar = async () => {
     if (!f.v.nombre.trim()) return f.setError("Escriba el nombre de la entidad.");
+    const nit = nitCompleto(f.v.nit);
+    if (nit === null) return f.setError("El NIT solo puede tener números (sin el dígito de verificación).");
     f.setOcupado(true);
-    const datos = { ...f.v, nombre: f.v.nombre.trim(), sedes: Math.max(1, Number(f.v.sedes) || 1) };
+    const datos = { ...f.v, nit, nombre: f.v.nombre.trim(), sedes: Math.max(1, Number(f.v.sedes) || 1) };
     const q = entidad
       ? supabase.from("entidades").update(datos).eq("id", entidad.id).select().single()
       : supabase.from("entidades").insert(datos).select().single();
@@ -84,9 +87,13 @@ export function EntidadForm({
           Nombre de la entidad
           <input value={f.v.nombre} onChange={(e) => f.set("nombre", e.target.value)} required autoFocus />
         </label>
-        <label style={{ width: 160 }}>
-          NIT
-          <input value={f.v.nit} onChange={(e) => f.set("nit", e.target.value)} />
+        <label style={{ width: 150 }}>
+          NIT (sin DV)
+          <input value={f.v.nit} inputMode="numeric" placeholder="900123456" onChange={(e) => f.set("nit", e.target.value)} />
+        </label>
+        <label style={{ width: 52 }} title="Dígito de verificación calculado con el algoritmo de la DIAN">
+          DV
+          <input value={(() => { const b = baseNit(f.v.nit); if (!b) return ""; const d = dvNit(b); return d === null ? "!" : String(d); })()} readOnly tabIndex={-1} aria-label="Dígito de verificación" style={{ textAlign: "center", background: "var(--chip)", fontWeight: 600 }} />
         </label>
       </div>
       <div className="row">

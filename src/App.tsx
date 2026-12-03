@@ -8,6 +8,7 @@ import Embudo from "./pages/Embudo";
 import OportunidadPage from "./pages/Oportunidad";
 import Entidades from "./pages/Entidades";
 import EntidadPage from "./pages/Entidad";
+import Importar from "./pages/Importar";
 import Propuestas from "./pages/Propuestas";
 import Tareas from "./pages/Tareas";
 import Cotizar from "./pages/Cotizar";
@@ -84,6 +85,7 @@ function Layout() {
           <Route path="/oportunidades/:id" element={<OportunidadPage />} />
           <Route path="/oportunidades/:id/cotizar" element={<Cotizar />} />
           <Route path="/entidades" element={<Entidades />} />
+          <Route path="/entidades/importar" element={<Importar />} />
           <Route path="/entidades/:id" element={<EntidadPage />} />
           <Route path="/propuestas" element={<Propuestas />} />
           <Route path="/tareas" element={<Tareas />} />

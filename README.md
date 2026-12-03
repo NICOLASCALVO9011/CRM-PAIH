@@ -98,6 +98,25 @@ archivo nuevo y vuelva a pegar ese bloque antes de `</body>`.
 
 El generador de Word (`public/cotizador/docx.umd.js`, librería [docx](https://github.com/dolanmiu/docx) 8.5.0, licencia MIT) va incluido para no depender de un CDN.
 
+## Importar clientes desde Excel
+
+En **Entidades → Importar desde Excel** se carga la base de clientes con la plantilla
+`public/plantilla-importar-clientes.xlsx` (también se descarga desde esa pantalla).
+
+- Hoja **Clientes**: una fila por entidad con su gerente, etapa inicial, valor estimado y próxima visita.
+- Hoja **Otros contactos**: contactos adicionales de cada entidad.
+- El CRM lee el archivo, muestra las filas con errores y una vista previa, y solo guarda cuando usted confirma.
+- Por cada entidad crea el gerente, una oportunidad «Tableros PAIH» en la etapa indicada y, si hay fecha, una tarea de visita.
+- Las entidades que ya existen (mismo nombre o NIT) se omiten, así que puede volver a subir el archivo corregido.
+
+La plantilla se regenera con `python3 scripts/crear_plantilla.py` (requiere `openpyxl`).
+
+### Dígito de verificación del NIT
+
+El NIT se escribe sin dígito de verificación; el CRM lo calcula con el algoritmo de la DIAN
+(`src/lib/nit.ts`) en el formulario de entidades y en el importador, y lo guarda como `900123456-8`.
+La plantilla de Excel lo calcula con una fórmula en la columna DV.
+
 ## Pruebas de la base de datos
 
 Las reglas y el flujo de propuestas se prueban en un Postgres local:

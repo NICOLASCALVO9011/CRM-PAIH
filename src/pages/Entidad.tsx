@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
+import { nitLegible } from "../lib/nit";
 import { ESTADO_ENTIDAD, ORIGENES, ROLES_COMPRA, cop, etapa as etapaDe, fecha } from "../lib/format";
 import type { Contacto, Entidad, Oportunidad, Tarea } from "../lib/types";
 import { Cargando, ErrorBox, Panel, Pill } from "../components/ui";
@@ -105,7 +106,7 @@ export default function EntidadPage() {
         <div className="stack">
           <Panel titulo="Datos de la entidad">
             <dl className="facts">
-              <dt>NIT</dt><dd>{e.nit || "—"}</dd>
+              <dt>NIT</dt><dd>{nitLegible(e.nit) || "—"}</dd>
               <dt>Ubicación</dt><dd>{[e.ciudad, e.departamento].filter(Boolean).join(", ") || "—"}</dd>
               <dt>Sedes</dt><dd>{e.sedes}</dd>
               <dt>Camas</dt><dd>{e.camas ?? "—"}</dd>

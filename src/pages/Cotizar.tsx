@@ -5,6 +5,7 @@ import { useSession } from "../lib/session";
 import type { Configuracion, Contacto, Entidad, Oportunidad, Propuesta } from "../lib/types";
 import { Cargando, ErrorBox, Pill } from "../components/ui";
 import { ESTADO_PROPUESTA } from "../lib/format";
+import { nitLegible } from "../lib/nit";
 
 interface Datos {
   op: (Oportunidad & { entidades: Entidad | null }) | null;
@@ -84,7 +85,7 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
         entity: e
           ? {
               "ent-name": e.nombre,
-              "ent-nit": e.nit,
+              "ent-nit": nitLegible(e.nit),
               "ent-city": e.ciudad,
               "ent-type": e.tipo,
               "ent-level": e.complejidad,
