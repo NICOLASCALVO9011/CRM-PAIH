@@ -148,6 +148,11 @@ export interface Configuracion {
   avisos_activos: boolean;
   remitente_avisos: string;
   url_crm: string;
+  aviso_resumen: boolean;
+  aviso_aprobacion: boolean;
+  aviso_quieta: boolean;
+  aviso_sin_respuesta: boolean;
+  dias_sin_respuesta: number;
 }
 
 export interface Aviso {

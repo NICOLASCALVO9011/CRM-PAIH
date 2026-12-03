@@ -63,7 +63,8 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20261206000200_responsable_oportunidad.sql`](supabase/migrations/20261206000200_responsable_oportunidad.sql) y
    [`20261207000000_seguridad.sql`](supabase/migrations/20261207000000_seguridad.sql) y
    [`20261208000000_avisos.sql`](supabase/migrations/20261208000000_avisos.sql) y
-   [`20261209000000_actividades.sql`](supabase/migrations/20261209000000_actividades.sql).
+   [`20261209000000_actividades.sql`](supabase/migrations/20261209000000_actividades.sql) y
+   [`20261210000000_avisos_diarios.sql`](supabase/migrations/20261210000000_avisos_diarios.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -130,6 +131,19 @@ envía un correo al responsable. Los correos salen con [Resend](https://resend.c
 5. **En el CRM, Configuración › Avisos por correo** (director o administrador): elija quién recibe las
    solicitudes de entidades nuevas, ponga la dirección del CRM para el enlace de los correos y pulse
    **Enviarme un correo de prueba**. Ahí mismo ve los últimos avisos y si alguno falló.
+
+**Avisos de seguimiento** (sobre la misma cola, cada uno se apaga en Configuración):
+
+| Aviso | Cuándo | A quién |
+|---|---|---|
+| Resumen del día | Lunes a viernes, 7 a. m. | Cada persona con tareas vencidas, de hoy u oportunidades sin próximo paso |
+| Propuesta por aprobar | Al enviarla a aprobación (o una versión nueva) | Directores y administradores, menos quien la envió |
+| Propuesta aprobada o rechazada | Al revisarla | Quien la envió, con el comentario |
+| Oportunidad quieta | Sin movimiento en 15 días (configurable), una vez por cada periodo quieto | Responsable y dirección |
+| Propuesta sin respuesta | Enviada al cliente hace 5 días (configurable) y sigue «enviada» | Responsable |
+
+La revisión de las 7 a. m. también crea las tareas de «Retomar contacto» aunque nadie abra el CRM. En
+**Integrations › Cron** debe aparecer `paih-revision-diaria` (`0 12 * * 1-5`, que son las 7 a. m. de Colombia).
 
 Para cambiar la clave de Resend: `select vault.update_secret((select id from vault.secrets where name = 'resend_api_key'), 're_nueva');`
 
@@ -219,13 +233,15 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/tests/stub_avisos.sql \
                -f supabase/migrations/20261208000000_avisos.sql \
                -f supabase/migrations/20261209000000_actividades.sql \
+               -f supabase/migrations/20261210000000_avisos_diarios.sql \
                -f supabase/tests/flujo.sql \
                -f supabase/tests/seguridad.sql \
                -f supabase/tests/avisos.sql \
-               -f supabase/tests/actividades.sql
+               -f supabase/tests/actividades.sql \
+               -f supabase/tests/avisos_diarios.sql
 ```
 
-Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK` y `ACTIVIDADES OK`. `avisos.sql` prueba el formulario de contacto
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK` y `AVISOS DIARIOS OK`. `avisos.sql` prueba el formulario de contacto
 (sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
 de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.
