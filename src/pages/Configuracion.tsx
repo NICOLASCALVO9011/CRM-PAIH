@@ -3,9 +3,9 @@ import { Link } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
-import type { Aviso, Configuracion as Config, Rol } from "../lib/types";
+import type { Aviso, Configuracion as Config, Etapa, GuiaEtapa, PasoCadencia, Rol } from "../lib/types";
 import { NumeroInput } from "../components/NumeroInput";
-import { ETAPAS_ABIERTAS } from "../lib/format";
+import { ETAPAS_ABIERTAS, TIPOS_TAREA } from "../lib/format";
 import { LIMITES_POR_DEFECTO } from "../lib/salud";
 import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Panel } from "../components/ui";
@@ -312,12 +312,138 @@ function Avisos() {
   );
 }
 
+/** Guía por etapa: consejo, criterios para avanzar y seguimientos automáticos. Solo la dirección la edita. */
+function Guia() {
+  const { puedeAprobar } = useSession();
+  const q = useQuery(() => supabase.from("guia_etapas").select("*"), []);
+  const [et, setEt] = useState<Etapa>("prospecto");
+  const [g, setG] = useState<GuiaEtapa | null>(null);
+  const [criterios, setCriterios] = useState("");
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const x = ((q.data as GuiaEtapa[] | null) ?? []).find((y) => y.etapa === et) ?? null;
+    setG(x ? { ...x, cadencia: x.cadencia.map((p) => ({ ...p, hasta_respuesta: !!p.hasta_respuesta })) } : null);
+    setCriterios(x ? x.criterios.join("\n") : "");
+    setMsg("");
+    setError("");
+  }, [q.data, et]);
+  if (!puedeAprobar) return null;
+  const setPaso = (i: number, cambio: Partial<PasoCadencia>) =>
+    g && setG({ ...g, cadencia: g.cadencia.map((p, j) => (j === i ? { ...p, ...cambio } : p)) });
+  const guardar = async () => {
+    if (!g) return;
+    setMsg("");
+    setError("");
+    const lista = criterios.split("\n").map((c) => c.trim()).filter(Boolean);
+    if (lista.length > 10) return setError("Máximo 10 criterios por etapa.");
+    if (lista.some((c) => c.length > 200)) return setError("Cada criterio puede tener hasta 200 caracteres.");
+    const cadencia = g.cadencia
+      .filter((p) => p.titulo.trim())
+      .map((p) => ({ dias: Math.min(90, Math.max(0, Math.round(p.dias || 0))), titulo: p.titulo.trim().slice(0, 200), tipo: p.tipo, hasta_respuesta: p.hasta_respuesta }));
+    const { error } = await supabase
+      .from("guia_etapas")
+      .update({ consejo: g.consejo.slice(0, 2000), criterios: lista, cadencia, activa: g.activa, actualizado_en: new Date().toISOString() })
+      .eq("etapa", g.etapa);
+    if (error) return setError(errorText(error));
+    setMsg("Guardado. Los seguimientos nuevos aplican a las oportunidades que entren a esta etapa desde ahora.");
+    q.reload();
+  };
+  return (
+    <Panel titulo="Guía de venta por etapa" color="rad">
+      <ErrorBox error={q.error} reintentar={q.reload} />
+      <div className="row">
+        <label className="grow">
+          Etapa
+          <select value={et} onChange={(e) => setEt(e.target.value as Etapa)}>
+            {ETAPAS_ABIERTAS.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+        {g && (
+          <label className="check" style={{ paddingBottom: 8 }}>
+            <input type="checkbox" checked={g.activa} onChange={(e) => setG({ ...g, activa: e.target.checked })} /> Crear los seguimientos automáticos
+          </label>
+        )}
+      </div>
+      {g && (
+        <>
+          <label>
+            Consejo para el comercial
+            <textarea value={g.consejo} maxLength={2000} onChange={(e) => setG({ ...g, consejo: e.target.value })} />
+          </label>
+          <label>
+            Qué debe estar listo para avanzar (uno por línea, máximo 10)
+            <textarea value={criterios} onChange={(e) => setCriterios(e.target.value)} />
+          </label>
+          <b className="guia-sub">Seguimientos que se agendan al entrar en la etapa</b>
+          <div className="tablebox">
+            <table className="cadencia-tabla">
+              <thead>
+                <tr>
+                  <th style={{ width: 70 }}>Día</th>
+                  <th>Tarea</th>
+                  <th style={{ width: 120 }}>Tipo</th>
+                  <th style={{ width: 110 }} title="Se cancela sola cuando el cliente responde">Hasta que responda</th>
+                  <th style={{ width: 40 }} />
+                </tr>
+              </thead>
+              <tbody>
+                {g.cadencia.map((p, i) => (
+                  <tr key={i}>
+                    <td>
+                      <NumeroInput tipo="entero" max={90} value={p.dias} onChange={(n) => setPaso(i, { dias: n ?? 0 })} aria-label="Días después de entrar" />
+                    </td>
+                    <td>
+                      <input value={p.titulo} maxLength={200} onChange={(e) => setPaso(i, { titulo: e.target.value })} aria-label="Tarea" />
+                    </td>
+                    <td>
+                      <select value={p.tipo} onChange={(e) => setPaso(i, { tipo: e.target.value as PasoCadencia["tipo"] })} aria-label="Tipo">
+                        {Object.entries(TIPOS_TAREA).map(([k, t]) => (
+                          <option key={k} value={k}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td style={{ textAlign: "center" }}>
+                      <input type="checkbox" style={{ width: "auto" }} checked={p.hasta_respuesta} onChange={(e) => setPaso(i, { hasta_respuesta: e.target.checked })} aria-label="Hasta que responda" />
+                    </td>
+                    <td>
+                      <button type="button" className="ghost danger" aria-label="Quitar" onClick={() => setG({ ...g, cadencia: g.cadencia.filter((_, j) => j !== i) })}>
+                        ×
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {g.cadencia.length < 10 && (
+            <button type="button" style={{ alignSelf: "flex-start" }} onClick={() => setG({ ...g, cadencia: [...g.cadencia, { dias: 1, titulo: "", tipo: "llamada", hasta_respuesta: true }] })}>
+              Agregar seguimiento
+            </button>
+          )}
+          <ErrorBox error={error} />
+          {msg && <div className="okbox">{msg}</div>}
+          <div className="actions">
+            <button type="button" className="primary" onClick={guardar}>Guardar guía</button>
+          </div>
+        </>
+      )}
+    </Panel>
+  );
+}
+
 export default function Configuracion() {
   return (
     <>
       <div className="page-head"><h1>Configuración</h1></div>
       <div className="grid2">
-        <div className="stack"><Equipo /><Reglas /></div>
+        <div className="stack"><Equipo /><Reglas /><Guia /></div>
         <div className="stack"><MiPerfil /><Avisos /></div>
       </div>
     </>

@@ -45,7 +45,7 @@ export function ActividadForm({
   const { session, perfiles } = useSession();
   const [op, setOp] = useState<Pick<Oportunidad, "id" | "titulo" | "etapa" | "entidad_id" | "responsable_id"> | null>(null);
   const [contactos, setContactos] = useState<Contacto[]>([]);
-  const [otrasPendientes, setOtrasPendientes] = useState(0);
+  const [pendientes, setPendientes] = useState<{ id: string; cadencia_hasta_respuesta: boolean }[]>([]);
 
   const [canal, setCanal] = useState<Canal>("llamada");
   const [contacto, setContacto] = useState("");
@@ -82,15 +82,15 @@ export function ActividadForm({
       const opo = o as Pick<Oportunidad, "id" | "titulo" | "etapa" | "entidad_id" | "responsable_id">;
       setOp(opo);
       setSigResp(opo.responsable_id ?? session?.user.id ?? null);
-      const [{ data: cs }, { count }] = await Promise.all([
+      const [{ data: cs }, { data: pend }] = await Promise.all([
         supabase.from("contactos").select("*").eq("entidad_id", opo.entidad_id).order("es_gerente", { ascending: false }).order("nombre"),
-        supabase.from("tareas").select("id", { count: "exact", head: true }).eq("oportunidad_id", opo.id).eq("hecha", false).neq("id", tarea?.id ?? "00000000-0000-0000-0000-000000000000"),
+        supabase.from("tareas").select("id,cadencia_hasta_respuesta").eq("oportunidad_id", opo.id).eq("hecha", false).neq("id", tarea?.id ?? "00000000-0000-0000-0000-000000000000"),
       ]);
       if (!vivo) return;
       const lista = (cs as Contacto[] | null) ?? [];
       setContactos(lista);
       setContacto(lista.find((c) => c.es_gerente)?.id ?? lista[0]?.id ?? "");
-      setOtrasPendientes(count ?? 0);
+      setPendientes((pend as { id: string; cadencia_hasta_respuesta: boolean }[] | null) ?? []);
       setAgendar(!etapaFinal(opo.etapa));
     })();
     return () => {
@@ -104,6 +104,9 @@ export function ActividadForm({
   }, [resultado, op?.etapa, sigTituloTocado]);
 
   const cerrada = op ? etapaFinal(op.etapa) : false;
+  // Si el cliente respondió, los recordatorios «hasta que responda» se cancelan y no cuentan como próximo paso.
+  const otrasPendientes = pendientes.filter((t) => !(resultado && resultado !== "sin_respuesta" && t.cadencia_hasta_respuesta)).length;
+  const seCancelan = resultado && resultado !== "sin_respuesta" ? pendientes.filter((t) => t.cadencia_hasta_respuesta).length : 0;
   const pasoObligatorio = !cerrada && otrasPendientes === 0;
 
   const enviar = async () => {
@@ -195,6 +198,11 @@ export function ActividadForm({
             <span className="note">Obligatorio: toda oportunidad abierta debe tener una tarea pendiente.</span>
           )}
         </div>
+        {seCancelan > 0 && (
+          <p className="note" style={{ margin: 0 }}>
+            Como el cliente respondió, se cancelan {seCancelan === 1 ? "1 recordatorio automático" : `${seCancelan} recordatorios automáticos`} de la etapa.
+          </p>
+        )}
         {(agendar || pasoObligatorio) && (
           <>
             <label>

@@ -4,10 +4,11 @@ import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import { ETAPAS, MOTIVOS_PERDIDA, etapasPermitidas, puedePasar, copCorto, diasDesde, etapa as etapaDe, descargarCSV, cop, fecha, hoy } from "../lib/format";
-import type { Etapa, Oportunidad } from "../lib/types";
+import type { Etapa, GuiaEtapa, Oportunidad } from "../lib/types";
 import { Cargando, ErrorBox, Modal } from "../components/ui";
 import { LIMITES_POR_DEFECTO, SALUD, saludDe, type LimitesEtapa, type ProximoPaso } from "../lib/salud";
 import { OportunidadForm } from "../components/forms";
+import { criteriosFaltantes } from "../components/GuiaPanel";
 
 export default function Embudo() {
   const { perfiles, nombre } = useSession();
@@ -37,6 +38,8 @@ export default function Embudo() {
     }
     return m;
   }, [pend.data]);
+  const guias = useQuery(() => supabase.from("guia_etapas").select("*"), []);
+  const guiaDe = (et: Etapa) => ((guias.data as GuiaEtapa[] | null) ?? []).find((g) => g.etapa === et);
   const salud = (o: Oportunidad) => saludDe(o, proximos.get(o.id), limites);
 
   const filtradas = useMemo(() => {
@@ -66,6 +69,14 @@ export default function Embudo() {
     if (et === "perdida" && !motivo) {
       setPerder({ o, motivo: "" });
       return;
+    }
+    if (et !== "perdida") {
+      const faltan = criteriosFaltantes(o, guiaDe(o.etapa));
+      if (
+        faltan.length &&
+        !confirm(`Para salir de ${etapaDe(o.etapa).nombre} falta:\n\n• ${faltan.join("\n• ")}\n\n¿Avanzar «${o.titulo}» a ${etapaDe(et).nombre} de todas formas?`)
+      )
+        return;
     }
     setError("");
     const prob = etapaDe(et).prob;

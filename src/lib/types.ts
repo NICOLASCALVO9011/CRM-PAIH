@@ -54,6 +54,7 @@ export interface Oportunidad {
   motivo_perdida: string;
   responsable_id: string | null;
   etapa_desde: string;
+  criterios_ok?: Partial<Record<Etapa, string[]>>;
   creado_en: string;
   actualizado_en: string;
   entidades?: Pick<Entidad, "id" | "nombre" | "ciudad"> | null;
@@ -115,6 +116,8 @@ export interface Tarea {
   resultado: string;
   responsable_id: string | null;
   automatica: boolean;
+  cadencia_etapa?: Etapa | null;
+  cadencia_hasta_respuesta?: boolean;
   creado_en: string;
   entidades?: { nombre: string } | null;
   oportunidades?: { titulo: string } | null;
@@ -166,4 +169,19 @@ export interface Aviso {
   error: string;
   creado_en: string;
   enviado_en: string | null;
+}
+
+export interface PasoCadencia {
+  dias: number;
+  titulo: string;
+  tipo: Tarea["tipo"];
+  hasta_respuesta: boolean;
+}
+
+export interface GuiaEtapa {
+  etapa: Etapa;
+  consejo: string;
+  criterios: string[];
+  cadencia: PasoCadencia[];
+  activa: boolean;
 }
