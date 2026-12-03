@@ -115,6 +115,19 @@ select numero, version, estado from enviar_propuesta((select oportunidad_id from
 select version, estado, valor_mensual from propuesta_versiones
   where propuesta_id = (select id from propuestas where version = 3) order by version;
 reset role;
+-- Responsable: el comercial queda como responsable de lo que crea y no reasigna; el director sí
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+insert into oportunidades (entidad_id, titulo, responsable_id)
+  select id, 'Responsable', '00000000-0000-0000-0000-000000000003' from entidades limit 1;
+select responsable_id = auth.uid() as queda_el_comercial from oportunidades where titulo = 'Responsable';
+do $$ begin update oportunidades set responsable_id = '00000000-0000-0000-0000-000000000003' where titulo = 'Responsable'; raise exception 'debió fallar';
+exception when insufficient_privilege then raise notice 'OK: comercial no reasigna'; end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+update oportunidades set responsable_id = '00000000-0000-0000-0000-000000000002' where titulo = 'Responsable';
+insert into oportunidades (entidad_id, titulo) select id, 'Del director' from entidades limit 1;
+select titulo, responsable_id from oportunidades where titulo in ('Responsable', 'Del director') order by titulo;
+reset role;
 -- Nombre completo: se exige nombre y apellido, y cargo
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';

@@ -11,7 +11,7 @@ import { ErrorBox, Panel } from "../components/ui";
 type Resultado = { entidades: number; contactos: number; oportunidades: number; tareas: number; error?: string };
 
 export default function Importar() {
-  const { perfil, perfiles } = useSession();
+  const { perfil, perfiles, puedeAprobar } = useSession();
   const nav = useNavigate();
   const [archivo, setArchivo] = useState("");
   const [lectura, setLectura] = useState<Lectura | null>(null);
@@ -36,6 +36,7 @@ export default function Importar() {
         leerPlantilla(hojas, {
           perfiles: perfiles.map((p) => ({ id: p.id, correo: p.correo })),
           yo: perfil!.id,
+          puedeAsignar: puedeAprobar,
           existentes: (ex as { nombre: string; nit: string }[]) ?? [],
         }),
       );

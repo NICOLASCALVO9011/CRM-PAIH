@@ -51,8 +51,9 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20261203000000_crm_inicial.sql`](supabase/migrations/20261203000000_crm_inicial.sql) y luego
    [`20261204000000_calidad_datos.sql`](supabase/migrations/20261204000000_calidad_datos.sql) y
    [`20261205000000_embudo_sin_retroceso.sql`](supabase/migrations/20261205000000_embudo_sin_retroceso.sql) y
-   [`20261206000000_nombre_completo.sql`](supabase/migrations/20261206000000_nombre_completo.sql) y
-   [`20261206000100_versiones_aprobadas.sql`](supabase/migrations/20261206000100_versiones_aprobadas.sql).
+   [`20261206000000_nombre_completo.sql`](supabase/migrations/20261206000000_nombre_completo.sql),
+   [`20261206000100_versiones_aprobadas.sql`](supabase/migrations/20261206000100_versiones_aprobadas.sql) y
+   [`20261206000200_responsable_oportunidad.sql`](supabase/migrations/20261206000200_responsable_oportunidad.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -150,6 +151,7 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20261205000000_embudo_sin_retroceso.sql \
                -f supabase/migrations/20261206000000_nombre_completo.sql \
                -f supabase/migrations/20261206000100_versiones_aprobadas.sql \
+               -f supabase/migrations/20261206000200_responsable_oportunidad.sql \
                -f supabase/tests/flujo.sql
 ```
 
