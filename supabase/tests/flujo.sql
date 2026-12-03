@@ -99,4 +99,30 @@ select detalle from eventos where oportunidad_id = (select id from oportunidades
 do $$ begin update oportunidades set etapa = 'prospecto' where titulo = 'Embudo'; raise exception 'debió fallar';
 exception when check_violation then raise notice 'OK: sigue sin retroceder'; end $$;
 reset role;
+-- Versión aprobada: no se modifica; una versión nueva sí se puede enviar
+-- Las políticas ya impiden escribir directo; aquí se prueba el trigger con un usuario conectado
+-- pero sin pasar por las políticas (como lo haría una función con privilegios).
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+do $$ begin update propuesta_versiones set valor_mensual = 1 where estado = 'aprobada'; raise exception 'debió fallar';
+exception when insufficient_privilege then raise notice 'OK: versión aprobada intacta (%)', sqlerrm; end $$;
+do $$ begin update propuestas set valor_mensual = 1 where estado = 'aprobada'; raise exception 'debió fallar';
+exception when insufficient_privilege then raise notice 'OK: propuesta aprobada intacta'; end $$;
+do $$ begin delete from propuesta_versiones where estado = 'aprobada'; raise exception 'debió fallar';
+exception when insufficient_privilege then raise notice 'OK: versión aprobada no se borra'; end $$;
+set role authenticated;
+select numero, version, estado from enviar_propuesta((select oportunidad_id from propuestas where estado = 'aprobada' limit 1),
+  (select id from propuestas where estado = 'aprobada' limit 1), '{"rates":{}}', '{"paquete":"Profesional","mensual":1600000}');
+select version, estado, valor_mensual from propuesta_versiones
+  where propuesta_id = (select id from propuestas where version = 3) order by version;
+reset role;
+-- Nombre completo: se exige nombre y apellido, y cargo
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+do $$ begin perform actualizar_mi_perfil('vendedor', 'Comercial'); raise exception 'debió fallar';
+exception when check_violation then raise notice 'OK: pide nombre completo'; end $$;
+do $$ begin perform actualizar_mi_perfil('Laura Gómez', ' '); raise exception 'debió fallar';
+exception when check_violation then raise notice 'OK: pide cargo'; end $$;
+select actualizar_mi_perfil('  Laura   Gómez ', 'Ejecutiva comercial');
+select nombre, cargo from perfiles where id = auth.uid();
+reset role;
 \echo PRUEBAS OK

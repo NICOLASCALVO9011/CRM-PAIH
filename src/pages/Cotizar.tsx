@@ -23,7 +23,7 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
   const { id = "" } = useParams();
   const [sp, setSp] = useSearchParams();
   const propuestaId = sp.get("propuesta");
-  const { perfil, puedeAprobar, nombre } = useSession();
+  const { perfil, perfiles, puedeAprobar, nombre } = useSession();
   const frame = useRef<HTMLIFrameElement>(null);
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState("");
@@ -71,6 +71,17 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
     [nombre],
   );
 
+  const quienAprobo = datos?.propuesta?.revisada_por ? perfiles.find((p) => p.id === datos.propuesta?.revisada_por) : undefined;
+  const firmante =
+    quienAprobo ??
+    perfiles.find((p) => p.activo && p.rol === "director") ??
+    perfiles.find((p) => p.activo && p.rol === "admin");
+  const firmanteNombre = firmante ? firmante.nombre.trim() || firmante.correo : "";
+  const firmanteCargo = firmante?.cargo.trim() ?? "";
+  // Quien elabora: el que envió la propuesta (si ya existe) o quien la está haciendo ahora.
+  const autor = (datos?.propuesta?.enviada_por && perfiles.find((p) => p.id === datos.propuesta?.enviada_por)) || perfil;
+  const elaboradaPor = autor ? [autor.nombre.trim() || autor.correo, autor.cargo.trim()].filter(Boolean).join(" · ") : "Equipo comercial PAIH";
+
   const enviarCarga = useCallback(() => {
     const w = frame.current?.contentWindow;
     if (!w || !datos || !listo.current) return;
@@ -78,8 +89,9 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
     w.postMessage(
       {
         type: "paih:load",
-        director: "Director comercial PAIH",
-        directorRole: datos.config.cargo_director,
+        // Quien aprobó la propuesta o, si aún no se aprueba, el director comercial del equipo.
+        director: firmanteNombre || "Director comercial PAIH",
+        directorRole: firmanteCargo || datos.config.cargo_director,
         rates: datos.config.tarifas,
         canEditRates: modo === "tarifas" && puedeAprobar,
         entity: e
@@ -92,14 +104,14 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
               "ent-sites": String(e.sedes || 1),
               "ent-manager": datos.gerente?.nombre ?? "",
               "ent-manager-role": datos.gerente?.cargo || "Gerente general",
-              seller: perfil?.nombre || perfil?.correo || "Equipo comercial PAIH",
+              seller: elaboradaPor,
             }
           : {},
         proposal: datos.propuesta ? aPropuestaCotizador(datos.propuesta) : null,
       },
       window.location.origin,
     );
-  }, [datos, modo, puedeAprobar, perfil, aPropuestaCotizador]);
+  }, [datos, modo, puedeAprobar, aPropuestaCotizador, firmanteNombre, firmanteCargo, elaboradaPor]);
 
   useEffect(() => {
     enviarCarga();

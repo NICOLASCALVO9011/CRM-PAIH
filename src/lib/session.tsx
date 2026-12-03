@@ -59,7 +59,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       cargando,
       puedeAprobar: !!perfil && perfil.activo && (perfil.rol === "director" || perfil.rol === "admin"),
       esAdmin: !!perfil && perfil.activo && perfil.rol === "admin",
-      nombre: (id) => (id && perfiles.find((p) => p.id === id)?.nombre) || "—",
+      nombre: (id) => {
+        const p = id ? perfiles.find((x) => x.id === id) : undefined;
+        return p ? p.nombre.trim() || p.correo : "—";
+      },
       recargarPerfiles,
       salir: async () => {
         await supabase.auth.signOut();
