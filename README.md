@@ -42,6 +42,14 @@ Los seguimientos marcados «hasta que responda» se cancelan cuando se registra 
 cliente respondió; al avanzar de etapa se borran los pendientes de la anterior. Viene cargada con una guía
 inicial para clínicas y hospitales.
 
+### Quiénes deciden (comité de compra)
+
+Cada oportunidad lista a las personas de la entidad que participan en la compra, con su papel (firma,
+decide, influye, evalúa lo técnico, usará los tableros), su postura (a favor, neutral, en contra) y su último
+contacto. El gerente entra solo al crear la oportunidad y quien aparece en una actividad entra solo al
+registrarla. El CRM alerta si hay una sola persona, si falta quién decide o si alguien está en contra, y el
+embudo marca las oportunidades con menos de dos personas.
+
 ### Próximo paso obligatorio
 
 Toda oportunidad abierta debe tener al menos una tarea pendiente. Al crear una oportunidad se pide el primer
@@ -75,7 +83,8 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20261209000000_actividades.sql`](supabase/migrations/20261209000000_actividades.sql) y
    [`20261210000000_avisos_diarios.sql`](supabase/migrations/20261210000000_avisos_diarios.sql) y
    [`20261211000000_dias_por_etapa.sql`](supabase/migrations/20261211000000_dias_por_etapa.sql) y
-   [`20261212000000_guia_etapas.sql`](supabase/migrations/20261212000000_guia_etapas.sql).
+   [`20261212000000_guia_etapas.sql`](supabase/migrations/20261212000000_guia_etapas.sql) y
+   [`20261213000000_comite_compra.sql`](supabase/migrations/20261213000000_comite_compra.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -247,16 +256,18 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20261210000000_avisos_diarios.sql \
                -f supabase/migrations/20261211000000_dias_por_etapa.sql \
                -f supabase/migrations/20261212000000_guia_etapas.sql \
+               -f supabase/migrations/20261213000000_comite_compra.sql \
                -f supabase/tests/flujo.sql \
                -f supabase/tests/seguridad.sql \
                -f supabase/tests/avisos.sql \
                -f supabase/tests/actividades.sql \
                -f supabase/tests/avisos_diarios.sql \
                -f supabase/tests/dias_por_etapa.sql \
-               -f supabase/tests/guia_etapas.sql
+               -f supabase/tests/guia_etapas.sql \
+               -f supabase/tests/comite_compra.sql
 ```
 
-Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK` y `GUIA OK`. `avisos.sql` prueba el formulario de contacto
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK` y `COMITE OK`. `avisos.sql` prueba el formulario de contacto
 (sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
 de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.

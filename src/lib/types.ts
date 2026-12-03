@@ -185,3 +185,20 @@ export interface GuiaEtapa {
   cadencia: PasoCadencia[];
   activa: boolean;
 }
+
+export type Papel = "decide" | "firma" | "influye" | "tecnico" | "usuario";
+export type Postura = "a_favor" | "neutral" | "en_contra" | "sin_conocer";
+
+export interface Participante {
+  oportunidad_id: string;
+  contacto_id: string;
+  papel: Papel;
+  postura: Postura;
+  nota: string;
+  nombre: string;
+  cargo: string;
+  correo: string;
+  telefono: string;
+  es_gerente: boolean;
+  ultimo_contacto: string | null;
+}
