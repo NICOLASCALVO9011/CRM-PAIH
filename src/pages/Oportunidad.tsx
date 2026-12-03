@@ -3,12 +3,13 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
-import { MOTIVOS_PERDIDA, cop, diasDesde, etapa as etapaDe, fecha, fechaHora } from "../lib/format";
+import { CANALES, MOTIVOS_PERDIDA, RESULTADOS, cop, diasDesde, etapa as etapaDe, etapaFinal, fecha, fechaHora } from "../lib/format";
 import type { Contacto, Evento, Oportunidad, Propuesta, Tarea } from "../lib/types";
 import { Cargando, ErrorBox, Panel } from "../components/ui";
 import { CorregirEtapaForm, OportunidadForm, TareaForm } from "../components/forms";
 import { TaskList } from "../components/TaskList";
 import { PropuestaAcciones } from "../components/PropuestaAcciones";
+import { ActividadForm } from "../components/ActividadForm";
 
 export default function OportunidadPage() {
   const { id = "" } = useParams();
@@ -17,6 +18,7 @@ export default function OportunidadPage() {
   const [editar, setEditar] = useState(false);
   const [corregir, setCorregir] = useState(false);
   const [nuevaTarea, setNuevaTarea] = useState(false);
+  const [actividad, setActividad] = useState(false);
   const [nota, setNota] = useState("");
   const [error, setError] = useState("");
 
@@ -24,7 +26,7 @@ export default function OportunidadPage() {
   const o = op.data as Oportunidad | null;
   const props = useQuery(() => supabase.from("propuestas").select("*").eq("oportunidad_id", id).order("creado_en", { ascending: false }), [id]);
   const tareas = useQuery(() => supabase.from("tareas").select("*").eq("oportunidad_id", id).order("hecha").order("vence"), [id]);
-  const eventos = useQuery(() => supabase.from("eventos").select("*").eq("oportunidad_id", id).order("creado_en", { ascending: false }).limit(50), [id]);
+  const eventos = useQuery(() => supabase.from("eventos").select("*, contactos(nombre,cargo)").eq("oportunidad_id", id).order("creado_en", { ascending: false }).limit(50), [id]);
   const contactos = useQuery(
     () => supabase.from("contactos").select("*").eq("entidad_id", o?.entidad_id ?? "00000000-0000-0000-0000-000000000000").order("es_gerente", { ascending: false }),
     [o?.entidad_id],
@@ -59,6 +61,8 @@ export default function OportunidadPage() {
   const lp = (props.data as Propuesta[] | null) ?? [];
   const gerente = ((contactos.data as Contacto[] | null) ?? []).find((c) => c.es_gerente);
   const hayPendiente = lp.some((p) => p.estado === "pendiente");
+  const ts = (tareas.data as Tarea[] | null) ?? [];
+  const sinProximoPaso = !etapaFinal(o.etapa) && !!tareas.data && !ts.some((t) => !t.hecha);
 
   return (
     <>
@@ -73,6 +77,7 @@ export default function OportunidadPage() {
           </p>
         </div>
         <div className="actions">
+          <button type="button" className="navy" onClick={() => setActividad(true)}>Registrar actividad</button>
           <button type="button" onClick={() => setEditar(true)}>Editar</button>
           {puedeAprobar && (
             <button type="button" onClick={() => setCorregir(true)} title="Devolver o reabrir la oportunidad, con motivo">
@@ -83,6 +88,12 @@ export default function OportunidadPage() {
         </div>
       </div>
       <ErrorBox error={error} />
+      {sinProximoPaso && (
+        <div className="warnbox" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 12 }}>
+          <span style={{ flex: 1 }}>Esta oportunidad no tiene próximo paso. Agende una tarea para que no se enfríe.</span>
+          <button type="button" onClick={() => setNuevaTarea(true)}>Agendar próximo paso</button>
+        </div>
+      )}
 
       <div className="grid2">
         <div className="stack">
@@ -133,7 +144,7 @@ export default function OportunidadPage() {
           </Panel>
 
           <Panel titulo="Tareas de seguimiento" color="teal" accion={<button type="button" onClick={() => setNuevaTarea(true)}>Nueva tarea</button>}>
-            <TaskList tareas={(tareas.data as Tarea[] | null) ?? []} onCambio={() => { tareas.reload(); eventos.reload(); }} mostrarContexto={false} vacio="Sin tareas. Agende la próxima acción para no perder el hilo." />
+            <TaskList tareas={ts} onCambio={() => { tareas.reload(); eventos.reload(); }} mostrarContexto={false} vacio="Sin tareas. Agende la próxima acción para no perder el hilo." />
           </Panel>
         </div>
 
@@ -165,7 +176,7 @@ export default function OportunidadPage() {
             </dl>
           </Panel>
 
-          <Panel titulo="Historial y notas" color="adm">
+          <Panel titulo="Historial y notas" color="adm" accion={<button type="button" onClick={() => setActividad(true)}>Registrar actividad</button>}>
             <div className="row">
               <label className="grow">
                 Nueva nota
@@ -175,7 +186,14 @@ export default function OportunidadPage() {
             </div>
             <ul className="timeline">
               {((eventos.data as Evento[] | null) ?? []).map((e) => (
-                <li key={e.id} className={e.tipo}>
+                <li key={e.id} className={e.tipo} style={e.tipo === "actividad" && e.resultado ? { ["--c" as string]: RESULTADOS[e.resultado].color } : undefined}>
+                  {e.tipo === "actividad" && (
+                    <span className="act">
+                      {e.canal ? CANALES[e.canal] : "Actividad"}
+                      {e.contactos ? " con " + e.contactos.nombre : ""}
+                      {e.resultado && <span> · {RESULTADOS[e.resultado].nombre}</span>}
+                    </span>
+                  )}
                   {e.detalle}
                   <small>
                     {fechaHora(e.creado_en)} · {nombre(e.autor_id)}
@@ -192,6 +210,7 @@ export default function OportunidadPage() {
 
       <CorregirEtapaForm abierto={corregir} oportunidad={o} onCerrar={() => setCorregir(false)} onGuardado={() => { setCorregir(false); recargarTodo(); }} />
       <OportunidadForm abierto={editar} oportunidad={o} onCerrar={() => setEditar(false)} onGuardado={() => { setEditar(false); recargarTodo(); }} />
+      <ActividadForm abierto={actividad} oportunidadId={o.id} onCerrar={() => setActividad(false)} onGuardado={() => { setActividad(false); tareas.reload(); eventos.reload(); }} />
       <TareaForm abierto={nuevaTarea} oportunidadId={o.id} entidadId={o.entidad_id} onCerrar={() => setNuevaTarea(false)} onGuardado={() => { setNuevaTarea(false); tareas.reload(); }} />
     </>
   );

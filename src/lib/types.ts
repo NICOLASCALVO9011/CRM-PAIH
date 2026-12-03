@@ -108,7 +108,7 @@ export interface Tarea {
   oportunidad_id: string | null;
   propuesta_id: string | null;
   titulo: string;
-  tipo: "llamada" | "correo" | "reunion" | "demo" | "propuesta" | "otro";
+  tipo: "llamada" | "visita" | "correo" | "whatsapp" | "reunion" | "demo" | "propuesta" | "otro";
   vence: string;
   hecha: boolean;
   hecha_en: string | null;
@@ -120,11 +120,19 @@ export interface Tarea {
   oportunidades?: { titulo: string } | null;
 }
 
+export type Canal = "llamada" | "visita" | "correo" | "whatsapp" | "reunion" | "demo" | "otro";
+export type ResultadoActividad = "avanza" | "interesado" | "objecion" | "sin_respuesta" | "no_interesado";
+
 export interface Evento {
   id: string;
   oportunidad_id: string;
-  tipo: "etapa" | "nota" | "propuesta" | "tarea";
+  tipo: "etapa" | "nota" | "propuesta" | "tarea" | "actividad";
   detalle: string;
+  canal: Canal | null;
+  resultado: ResultadoActividad | null;
+  contacto_id: string | null;
+  tarea_id: string | null;
+  contactos?: { nombre: string; cargo: string } | null;
   autor_id: string | null;
   creado_en: string;
 }
