@@ -1,1 +1,123 @@
-# CRM-PAIH
+# CRM PAIH
+
+CRM para el equipo comercial de PAIH: entidades de salud y sus contactos, embudo de oportunidades,
+control de propuestas con consecutivo, versiones y aprobación del director comercial, y tareas de
+seguimiento. Integra el cotizador PAIH existente: las propuestas se arman con él y el CRM guarda el
+registro en una base de datos compartida, en lugar del navegador.
+
+- **Aplicación:** React + TypeScript (Vite).
+- **Base de datos e inicio de sesión:** [Supabase](https://supabase.com) (Postgres).
+- **Publicación:** Cloudflare Pages (o cualquier hosting de sitios estáticos).
+
+## Qué hace
+
+| Sección | Para qué sirve |
+|---|---|
+| **Inicio** | Valor mensual en juego y ponderado, ganadas del mes, tareas vencidas y de la semana, propuestas por aprobar. |
+| **Embudo** | Tablero por etapa: Prospecto → Primer contacto → Demo del tablero → Propuesta enviada → Negociación → Ganada / Perdida. Se arrastra o se cambia con el selector. Al marcar perdida pide el motivo. |
+| **Entidades** | Clínicas, hospitales e IPS con NIT, tipo, complejidad, sedes y camas. Contactos con su rol en la compra; uno se marca como **gerente** y la propuesta sale a su nombre y cargo. |
+| **Oportunidad** | Datos, propuestas con sus versiones, tareas y el historial con notas. Botón para abrir el cotizador. |
+| **Propuestas** | Control de todas las propuestas: pendientes de aprobación, aprobadas sin enviar, enviadas, aceptadas, no aceptadas y rechazadas. |
+| **Tareas** | Vencidas, de hoy y próximas, por responsable. |
+| **Configuración** | Equipo y roles, prefijo del consecutivo, días de seguimiento, y paquetes y tarifas del cotizador. |
+
+### Flujo de una propuesta
+
+1. Desde una oportunidad se abre el cotizador con la entidad y el gerente ya llenos.
+2. **Enviar a aprobación** le asigna el consecutivo (`PAIH-2026-0001`, sin saltos ni repetidos) y queda *Pendiente*.
+3. El **director comercial** la aprueba o la rechaza con un comentario, con su propio usuario.
+4. Solo una propuesta aprobada se descarga en Word o PDF. Al aprobarla se crea la tarea «Enviar la propuesta al gerente».
+5. Al marcarla **enviada al cliente** se agenda un seguimiento a los 3 días (configurable).
+6. Si se modifica, vuelve a aprobación como **nueva versión del mismo consecutivo**; el historial de versiones se conserva.
+7. **Aceptada** pasa la oportunidad a *Ganada* y la entidad a *Cliente activo*.
+
+Si una oportunidad abierta pasa 15 días sin actividad (configurable), aparece sola una tarea para retomar el contacto.
+
+### Roles
+
+- **Comercial:** maneja entidades, oportunidades, tareas y propuestas.
+- **Director comercial:** además aprueba o rechaza propuestas y cambia tarifas y reglas.
+- **Administrador:** además invita, activa y desactiva usuarios y asigna roles. El primer usuario que entra queda como administrador.
+
+La seguridad está en la base de datos (Row Level Security): solo usuarios activos del equipo leen o
+escriben, las propuestas solo cambian con las funciones del flujo y solo director o administrador aprueban.
+
+## Puesta en marcha
+
+### 1. Crear el proyecto en Supabase
+
+1. Cree una cuenta en [supabase.com](https://supabase.com) y un proyecto nuevo (región sugerida: `South America (São Paulo)`).
+2. En **SQL Editor**, pegue y ejecute todo el archivo [`supabase/migrations/20261203000000_crm_inicial.sql`](supabase/migrations/20261203000000_crm_inicial.sql).
+3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
+4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
+5. En **Authentication › Users › Invite user**, invítese primero a usted (quedará como administrador) y luego al resto del equipo.
+
+> El plan gratis de Supabase sirve para desarrollar, pero pausa el proyecto tras una semana sin uso. Para trabajar en serio use el plan Pro (US$25 al mes).
+
+### 2. Abrirlo en su computador
+
+Necesita [Node.js 20 o superior](https://nodejs.org) y Visual Studio Code (o Visual Studio).
+
+```bash
+git clone https://github.com/NICOLASCALVO9011/CRM-PAIH.git
+cd CRM-PAIH
+npm install
+cp .env.example .env.local   # en Windows: copy .env.example .env.local
+```
+
+Edite `.env.local` con los datos de **Supabase › Project Settings › API**: la *Project URL* y la clave *anon public*.
+Luego:
+
+```bash
+npm run dev
+```
+
+y abra <http://localhost:5173>.
+
+### 3. Publicarlo en Cloudflare Pages
+
+1. En [Cloudflare](https://dash.cloudflare.com) › **Workers & Pages › Create › Pages › Connect to Git**, elija este repositorio.
+2. Configuración de compilación: *Framework preset* **Vite**, comando `npm run build`, carpeta de salida `dist`.
+3. En **Environment variables** agregue `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` con los mismos valores del paso anterior.
+4. Guarde. Cada cambio que llegue a la rama `main` se publica solo.
+5. Si quiere un dominio propio (por ejemplo `crm.paih.co`), agréguelo en **Custom domains** y actualice la *Site URL* de Supabase.
+
+### 4. Conectar Power BI (opcional)
+
+La vista `v_embudo` resume cada oportunidad con su entidad, etapa, valor mensual y valor ponderado. Para un
+tablero comercial con la paleta PAIH, conecte Power BI a la base de Supabase con el conector **PostgreSQL**
+(datos en **Project Settings › Database › Connection string**). Use un usuario de solo lectura; los pasos
+están en la documentación de Supabase.
+
+## Cotizador
+
+El cotizador vive en [`public/cotizador/index.html`](public/cotizador/index.html). Es el mismo cotizador
+PAIH, con un bloque al final («Puente con el CRM PAIH») que lo conecta con el CRM cuando se abre con
+`?crm=1`. Abierto directamente sigue funcionando solo, como antes. Si se actualiza el cotizador, copie el
+archivo nuevo y vuelva a pegar ese bloque antes de `</body>`.
+
+El generador de Word (`public/cotizador/docx.umd.js`, librería [docx](https://github.com/dolanmiu/docx) 8.5.0, licencia MIT) va incluido para no depender de un CDN.
+
+## Pruebas de la base de datos
+
+Las reglas y el flujo de propuestas se prueban en un Postgres local:
+
+```bash
+createdb crmtest
+psql -d crmtest -f supabase/tests/stub_supabase.sql \
+               -f supabase/migrations/20261203000000_crm_inicial.sql \
+               -f supabase/tests/flujo.sql
+```
+
+Debe terminar con `PRUEBAS OK`. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.
+
+## Estructura
+
+```
+src/
+  pages/        Inicio, Embudo, Entidades, Entidad, Oportunidad, Propuestas, Tareas, Cotizar, Configuracion, Login
+  components/   formularios, lista de tareas, acciones de propuesta, piezas de interfaz
+  lib/          cliente de Supabase, sesión y roles, tipos, formatos y etapas
+public/cotizador/   cotizador PAIH con el puente al CRM
+supabase/           migración SQL y pruebas
+```

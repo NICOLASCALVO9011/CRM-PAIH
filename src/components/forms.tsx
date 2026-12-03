@@ -1,0 +1,511 @@
+import { useEffect, useState } from "react";
+import { Modal } from "./ui";
+import { supabase, errorText } from "../lib/supabase";
+import { useSession } from "../lib/session";
+import { ETAPAS, MOTIVOS_PERDIDA, ORIGENES, ROLES_COMPRA, TIPOS_TAREA, hoy } from "../lib/format";
+import type { Contacto, Entidad, Oportunidad, Tarea } from "../lib/types";
+
+type Guardado<T> = (fila: T) => void;
+
+function useForm<T extends object>(inicial: T, abierto: boolean) {
+  const [v, setV] = useState<T>(inicial);
+  const [error, setError] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => {
+    if (abierto) {
+      setV(inicial);
+      setError("");
+      setOcupado(false);
+    }
+  }, [abierto]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = <K extends keyof T>(k: K, val: T[K]) => setV((p) => ({ ...p, [k]: val }));
+  return { v, set, error, setError, ocupado, setOcupado };
+}
+
+function ResponsableSelect({ value, onChange }: { value: string | null; onChange: (id: string | null) => void }) {
+  const { perfiles } = useSession();
+  return (
+    <select value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
+      <option value="">Sin asignar</option>
+      {perfiles
+        .filter((p) => p.activo || p.id === value)
+        .map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.nombre || p.correo}
+          </option>
+        ))}
+    </select>
+  );
+}
+
+// ---------------------------------------------------------------------------
+export function EntidadForm({
+  abierto,
+  entidad,
+  onCerrar,
+  onGuardado,
+}: {
+  abierto: boolean;
+  entidad?: Entidad | null;
+  onCerrar: () => void;
+  onGuardado: Guardado<Entidad>;
+}) {
+  const { session } = useSession();
+  const base = {
+    nombre: entidad?.nombre ?? "",
+    nit: entidad?.nit ?? "",
+    tipo: entidad?.tipo ?? "privada",
+    complejidad: entidad?.complejidad ?? "Mediana",
+    ciudad: entidad?.ciudad ?? "",
+    departamento: entidad?.departamento ?? "",
+    sedes: entidad?.sedes ?? 1,
+    camas: entidad?.camas ?? null,
+    origen: entidad?.origen ?? "",
+    responsable_id: entidad?.responsable_id ?? session?.user.id ?? null,
+    notas: entidad?.notas ?? "",
+  };
+  const f = useForm(base, abierto);
+  const enviar = async () => {
+    if (!f.v.nombre.trim()) return f.setError("Escriba el nombre de la entidad.");
+    f.setOcupado(true);
+    const datos = { ...f.v, nombre: f.v.nombre.trim(), sedes: Math.max(1, Number(f.v.sedes) || 1) };
+    const q = entidad
+      ? supabase.from("entidades").update(datos).eq("id", entidad.id).select().single()
+      : supabase.from("entidades").insert(datos).select().single();
+    const { data, error } = await q;
+    f.setOcupado(false);
+    if (error) return f.setError(errorText(error));
+    onGuardado(data as Entidad);
+  };
+  return (
+    <Modal titulo={entidad ? "Editar entidad" : "Nueva entidad"} abierto={abierto} onCerrar={onCerrar} onEnviar={enviar} ocupado={f.ocupado} error={f.error}>
+      <div className="row">
+        <label className="grow">
+          Nombre de la entidad
+          <input value={f.v.nombre} onChange={(e) => f.set("nombre", e.target.value)} required autoFocus />
+        </label>
+        <label style={{ width: 160 }}>
+          NIT
+          <input value={f.v.nit} onChange={(e) => f.set("nit", e.target.value)} />
+        </label>
+      </div>
+      <div className="row">
+        <label className="grow">
+          Tipo
+          <select value={f.v.tipo} onChange={(e) => f.set("tipo", e.target.value as Entidad["tipo"])}>
+            <option value="privada">Clínica u hospital privado</option>
+            <option value="ese">ESE pública</option>
+          </select>
+        </label>
+        <label style={{ width: 130 }}>
+          Complejidad
+          <select value={f.v.complejidad} onChange={(e) => f.set("complejidad", e.target.value as Entidad["complejidad"])}>
+            <option>Baja</option>
+            <option>Mediana</option>
+            <option>Alta</option>
+          </select>
+        </label>
+        <label style={{ width: 80 }}>
+          Sedes
+          <input type="number" min={1} value={f.v.sedes} onChange={(e) => f.set("sedes", Number(e.target.value))} />
+        </label>
+        <label style={{ width: 90 }}>
+          Camas
+          <input type="number" min={0} value={f.v.camas ?? ""} onChange={(e) => f.set("camas", e.target.value === "" ? null : Number(e.target.value))} />
+        </label>
+      </div>
+      <div className="row">
+        <label className="grow">
+          Ciudad
+          <input value={f.v.ciudad} onChange={(e) => f.set("ciudad", e.target.value)} />
+        </label>
+        <label className="grow">
+          Departamento
+          <input value={f.v.departamento} onChange={(e) => f.set("departamento", e.target.value)} />
+        </label>
+      </div>
+      <div className="row">
+        <label className="grow">
+          Origen del contacto
+          <select value={f.v.origen} onChange={(e) => f.set("origen", e.target.value)}>
+            {Object.entries(ORIGENES).map(([k, t]) => (
+              <option key={k} value={k}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grow">
+          Responsable comercial
+          <ResponsableSelect value={f.v.responsable_id} onChange={(id) => f.set("responsable_id", id)} />
+        </label>
+      </div>
+      <label>
+        Notas
+        <textarea value={f.v.notas} onChange={(e) => f.set("notas", e.target.value)} />
+      </label>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+export function ContactoForm({
+  abierto,
+  entidadId,
+  contacto,
+  onCerrar,
+  onGuardado,
+}: {
+  abierto: boolean;
+  entidadId: string;
+  contacto?: Contacto | null;
+  onCerrar: () => void;
+  onGuardado: Guardado<Contacto>;
+}) {
+  const base = {
+    nombre: contacto?.nombre ?? "",
+    cargo: contacto?.cargo ?? "",
+    correo: contacto?.correo ?? "",
+    telefono: contacto?.telefono ?? "",
+    rol_compra: contacto?.rol_compra ?? ("otro" as Contacto["rol_compra"]),
+    es_gerente: contacto?.es_gerente ?? false,
+    notas: contacto?.notas ?? "",
+  };
+  const f = useForm(base, abierto);
+  const enviar = async () => {
+    if (!f.v.nombre.trim()) return f.setError("Escriba el nombre del contacto.");
+    f.setOcupado(true);
+    // Si se marca como gerente, se desmarca el anterior (solo hay uno por entidad).
+    if (f.v.es_gerente) {
+      let q = supabase.from("contactos").update({ es_gerente: false }).eq("entidad_id", entidadId).eq("es_gerente", true);
+      if (contacto) q = q.neq("id", contacto.id);
+      const { error } = await q;
+      if (error) {
+        f.setOcupado(false);
+        return f.setError(errorText(error));
+      }
+    }
+    const datos = { ...f.v, nombre: f.v.nombre.trim(), entidad_id: entidadId, rol_compra: f.v.es_gerente ? "gerente" : f.v.rol_compra };
+    const q = contacto
+      ? supabase.from("contactos").update(datos).eq("id", contacto.id).select().single()
+      : supabase.from("contactos").insert(datos).select().single();
+    const { data, error } = await q;
+    f.setOcupado(false);
+    if (error) return f.setError(errorText(error));
+    onGuardado(data as Contacto);
+  };
+  const borrar = async () => {
+    if (!contacto || !confirm(`¿Eliminar a ${contacto.nombre}?`)) return;
+    const { error } = await supabase.from("contactos").delete().eq("id", contacto.id);
+    if (error) return f.setError(errorText(error));
+    onGuardado({ ...contacto, id: "" });
+  };
+  return (
+    <Modal
+      titulo={contacto ? "Editar contacto" : "Nuevo contacto"}
+      abierto={abierto}
+      onCerrar={onCerrar}
+      onEnviar={enviar}
+      ocupado={f.ocupado}
+      error={f.error}
+      extra={contacto ? <button type="button" className="danger" onClick={borrar}>Eliminar</button> : undefined}
+    >
+      <div className="row">
+        <label className="grow">
+          Nombre
+          <input value={f.v.nombre} onChange={(e) => f.set("nombre", e.target.value)} required autoFocus />
+        </label>
+        <label className="grow">
+          Cargo
+          <input value={f.v.cargo} onChange={(e) => f.set("cargo", e.target.value)} placeholder="Gerente general" />
+        </label>
+      </div>
+      <div className="row">
+        <label className="grow">
+          Correo
+          <input type="email" value={f.v.correo} onChange={(e) => f.set("correo", e.target.value)} />
+        </label>
+        <label className="grow">
+          Teléfono
+          <input type="tel" value={f.v.telefono} onChange={(e) => f.set("telefono", e.target.value)} />
+        </label>
+      </div>
+      <div className="row">
+        <label className="grow">
+          Rol en la compra
+          <select value={f.v.es_gerente ? "gerente" : f.v.rol_compra} disabled={f.v.es_gerente} onChange={(e) => f.set("rol_compra", e.target.value as Contacto["rol_compra"])}>
+            {Object.entries(ROLES_COMPRA).map(([k, t]) => (
+              <option key={k} value={k}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="check grow">
+          <input type="checkbox" checked={f.v.es_gerente} onChange={(e) => f.set("es_gerente", e.target.checked)} />
+          Es el gerente de la entidad (va en la propuesta)
+        </label>
+      </div>
+      <label>
+        Notas
+        <textarea value={f.v.notas} onChange={(e) => f.set("notas", e.target.value)} />
+      </label>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+export function OportunidadForm({
+  abierto,
+  oportunidad,
+  entidadId,
+  onCerrar,
+  onGuardado,
+}: {
+  abierto: boolean;
+  oportunidad?: Oportunidad | null;
+  entidadId?: string;
+  onCerrar: () => void;
+  onGuardado: Guardado<Oportunidad>;
+}) {
+  const { session } = useSession();
+  const [entidades, setEntidades] = useState<Pick<Entidad, "id" | "nombre">[]>([]);
+  const base = {
+    entidad_id: oportunidad?.entidad_id ?? entidadId ?? "",
+    nueva_entidad: "",
+    titulo: oportunidad?.titulo ?? "Tableros PAIH",
+    etapa: oportunidad?.etapa ?? ("prospecto" as Oportunidad["etapa"]),
+    valor_mensual: oportunidad?.valor_mensual ?? 0,
+    probabilidad: oportunidad?.probabilidad ?? 10,
+    cierre_estimado: oportunidad?.cierre_estimado ?? "",
+    motivo_perdida: oportunidad?.motivo_perdida ?? "",
+    responsable_id: oportunidad?.responsable_id ?? session?.user.id ?? null,
+  };
+  const f = useForm(base, abierto);
+  useEffect(() => {
+    if (!abierto || entidadId || oportunidad) return;
+    supabase
+      .from("entidades")
+      .select("id,nombre")
+      .order("nombre")
+      .then(({ data }) => setEntidades((data as Pick<Entidad, "id" | "nombre">[]) ?? []));
+  }, [abierto, entidadId, oportunidad]);
+
+  const enviar = async () => {
+    if (!f.v.titulo.trim()) return f.setError("Escriba un nombre para la oportunidad.");
+    if (f.v.etapa === "perdida" && !f.v.motivo_perdida) return f.setError("Elija el motivo de pérdida.");
+    f.setOcupado(true);
+    let entidad_id = f.v.entidad_id;
+    if (!oportunidad && !entidadId && entidad_id === "__nueva") {
+      if (!f.v.nueva_entidad.trim()) {
+        f.setOcupado(false);
+        return f.setError("Escriba el nombre de la nueva entidad.");
+      }
+      const { data, error } = await supabase
+        .from("entidades")
+        .insert({ nombre: f.v.nueva_entidad.trim(), responsable_id: f.v.responsable_id })
+        .select("id")
+        .single();
+      if (error) {
+        f.setOcupado(false);
+        return f.setError(errorText(error));
+      }
+      entidad_id = (data as { id: string }).id;
+    }
+    if (!entidad_id) {
+      f.setOcupado(false);
+      return f.setError("Elija la entidad.");
+    }
+    const datos = {
+      entidad_id,
+      titulo: f.v.titulo.trim(),
+      etapa: f.v.etapa,
+      valor_mensual: Math.max(0, Number(f.v.valor_mensual) || 0),
+      probabilidad: Math.min(100, Math.max(0, Number(f.v.probabilidad) || 0)),
+      cierre_estimado: f.v.cierre_estimado || null,
+      motivo_perdida: f.v.etapa === "perdida" ? f.v.motivo_perdida : "",
+      responsable_id: f.v.responsable_id,
+    };
+    const q = oportunidad
+      ? supabase.from("oportunidades").update(datos).eq("id", oportunidad.id).select("*, entidades(id,nombre,ciudad)").single()
+      : supabase.from("oportunidades").insert(datos).select("*, entidades(id,nombre,ciudad)").single();
+    const { data, error } = await q;
+    f.setOcupado(false);
+    if (error) return f.setError(errorText(error));
+    onGuardado(data as Oportunidad);
+  };
+
+  return (
+    <Modal titulo={oportunidad ? "Editar oportunidad" : "Nueva oportunidad"} abierto={abierto} onCerrar={onCerrar} onEnviar={enviar} ocupado={f.ocupado} error={f.error}>
+      {!oportunidad && !entidadId && (
+        <div className="row">
+          <label className="grow">
+            Entidad
+            <select value={f.v.entidad_id} onChange={(e) => f.set("entidad_id", e.target.value)} required>
+              <option value="">Elija una entidad…</option>
+              <option value="__nueva">＋ Crear entidad nueva</option>
+              {entidades.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          {f.v.entidad_id === "__nueva" && (
+            <label className="grow">
+              Nombre de la nueva entidad
+              <input value={f.v.nueva_entidad} onChange={(e) => f.set("nueva_entidad", e.target.value)} autoFocus />
+            </label>
+          )}
+        </div>
+      )}
+      <label>
+        Nombre de la oportunidad
+        <input value={f.v.titulo} onChange={(e) => f.set("titulo", e.target.value)} required />
+      </label>
+      <div className="row">
+        <label className="grow">
+          Etapa
+          <select
+            value={f.v.etapa}
+            onChange={(e) => {
+              const et = e.target.value as Oportunidad["etapa"];
+              f.set("etapa", et);
+              f.set("probabilidad", ETAPAS.find((x) => x.id === et)?.prob ?? f.v.probabilidad);
+            }}
+          >
+            {ETAPAS.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label style={{ width: 110 }}>
+          Probabilidad %
+          <input type="number" min={0} max={100} value={f.v.probabilidad} onChange={(e) => f.set("probabilidad", Number(e.target.value))} />
+        </label>
+      </div>
+      {f.v.etapa === "perdida" && (
+        <label>
+          Motivo de pérdida
+          <select value={f.v.motivo_perdida} onChange={(e) => f.set("motivo_perdida", e.target.value)}>
+            <option value="">Elija el motivo…</option>
+            {Object.entries(MOTIVOS_PERDIDA).map(([k, t]) => (
+              <option key={k} value={k}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="row">
+        <label className="grow">
+          Valor mensual estimado (COP)
+          <input type="number" min={0} step={10000} value={f.v.valor_mensual} onChange={(e) => f.set("valor_mensual", Number(e.target.value))} />
+        </label>
+        <label className="grow">
+          Cierre estimado
+          <input type="date" value={f.v.cierre_estimado} onChange={(e) => f.set("cierre_estimado", e.target.value)} />
+        </label>
+        <label className="grow">
+          Responsable
+          <ResponsableSelect value={f.v.responsable_id} onChange={(id) => f.set("responsable_id", id)} />
+        </label>
+      </div>
+      <p className="note">El valor mensual se actualiza solo cuando se envía una propuesta desde el cotizador.</p>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+export function TareaForm({
+  abierto,
+  tarea,
+  oportunidadId,
+  entidadId,
+  onCerrar,
+  onGuardado,
+}: {
+  abierto: boolean;
+  tarea?: Tarea | null;
+  oportunidadId?: string | null;
+  entidadId?: string | null;
+  onCerrar: () => void;
+  onGuardado: Guardado<Tarea>;
+}) {
+  const { session } = useSession();
+  const base = {
+    titulo: tarea?.titulo ?? "",
+    tipo: tarea?.tipo ?? ("llamada" as Tarea["tipo"]),
+    vence: tarea?.vence ?? hoy(),
+    responsable_id: tarea?.responsable_id ?? session?.user.id ?? null,
+    resultado: tarea?.resultado ?? "",
+  };
+  const f = useForm(base, abierto);
+  const enviar = async () => {
+    if (!f.v.titulo.trim()) return f.setError("Escriba qué hay que hacer.");
+    f.setOcupado(true);
+    const datos = {
+      ...f.v,
+      titulo: f.v.titulo.trim(),
+      oportunidad_id: tarea ? tarea.oportunidad_id : oportunidadId ?? null,
+      entidad_id: tarea ? tarea.entidad_id : entidadId ?? null,
+    };
+    const q = tarea
+      ? supabase.from("tareas").update(datos).eq("id", tarea.id).select("*, entidades(nombre), oportunidades(titulo)").single()
+      : supabase.from("tareas").insert(datos).select("*, entidades(nombre), oportunidades(titulo)").single();
+    const { data, error } = await q;
+    f.setOcupado(false);
+    if (error) return f.setError(errorText(error));
+    onGuardado(data as Tarea);
+  };
+  const borrar = async () => {
+    if (!tarea || !confirm("¿Eliminar esta tarea?")) return;
+    const { error } = await supabase.from("tareas").delete().eq("id", tarea.id);
+    if (error) return f.setError(errorText(error));
+    onGuardado({ ...tarea, id: "" });
+  };
+  return (
+    <Modal
+      titulo={tarea ? "Editar tarea" : "Nueva tarea de seguimiento"}
+      abierto={abierto}
+      onCerrar={onCerrar}
+      onEnviar={enviar}
+      ocupado={f.ocupado}
+      error={f.error}
+      extra={tarea ? <button type="button" className="danger" onClick={borrar}>Eliminar</button> : undefined}
+    >
+      <label>
+        Qué hay que hacer
+        <input value={f.v.titulo} onChange={(e) => f.set("titulo", e.target.value)} placeholder="Llamar al gerente para agendar la demo" required autoFocus />
+      </label>
+      <div className="row">
+        <label className="grow">
+          Tipo
+          <select value={f.v.tipo} onChange={(e) => f.set("tipo", e.target.value as Tarea["tipo"])}>
+            {Object.entries(TIPOS_TAREA).map(([k, t]) => (
+              <option key={k} value={k}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grow">
+          Fecha límite
+          <input type="date" value={f.v.vence} onChange={(e) => f.set("vence", e.target.value)} required />
+        </label>
+        <label className="grow">
+          Responsable
+          <ResponsableSelect value={f.v.responsable_id} onChange={(id) => f.set("responsable_id", id)} />
+        </label>
+      </div>
+      {tarea && (
+        <label>
+          Resultado
+          <textarea value={f.v.resultado} onChange={(e) => f.set("resultado", e.target.value)} placeholder="Qué pasó y qué sigue" />
+        </label>
+      )}
+    </Modal>
+  );
+}

@@ -1,0 +1,138 @@
+export type Rol = "comercial" | "director" | "admin";
+
+export interface Perfil {
+  id: string;
+  nombre: string;
+  correo: string;
+  cargo: string;
+  rol: Rol;
+  activo: boolean;
+}
+
+export interface Entidad {
+  id: string;
+  nombre: string;
+  nit: string;
+  tipo: "privada" | "ese";
+  complejidad: "Baja" | "Mediana" | "Alta";
+  ciudad: string;
+  departamento: string;
+  sedes: number;
+  camas: number | null;
+  origen: string;
+  estado: "prospecto" | "negociacion" | "cliente" | "perdido";
+  responsable_id: string | null;
+  notas: string;
+  creado_en: string;
+  actualizado_en: string;
+}
+
+export interface Contacto {
+  id: string;
+  entidad_id: string;
+  nombre: string;
+  cargo: string;
+  correo: string;
+  telefono: string;
+  rol_compra: "gerente" | "decisor" | "influenciador" | "tecnico" | "otro";
+  es_gerente: boolean;
+  notas: string;
+}
+
+export type Etapa = "prospecto" | "contacto" | "demo" | "propuesta" | "negociacion" | "ganada" | "perdida";
+
+export interface Oportunidad {
+  id: string;
+  entidad_id: string;
+  titulo: string;
+  etapa: Etapa;
+  valor_mensual: number;
+  valor_primer_anio: number;
+  probabilidad: number;
+  cierre_estimado: string | null;
+  motivo_perdida: string;
+  responsable_id: string | null;
+  etapa_desde: string;
+  creado_en: string;
+  actualizado_en: string;
+  entidades?: Pick<Entidad, "id" | "nombre" | "ciudad"> | null;
+}
+
+export type EstadoPropuesta = "pendiente" | "aprobada" | "rechazada";
+export type EstadoCliente = "sin_enviar" | "enviada" | "aceptada" | "no_aceptada";
+
+export interface Propuesta {
+  id: string;
+  oportunidad_id: string;
+  numero: string;
+  version: number;
+  estado: EstadoPropuesta;
+  estado_cliente: EstadoCliente;
+  paquete: string;
+  usuarios: number;
+  valor_implementacion: number;
+  valor_mensual: number;
+  valor_primer_anio: number;
+  con_iva: boolean;
+  cotizacion: Record<string, unknown>;
+  enviada_por: string | null;
+  enviada_en: string;
+  revisada_por: string | null;
+  revisada_en: string | null;
+  comentario: string;
+  enviada_cliente_en: string | null;
+  vigente_hasta: string | null;
+  actualizado_en: string;
+  oportunidades?: { id: string; titulo: string; entidad_id: string; entidades: { nombre: string } | null } | null;
+}
+
+export interface Version {
+  id: string;
+  propuesta_id: string;
+  version: number;
+  estado: EstadoPropuesta | "reemplazada";
+  paquete: string;
+  valor_mensual: number;
+  valor_primer_anio: number;
+  enviada_por: string | null;
+  enviada_en: string;
+  revisada_por: string | null;
+  revisada_en: string | null;
+  comentario: string;
+}
+
+export interface Tarea {
+  id: string;
+  entidad_id: string | null;
+  oportunidad_id: string | null;
+  propuesta_id: string | null;
+  titulo: string;
+  tipo: "llamada" | "correo" | "reunion" | "demo" | "propuesta" | "otro";
+  vence: string;
+  hecha: boolean;
+  hecha_en: string | null;
+  resultado: string;
+  responsable_id: string | null;
+  automatica: boolean;
+  creado_en: string;
+  entidades?: { nombre: string } | null;
+  oportunidades?: { titulo: string } | null;
+}
+
+export interface Evento {
+  id: string;
+  oportunidad_id: string;
+  tipo: "etapa" | "nota" | "propuesta" | "tarea";
+  detalle: string;
+  autor_id: string | null;
+  creado_en: string;
+}
+
+export interface Configuracion {
+  id: 1;
+  tarifas: Record<string, number>;
+  prefijo: string;
+  cargo_director: string;
+  dias_seguimiento: number;
+  dias_sin_actividad: number;
+}
