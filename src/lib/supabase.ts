@@ -17,5 +17,6 @@ export function errorText(e: unknown): string {
   if (/duplicate key.*contactos_un_gerente/i.test(m)) return "Esta entidad ya tiene un gerente marcado.";
   if (/Failed to fetch|NetworkError/i.test(m)) return "No hay conexión con el servidor. Revise internet e intente de nuevo.";
   if (/Invalid login credentials/i.test(m)) return "Correo o contraseña incorrectos.";
+  if (/rate limit|too many requests|429/i.test(m)) return "Demasiados intentos seguidos. Espere unos minutos e intente de nuevo.";
   return m;
 }

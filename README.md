@@ -50,11 +50,13 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
 2. En **SQL Editor**, pegue y ejecute, en orden, cada archivo de [`supabase/migrations/`](supabase/migrations/):
    [`20261203000000_crm_inicial.sql`](supabase/migrations/20261203000000_crm_inicial.sql) y luego
    [`20261204000000_calidad_datos.sql`](supabase/migrations/20261204000000_calidad_datos.sql) y
-   [`20261205000000_embudo_sin_retroceso.sql`](supabase/migrations/20261205000000_embudo_sin_retroceso.sql).
+   [`20261205000000_embudo_sin_retroceso.sql`](supabase/migrations/20261205000000_embudo_sin_retroceso.sql) y
+   [`20261206000000_seguridad.sql`](supabase/migrations/20261206000000_seguridad.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
 5. En **Authentication › Users › Invite user**, invítese primero a usted (quedará como administrador) y luego al resto del equipo.
+   Use siempre *Invite user*: una cuenta creada de otra forma queda inactiva hasta que un administrador la active en **Configuración**.
 
 > El plan gratis de Supabase sirve para desarrollar, pero pausa el proyecto tras una semana sin uso. Para trabajar en serio use el plan Pro (US$25 al mes).
 
@@ -136,6 +138,18 @@ El NIT se escribe sin dígito de verificación; el CRM lo calcula con el algorit
 (`src/lib/nit.ts`) en el formulario de entidades y en el importador, y lo guarda como `900123456-8`.
 La plantilla de Excel lo calcula con una fórmula en la columna DV.
 
+## Seguridad
+
+- **Claves:** el sitio solo lleva la URL de Supabase y la clave pública (*anon* o *publishable*). La clave
+  *service_role* o *secret* nunca va en `.env.local`, en Cloudflare ni en el código. `.env.local` no se sube a GitHub.
+- **Acceso:** solo entran cuentas invitadas. Si alguien se registra por su cuenta queda inactivo y no ve nada
+  hasta que un administrador lo active. Comerciales crean y editan; solo director o administrador aprueban,
+  corrigen etapas y eliminan entidades u oportunidades.
+- **Límites:** textos, cotizaciones y tarifas tienen tope de tamaño en la base; el importador acepta hasta
+  5 MB y 2.000 filas por archivo.
+- **Encabezados:** [`public/_headers`](public/_headers) le pide a Cloudflare bloquear código de terceros (CSP),
+  que el sitio se abra dentro de otro sitio y que los buscadores lo indexen.
+
 ## Pruebas de la base de datos
 
 Las reglas y el flujo de propuestas se prueban en un Postgres local:
@@ -146,10 +160,13 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20261203000000_crm_inicial.sql \
                -f supabase/migrations/20261204000000_calidad_datos.sql \
                -f supabase/migrations/20261205000000_embudo_sin_retroceso.sql \
-               -f supabase/tests/flujo.sql
+               -f supabase/migrations/20261206000000_seguridad.sql \
+               -f supabase/tests/flujo.sql \
+               -f supabase/tests/seguridad.sql
 ```
 
-Debe terminar con `PRUEBAS OK`. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.
+Debe terminar con `PRUEBAS OK` y `SEGURIDAD OK`. `seguridad.sql` intenta abusos por la API (registrarse sin
+invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.
 
 ## Estructura
 

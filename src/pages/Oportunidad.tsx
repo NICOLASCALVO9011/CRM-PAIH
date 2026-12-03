@@ -184,7 +184,9 @@ export default function OportunidadPage() {
               ))}
             </ul>
           </Panel>
-          <button type="button" className="ghost danger" style={{ alignSelf: "flex-start" }} onClick={eliminar}>Eliminar oportunidad</button>
+          {puedeAprobar && (
+            <button type="button" className="ghost danger" style={{ alignSelf: "flex-start" }} onClick={eliminar}>Eliminar oportunidad</button>
+          )}
         </div>
       </div>
 

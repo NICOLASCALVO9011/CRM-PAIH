@@ -1,9 +1,9 @@
 -- Prueba del flujo completo. Correr después de stub_supabase.sql y la migración.
 \set ON_ERROR_STOP on
-insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-0000-0000-000000000001','admin@paih.co','{"nombre":"Nicolás"}'),
- ('00000000-0000-0000-0000-000000000002','vendedor@paih.co','{}'),
- ('00000000-0000-0000-0000-000000000003','director@paih.co','{}');
+insert into auth.users (id, email, raw_user_meta_data, invited_at) values
+ ('00000000-0000-0000-0000-000000000001','admin@paih.co','{"nombre":"Nicolás"}', now()),
+ ('00000000-0000-0000-0000-000000000002','vendedor@paih.co','{}', now()),
+ ('00000000-0000-0000-0000-000000000003','director@paih.co','{}', now());
 update perfiles set rol='director' where id='00000000-0000-0000-0000-000000000003';
 select nombre, rol from perfiles order by correo;
 

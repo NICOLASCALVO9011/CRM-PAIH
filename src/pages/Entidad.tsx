@@ -14,7 +14,7 @@ import { TaskList } from "../components/TaskList";
 export default function EntidadPage() {
   const { id = "" } = useParams();
   const nav = useNavigate();
-  const { nombre } = useSession();
+  const { nombre, puedeAprobar } = useSession();
   const [editar, setEditar] = useState(false);
   const [contacto, setContacto] = useState<Contacto | null | "nuevo">(null);
   const [nuevaOp, setNuevaOp] = useState(false);
@@ -120,7 +120,9 @@ export default function EntidadPage() {
           <Panel titulo="Tareas pendientes" color="teal" accion={<button type="button" onClick={() => setNuevaTarea(true)}>Nueva tarea</button>}>
             <TaskList tareas={(tareas.data as Tarea[] | null) ?? []} onCambio={tareas.reload} vacio="Sin tareas pendientes." />
           </Panel>
-          <button type="button" className="ghost danger" style={{ alignSelf: "flex-start" }} onClick={eliminar}>Eliminar entidad</button>
+          {puedeAprobar && (
+            <button type="button" className="ghost danger" style={{ alignSelf: "flex-start" }} onClick={eliminar}>Eliminar entidad</button>
+          )}
         </div>
       </div>
       <EntidadForm abierto={editar} entidad={e} onCerrar={() => setEditar(false)} onGuardado={() => { setEditar(false); ent.reload(); }} />
