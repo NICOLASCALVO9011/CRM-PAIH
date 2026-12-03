@@ -48,7 +48,7 @@ function Layout() {
       <header className="brand">
         <div className="inner">
           <NavLink to="/" className="logo">
-            <img src="/favicon.svg" width={34} height={34} alt="" />
+            <img src="/icono-paih.webp" width={34} height={38} alt="" style={{ borderRadius: 6 }} />
             <span>
               <b>PAIH · CRM</b>
               <small>Oportunidades y propuestas</small>
