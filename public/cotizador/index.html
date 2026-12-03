@@ -464,7 +464,22 @@ const saveReg=()=>{store.set("paih-proposals",reg);store.set("paih-current",curr
 const cur=()=>reg.find(r=>r.id===currentId)||null;
 function snapshot(){const ent={};ENT_FIELDS.forEach(k=>ent[k]=$(k).value);CHECKS.forEach(k=>ent[k]=$(k).checked);return {ent,users:JSON.parse(JSON.stringify(users)),rates:Object.assign({},rates)};}
 const sameSnap=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-function curState(){const r=cur(); if(!r) return "borrador"; if(!sameSnap(r.snap,snapshot())) return "modificada"; return r.status;}
+/* Compara la cotización guardada con la actual por su contenido, no por el texto JSON:
+   la base de datos (jsonb) reordena las claves y guarda los números a su manera, así que
+   una propuesta aprobada se veía «modificada» sin que nadie la tocara. Solo se comparan
+   los campos que tenía la versión guardada (un campo nuevo del cotizador no la invalida). */
+function quoteKey(s,ref){
+  s=s||{}; ref=ref||{}; const se=s.ent||{}, re=ref.ent||{}, sr=s.rates||{}, rr=ref.rates||{};
+  const ent=[], rt=[];
+  ENT_FIELDS.forEach(k=>{if(re[k]!=null) ent.push([k,String(se[k]??"").trim()]);});
+  CHECKS.forEach(k=>{if(re[k]!=null) ent.push([k,!!se[k]]);});
+  Object.keys(DEFAULT_RATES).forEach(k=>{if(rr[k]!=null&&rr[k]!=="") rt.push([k,Math.round(Number(sr[k])*1e6)/1e6]);});
+  const us=(Array.isArray(s.users)?s.users:[]).map(u=>{u=u||{}; return [String(u.name||"").trim(),String(u.role||"").trim(),
+    String(u.area||"Gerencia"),u.access==="Analista"?"Analista":"Consulta",!!u.own];});
+  return JSON.stringify([ent,rt,us]);
+}
+const sameQuote=(saved,now)=>quoteKey(saved,saved)===quoteKey(now,saved);
+function curState(){const r=cur(); if(!r) return "borrador"; if(!sameQuote(r.snap,snapshot())) return "modificada"; return r.status;}
 const STATE_TXT={borrador:"Borrador",pendiente:"Pendiente de aprobación",aprobada:"Aprobada",rechazada:"Rechazada",modificada:"Modificada sin aprobar"};
 const canExport=()=>curState()==="aprobada";
 const docNo=()=>{const r=cur();return r?`${r.num}${r.version>1?" v"+r.version:""}`:"Borrador sin consecutivo";};
