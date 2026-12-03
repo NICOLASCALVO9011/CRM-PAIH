@@ -49,7 +49,8 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
 1. Cree una cuenta en [supabase.com](https://supabase.com) y un proyecto nuevo (región sugerida: `South America (São Paulo)`).
 2. En **SQL Editor**, pegue y ejecute, en orden, cada archivo de [`supabase/migrations/`](supabase/migrations/):
    [`20261203000000_crm_inicial.sql`](supabase/migrations/20261203000000_crm_inicial.sql) y luego
-   [`20261204000000_calidad_datos.sql`](supabase/migrations/20261204000000_calidad_datos.sql).
+   [`20261204000000_calidad_datos.sql`](supabase/migrations/20261204000000_calidad_datos.sql) y
+   [`20261205000000_embudo_sin_retroceso.sql`](supabase/migrations/20261205000000_embudo_sin_retroceso.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -144,6 +145,7 @@ createdb crmtest
 psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20261203000000_crm_inicial.sql \
                -f supabase/migrations/20261204000000_calidad_datos.sql \
+               -f supabase/migrations/20261205000000_embudo_sin_retroceso.sql \
                -f supabase/tests/flujo.sql
 ```
 
