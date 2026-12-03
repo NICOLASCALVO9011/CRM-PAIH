@@ -250,6 +250,8 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
     const etTxt = norm(txt(fila, "etapa"));
     const etapa = etTxt ? ETAPA[etTxt] : "prospecto";
     if (!etapa) errores.push(`Etapa «${txt(fila, "etapa")}» no válida.`);
+    else if (etapa === "ganada" && !ctx.puedeAsignar)
+      errores.push("Solo el director comercial puede cargar oportunidades ya ganadas; las demás se ganan con una propuesta aceptada.");
 
     const sedes = numero(val(fila, "sedes"));
     if (sedes === "invalido" || (typeof sedes === "number" && (sedes < 1 || !Number.isInteger(sedes)))) errores.push("Sedes debe ser un número entero de 1 en adelante.");

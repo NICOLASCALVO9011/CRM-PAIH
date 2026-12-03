@@ -8,6 +8,21 @@ import { leerPlantilla, normalizarNombre, type Hoja, type Lectura } from "../lib
 import { ubicacion } from "../lib/divipola";
 import { ErrorBox, Panel } from "../components/ui";
 
+// Límites para que un archivo muy grande no bloquee el navegador ni la base de datos.
+const MAX_MB = 5;
+const MAX_FILAS = 2000;
+
+/** Trae todas las filas de una consulta, de 1.000 en 1.000 (Supabase entrega máximo 1.000 por consulta). */
+async function todas<T>(consulta: (desde: number, hasta: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const filas: T[] = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await consulta(desde, desde + 999);
+    if (error) throw error;
+    filas.push(...(data ?? []));
+    if (!data || data.length < 1000 || filas.length >= 20000) return filas;
+  }
+}
+
 type Resultado = { entidades: number; contactos: number; oportunidades: number; tareas: number; error?: string };
 
 export default function Importar() {
@@ -26,18 +41,20 @@ export default function Importar() {
     setResultado(null);
     setArchivo(f.name);
     if (!/\.xlsx$/i.test(f.name)) return setError("El archivo debe ser de Excel (.xlsx). Si lo tiene en .xls o .csv, ábralo en Excel y guárdelo como .xlsx.");
+    if (f.size > MAX_MB * 1024 * 1024) return setError(`El archivo pesa más de ${MAX_MB} MB. Use la plantilla sin imágenes ni hojas adicionales.`);
     setLeyendo(true);
     try {
       const { default: readXlsxFile } = await import("read-excel-file/browser");
       const hojas = (await readXlsxFile(f)) as unknown as Hoja[];
-      const { data: ex, error } = await supabase.from("entidades").select("nombre,nit");
-      if (error) throw error;
+      const filas = hojas.reduce((n, h) => n + (h.data?.length ?? 0), 0);
+      if (filas > MAX_FILAS) throw new Error(`El archivo tiene ${filas} filas. Cárguelo en partes de máximo ${MAX_FILAS} filas.`);
+      const ex = await todas<{ nombre: string; nit: string }>((a, b) => supabase.from("entidades").select("nombre,nit").order("id").range(a, b));
       setLectura(
         leerPlantilla(hojas, {
           perfiles: perfiles.map((p) => ({ id: p.id, correo: p.correo })),
           yo: perfil!.id,
           puedeAsignar: puedeAprobar,
-          existentes: (ex as { nombre: string; nit: string }[]) ?? [],
+          existentes: ex,
         }),
       );
     } catch (e) {
@@ -87,9 +104,8 @@ export default function Importar() {
       // Entidades que ya estaban, para los contactos adicionales
       const faltan = contactosValidos.filter((c) => !idPorNombre.has(normalizarNombre(c.entidad)));
       if (faltan.length) {
-        const { data, error } = await supabase.from("entidades").select("id,nombre");
-        if (error) throw error;
-        for (const e of data as { id: string; nombre: string }[]) {
+        const data = await todas<{ id: string; nombre: string }>((a, b) => supabase.from("entidades").select("id,nombre").order("id").range(a, b));
+        for (const e of data) {
           const k = normalizarNombre(e.nombre);
           if (!idPorNombre.has(k)) idPorNombre.set(k, e.id);
         }

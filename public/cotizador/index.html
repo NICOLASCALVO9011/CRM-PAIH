@@ -876,6 +876,12 @@ renderRows(); renderRates(); calc(); renderReg(); route();
   // Dentro del CRM sí se permite descargar Word e imprimir.
   standalone=true; $("print").hidden=false; $("print").onclick=()=>{if(canExport())window.print();};
   let canEditRates=false, sending=false, entDefaults=null;
+  // Las tarifas que llegan del CRM se aceptan solo como números y con nombres conocidos,
+  // para que ningún texto llegue a la página como código.
+  const cleanRates=r=>{const o={}; if(r&&typeof r==="object") Object.keys(DEFAULT_RATES).forEach(k=>{
+    if(r[k]===null||r[k]===undefined||r[k]==="") return; const v=Number(r[k]); if(isFinite(v)) o[k]=v;}); return o;};
+  const cleanUsers=u=>Array.isArray(u)?u.slice(0,500).map(x=>({name:String(x&&x.name||""),role:String(x&&x.role||""),
+    area:String(x&&x.area||"Gerencia"),access:x&&x.access==="Analista"?"Analista":"Consulta",own:!!(x&&x.own)})):[];
 
   function applyProposal(p){
     if(!p){reg=[];currentId=null;return;}
@@ -896,13 +902,13 @@ renderRows(); renderRates(); calc(); renderReg(); route();
       canEditRates=!!m.canEditRates;
       const cr=typeof cur==="function"?cur():null;
       if(m.proposal&&cr&&cr.id===m.proposal.id&&cr.version===m.proposal.version){applyProposal(m.proposal);calc();return;}
-      const baseRates=Object.assign({},DEFAULT_RATES,m.rates||{});
+      const baseRates=Object.assign({},DEFAULT_RATES,cleanRates(m.rates));
       if(m.proposal&&m.proposal.snap){
         const s=m.proposal.snap;
         applyProposal(m.proposal);
-        users=JSON.parse(JSON.stringify(s.users||[]));
+        users=cleanUsers(s.users);
         ENT_FIELDS.forEach(k=>{if(s.ent&&s.ent[k]!=null)$(k).value=s.ent[k]}); CHECKS.forEach(k=>{if(s.ent&&s.ent[k]!=null)$(k).checked=s.ent[k]});
-        rates=Object.assign({},baseRates,s.rates||{});
+        rates=Object.assign({},baseRates,cleanRates(s.rates));
       }else{
         applyProposal(null);
         entDefaults=m.entity||{};
