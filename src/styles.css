@@ -60,6 +60,14 @@ main.inner { padding-block: 20px 56px; display: flex; flex-direction: column; ga
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: .78rem; color: var(--muted); font-weight: 500; min-width: 0; }
 .grow { flex: 1 1 200px; }
+/* Campos numéricos con formato: $ adelante para pesos, % atrás para porcentajes */
+.num { position: relative; display: block; width: 100%; }
+.num input { text-align: right; font-variant-numeric: tabular-nums; }
+.num.pesos input { padding-left: 24px; }
+.num.porcentaje input { padding-right: 26px; }
+.num.pesos::before, .num.porcentaje::after { position: absolute; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; font-weight: 600; }
+.num.pesos::before { content: "$"; left: 10px; }
+.num.porcentaje::after { content: "%"; right: 10px; }
 input, select, textarea { font: inherit; color: var(--fg); background: #f6f9fc; border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; min-width: 0; width: 100%; }
 textarea { min-height: 70px; resize: vertical; }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }

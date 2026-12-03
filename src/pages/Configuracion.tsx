@@ -4,6 +4,7 @@ import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import type { Configuracion as Config, Rol } from "../lib/types";
+import { NumeroInput } from "../components/NumeroInput";
 import { ErrorBox, Panel } from "../components/ui";
 
 const ROLES: Record<Rol, string> = { comercial: "Comercial", director: "Director comercial", admin: "Administrador" };
@@ -118,8 +119,8 @@ function Reglas() {
       </div>
       <div className="row">
         <label className="grow">Cargo de quien aprueba<input value={c.cargo_director} disabled={!puedeAprobar} onChange={(e) => setC({ ...c, cargo_director: e.target.value })} /></label>
-        <label style={{ width: 170 }}>Seguimiento tras enviar (días)<input type="number" min={0} max={60} disabled={!puedeAprobar} value={c.dias_seguimiento} onChange={(e) => setC({ ...c, dias_seguimiento: Number(e.target.value) })} /></label>
-        <label style={{ width: 170 }}>Aviso sin actividad (días)<input type="number" min={1} max={180} disabled={!puedeAprobar} value={c.dias_sin_actividad} onChange={(e) => setC({ ...c, dias_sin_actividad: Number(e.target.value) })} /></label>
+        <label style={{ width: 170 }}>Seguimiento tras enviar (días)<NumeroInput tipo="entero" max={60} disabled={!puedeAprobar} value={c.dias_seguimiento} onChange={(n) => setC({ ...c, dias_seguimiento: n ?? 0 })} /></label>
+        <label style={{ width: 170 }}>Aviso sin actividad (días)<NumeroInput tipo="entero" max={180} disabled={!puedeAprobar} value={c.dias_sin_actividad} onChange={(n) => setC({ ...c, dias_sin_actividad: Math.max(1, n ?? 1) })} /></label>
       </div>
       <ErrorBox error={error} />
       {msg && <div className="okbox">{msg}</div>}
