@@ -14,6 +14,7 @@ import Tareas from "./pages/Tareas";
 import Cotizar from "./pages/Cotizar";
 import Configuracion from "./pages/Configuracion";
 import { Cargando } from "./components/ui";
+import { CompletarPerfil, perfilIncompleto } from "./components/CompletarPerfil";
 
 function SinConfigurar() {
   return (
@@ -79,6 +80,7 @@ function Layout() {
         </div>
       </nav>
       <main className="inner">
+        {perfilIncompleto(perfil) ? <CompletarPerfil /> : (
         <Routes>
           <Route path="/" element={<Inicio />} />
           <Route path="/embudo" element={<Embudo />} />
@@ -93,6 +95,7 @@ function Layout() {
           <Route path="/tarifas" element={<Cotizar modo="tarifas" />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        )}
       </main>
     </>
   );

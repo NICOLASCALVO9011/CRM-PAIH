@@ -892,6 +892,7 @@ renderRows(); renderRates(); calc(); renderReg(); route();
     const m=e.data||{};
     if(m.type==="paih:load"){
       cfg.director=m.director||cfg.director; cfg.directorRole=m.directorRole||cfg.directorRole;
+      $("cfg-director").value=cfg.director; $("cfg-director-role").value=cfg.directorRole;
       canEditRates=!!m.canEditRates;
       const cr=typeof cur==="function"?cur():null;
       if(m.proposal&&cr&&cr.id===m.proposal.id&&cr.version===m.proposal.version){applyProposal(m.proposal);calc();return;}

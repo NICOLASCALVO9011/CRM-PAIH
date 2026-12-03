@@ -5,6 +5,7 @@ import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import type { Configuracion as Config, Rol } from "../lib/types";
 import { NumeroInput } from "../components/NumeroInput";
+import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Panel } from "../components/ui";
 
 const ROLES: Record<Rol, string> = { comercial: "Comercial", director: "Director comercial", admin: "Administrador" };
@@ -19,6 +20,8 @@ function MiPerfil() {
   const guardar = async () => {
     setMsg("");
     setError("");
+    if (!nombreCompletoValido(nombre, perfil?.correo)) return setError("Escriba su nombre completo: nombre y apellido.");
+    if (!cargo.trim()) return setError("Escriba su cargo.");
     const { error } = await supabase.rpc("actualizar_mi_perfil", { p_nombre: nombre, p_cargo: cargo });
     if (error) return setError(errorText(error));
     if (clave) {
@@ -37,7 +40,7 @@ function MiPerfil() {
         <label className="grow">Cargo<input value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Ejecutivo comercial" /></label>
       </div>
       <label>Nueva contraseña (opcional)<input type="password" autoComplete="new-password" value={clave} onChange={(e) => setClave(e.target.value)} placeholder="Déjela vacía para no cambiarla" /></label>
-      <p className="note">Su nombre aparece en las propuestas que elabora y, si es director, en la aprobación.</p>
+      <p className="note">Su nombre completo y su cargo aparecen en las propuestas que elabora, en el Word, en el historial y, si es director, en la aprobación.</p>
       <ErrorBox error={error} />
       {msg && <div className="okbox">{msg}</div>}
       <div className="actions"><button type="button" className="primary" onClick={guardar}>Guardar</button></div>
@@ -48,7 +51,16 @@ function MiPerfil() {
 function Equipo() {
   const { perfiles, esAdmin, perfil, recargarPerfiles } = useSession();
   const [error, setError] = useState("");
-  const cambiar = async (id: string, datos: { rol?: Rol; activo?: boolean }) => {
+  const [editando, setEditando] = useState<{ id: string; nombre: string; cargo: string } | null>(null);
+  const guardarDatos = async () => {
+    if (!editando) return;
+    const p = perfiles.find((x) => x.id === editando.id);
+    if (!nombreCompletoValido(editando.nombre, p?.correo)) return setError("Escriba el nombre completo: nombre y apellido.");
+    if (!editando.cargo.trim()) return setError("Escriba el cargo.");
+    await cambiar(editando.id, { nombre: editando.nombre.trim().replace(/\s+/g, " "), cargo: editando.cargo.trim() });
+    setEditando(null);
+  };
+  const cambiar = async (id: string, datos: { rol?: Rol; activo?: boolean; nombre?: string; cargo?: string }) => {
     setError("");
     const { error } = await supabase.from("perfiles").update(datos).eq("id", id);
     if (error) setError(errorText(error));
@@ -62,7 +74,26 @@ function Equipo() {
           <tbody>
             {perfiles.map((p) => (
               <tr key={p.id}>
-                <td><b>{p.nombre || "(sin nombre)"}</b><div className="note">{p.correo}{p.cargo ? " · " + p.cargo : ""}</div></td>
+                <td>
+                  {editando?.id === p.id ? (
+                    <div className="row" style={{ alignItems: "end" }}>
+                      <label className="grow">Nombre completo<input value={editando.nombre} onChange={(e) => setEditando({ ...editando, nombre: e.target.value })} /></label>
+                      <label className="grow">Cargo<input value={editando.cargo} onChange={(e) => setEditando({ ...editando, cargo: e.target.value })} /></label>
+                      <button type="button" className="primary small" onClick={guardarDatos}>Guardar</button>
+                      <button type="button" className="small" onClick={() => setEditando(null)}>Cancelar</button>
+                    </div>
+                  ) : (
+                    <>
+                      <b>{p.nombre || "(sin nombre)"}</b>
+                      {esAdmin && (
+                        <button type="button" className="small" style={{ marginLeft: 8 }} onClick={() => setEditando({ id: p.id, nombre: p.nombre, cargo: p.cargo })}>
+                          Editar
+                        </button>
+                      )}
+                      <div className="note">{p.correo}{p.cargo ? " · " + p.cargo : " · sin cargo"}</div>
+                    </>
+                  )}
+                </td>
                 <td>
                   {esAdmin ? (
                     <select value={p.rol} onChange={(e) => cambiar(p.id, { rol: e.target.value as Rol })} aria-label={"Rol de " + p.nombre}>

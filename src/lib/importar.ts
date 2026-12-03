@@ -59,6 +59,7 @@ export interface Lectura {
 export interface Contexto {
   perfiles: { id: string; correo: string }[];
   yo: string; // id de quien importa
+  puedeAsignar?: boolean; // director o administrador: puede asignar otro responsable
   existentes: { nombre: string; nit: string }[];
 }
 
@@ -261,7 +262,9 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
 
     const respCorreo = txt(fila, "responsable").toLowerCase();
     let responsableId: string | null = ctx.yo;
-    if (respCorreo) {
+    if (respCorreo && !ctx.puedeAsignar) {
+      if (correos.get(respCorreo) !== ctx.yo) avisos.push("Solo el director asigna otro responsable; queda usted como responsable.");
+    } else if (respCorreo) {
       responsableId = correos.get(respCorreo) ?? null;
       if (!responsableId) {
         avisos.push(`No hay un usuario del CRM con el correo ${respCorreo}; queda como responsable quien importa.`);
