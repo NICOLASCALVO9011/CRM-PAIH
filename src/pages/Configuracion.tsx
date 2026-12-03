@@ -5,6 +5,8 @@ import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import type { Aviso, Configuracion as Config, Rol } from "../lib/types";
 import { NumeroInput } from "../components/NumeroInput";
+import { ETAPAS_ABIERTAS } from "../lib/format";
+import { LIMITES_POR_DEFECTO } from "../lib/salud";
 import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Panel } from "../components/ui";
 
@@ -136,7 +138,16 @@ function Reglas() {
     setError("");
     const { error } = await supabase
       .from("configuracion")
-      .update({ prefijo: c.prefijo.trim() || "PAIH", cargo_director: c.cargo_director, dias_seguimiento: c.dias_seguimiento, dias_sin_actividad: c.dias_sin_actividad, actualizado_en: new Date().toISOString() })
+      .update({
+        prefijo: c.prefijo.trim() || "PAIH",
+        cargo_director: c.cargo_director,
+        dias_seguimiento: c.dias_seguimiento,
+        dias_sin_actividad: c.dias_sin_actividad,
+        limites_etapa: Object.fromEntries(
+          ETAPAS_ABIERTAS.map((e) => [e.id, Math.min(365, Math.max(1, Math.round(c.limites_etapa?.[e.id] ?? LIMITES_POR_DEFECTO[e.id] ?? 15)))]),
+        ),
+        actualizado_en: new Date().toISOString(),
+      })
       .eq("id", 1);
     if (error) return setError(errorText(error));
     setMsg("Guardado.");
@@ -152,6 +163,24 @@ function Reglas() {
         <label className="grow">Cargo de quien aprueba<input value={c.cargo_director} disabled={!puedeAprobar} onChange={(e) => setC({ ...c, cargo_director: e.target.value })} /></label>
         <label style={{ width: 170 }}>Seguimiento tras enviar (días)<NumeroInput tipo="entero" max={60} disabled={!puedeAprobar} value={c.dias_seguimiento} onChange={(n) => setC({ ...c, dias_seguimiento: n ?? 0 })} /></label>
         <label style={{ width: 170 }}>Aviso sin actividad (días)<NumeroInput tipo="entero" max={180} disabled={!puedeAprobar} value={c.dias_sin_actividad} onChange={(n) => setC({ ...c, dias_sin_actividad: Math.max(1, n ?? 1) })} /></label>
+      </div>
+      <p className="note" style={{ marginBottom: 0 }}>
+        Días máximos recomendados en cada etapa. En el embudo, la oportunidad se pone amarilla al pasarlos (o si su próximo paso está vencido) y roja
+        al doblarlos (o si no tiene próximo paso).
+      </p>
+      <div className="row">
+        {ETAPAS_ABIERTAS.map((e) => (
+          <label key={e.id} className="grow" style={{ minWidth: 100 }}>
+            {e.nombre}
+            <NumeroInput
+              tipo="entero"
+              max={365}
+              disabled={!puedeAprobar}
+              value={c.limites_etapa?.[e.id] ?? LIMITES_POR_DEFECTO[e.id] ?? 15}
+              onChange={(n) => setC({ ...c, limites_etapa: { ...c.limites_etapa, [e.id]: Math.max(1, n ?? 1) } })}
+            />
+          </label>
+        ))}
       </div>
       <ErrorBox error={error} />
       {msg && <div className="okbox">{msg}</div>}

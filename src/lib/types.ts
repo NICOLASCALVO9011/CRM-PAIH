@@ -153,6 +153,7 @@ export interface Configuracion {
   aviso_quieta: boolean;
   aviso_sin_respuesta: boolean;
   dias_sin_respuesta: number;
+  limites_etapa: Partial<Record<Etapa, number>>;
 }
 
 export interface Aviso {
