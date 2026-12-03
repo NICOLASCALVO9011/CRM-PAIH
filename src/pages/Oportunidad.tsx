@@ -10,6 +10,7 @@ import { CorregirEtapaForm, OportunidadForm, TareaForm } from "../components/for
 import { TaskList } from "../components/TaskList";
 import { PropuestaAcciones } from "../components/PropuestaAcciones";
 import { ActividadForm } from "../components/ActividadForm";
+import { GuiaPanel } from "../components/GuiaPanel";
 
 export default function OportunidadPage() {
   const { id = "" } = useParams();
@@ -149,6 +150,7 @@ export default function OportunidadPage() {
         </div>
 
         <div className="stack">
+          <GuiaPanel oportunidad={o} onCambio={(criterios_ok) => (op.setData as (v: unknown) => void)({ ...o, criterios_ok })} />
           <Panel titulo="Datos">
             <dl className="facts">
               <dt>Entidad</dt>
