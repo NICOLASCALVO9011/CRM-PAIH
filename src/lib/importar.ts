@@ -3,6 +3,8 @@
  * La página Importar usa el resultado para mostrar los errores y luego guardar las filas válidas.
  */
 import { baseNit, dvNit } from "./nit";
+import { buscarDepartamento, buscarMunicipio } from "./divipola";
+import { CORREO, limpiar, telefonoNormalizado } from "./validar";
 import type { Etapa } from "./types";
 
 export type Celda = string | number | boolean | Date | null | undefined;
@@ -19,6 +21,7 @@ export interface FilaCliente {
   complejidad: "Baja" | "Mediana" | "Alta";
   ciudad: string;
   departamento: string;
+  municipioCodigo: string | null; // DIVIPOLA
   sedes: number;
   camas: number | null;
   origen: string;
@@ -80,7 +83,7 @@ const COLS_CLIENTES: Record<string, string[]> = {
   nit: ["nit (sin dv)", "nit"],
   tipo: ["tipo"],
   complejidad: ["complejidad", "nivel de complejidad"],
-  ciudad: ["ciudad", "municipio"],
+  ciudad: ["ciudad", "municipio", "ciudad / municipio", "municipio *"],
   departamento: ["departamento"],
   sedes: ["sedes"],
   camas: ["camas"],
@@ -133,7 +136,6 @@ const ETAPA: Record<string, Etapa> = {
 };
 const ROLES: Record<string, FilaContacto["rol"]> = { decisor: "decisor", influenciador: "influenciador", "usuario tecnico": "tecnico", tecnico: "tecnico", otro: "otro" };
 
-const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function fecha(v: Celda): string | null | "invalida" {
   if (v === null || v === undefined || v === "") return null;
@@ -196,8 +198,30 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
     const n = i + 2;
     const errores: string[] = [];
     const avisos: string[] = [];
-    const nombre = txt(fila, "nombre");
+    const nombre = limpiar(txt(fila, "nombre"));
     if (!nombre) errores.push("Falta el nombre de la entidad.");
+
+    // Departamento y municipio contra la lista DIVIPOLA del DANE
+    const deptoTxt = txt(fila, "departamento");
+    const ciudadTxt = txt(fila, "ciudad");
+    const depto = deptoTxt ? buscarDepartamento(deptoTxt) : null;
+    let muni: ReturnType<typeof buscarMunicipio>[number] | null = null;
+    if (deptoTxt && !depto) errores.push(`El departamento «${deptoTxt}» no está en la lista del DANE.`);
+    else if (!ciudadTxt) errores.push("Falta el municipio (elíjalo de la lista).");
+    else {
+      const encontrados = buscarMunicipio(ciudadTxt, depto?.codigo);
+      if (encontrados.length === 1) muni = encontrados[0];
+      else if (encontrados.length > 1)
+        errores.push(`Hay varios municipios llamados «${ciudadTxt}» (${encontrados.map((m) => m.departamento).join(", ")}): indique el departamento.`);
+      else if (depto) {
+        const enOtro = buscarMunicipio(ciudadTxt);
+        errores.push(
+          enOtro.length
+            ? `«${ciudadTxt}» no es un municipio de ${depto.nombre} (está en ${enOtro.map((m) => m.departamento).join(", ")}).`
+            : `El municipio «${ciudadTxt}» no está en la lista del DANE para ${depto.nombre}.`,
+        );
+      } else errores.push(`El municipio «${ciudadTxt}» no está en la lista del DANE.`);
+    }
 
     // NIT y dígito de verificación
     let nit = "";
@@ -245,9 +269,12 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
       }
     }
 
-    const gNombre = txt(fila, "gNombre");
-    const gCorreo = txt(fila, "gCorreo");
-    if (gCorreo && !CORREO.test(gCorreo)) avisos.push(`El correo del gerente «${gCorreo}» no parece válido.`);
+    const gNombre = limpiar(txt(fila, "gNombre"));
+    const gCorreo = txt(fila, "gCorreo").toLowerCase();
+    if (gCorreo && !CORREO.test(gCorreo)) avisos.push(`El correo del gerente «${gCorreo}» no parece válido; revíselo después en la ficha.`);
+    const gTelTxt = txt(fila, "gTelefono");
+    const gTel = telefonoNormalizado(gTelTxt);
+    if (gTel === null) avisos.push(`El teléfono del gerente «${gTelTxt}» no tiene 10 dígitos; se guarda tal cual.`);
     if (!gNombre && (txt(fila, "gCargo") || gCorreo || txt(fila, "gTelefono"))) errores.push("Hay datos del gerente pero falta su nombre.");
 
     // Duplicados en el CRM (se omiten) y en el archivo
@@ -272,14 +299,15 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
       nit,
       tipo: tipo ?? "privada",
       complejidad: complejidad ?? "Mediana",
-      ciudad: txt(fila, "ciudad"),
-      departamento: txt(fila, "departamento"),
+      ciudad: muni?.nombre ?? ciudadTxt,
+      departamento: muni?.departamento ?? depto?.nombre ?? deptoTxt,
+      municipioCodigo: muni?.codigo ?? null,
       sedes: typeof sedes === "number" ? sedes : 1,
       camas: typeof camas === "number" ? Math.round(camas) : null,
       origen: origen ?? "",
       responsableCorreo: respCorreo,
       responsableId,
-      gerente: gNombre ? { nombre: gNombre, cargo: txt(fila, "gCargo") || "Gerente general", correo: gCorreo, telefono: txt(fila, "gTelefono") } : null,
+      gerente: gNombre ? { nombre: gNombre, cargo: txt(fila, "gCargo") || "Gerente general", correo: gCorreo, telefono: gTel ?? gTelTxt } : null,
       etapa: etapa ?? "prospecto",
       valorMensual: typeof valor === "number" ? Math.round(valor) : 0,
       proximaVisita: visita === "invalida" ? null : visita,
@@ -301,16 +329,19 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
       const errores: string[] = [];
       const avisos: string[] = [];
       const entidad = t(fila, "entidad");
-      const nombre = t(fila, "nombre");
+      const nombre = limpiar(t(fila, "nombre"));
       if (!entidad) errores.push("Falta la entidad.");
       else if (!enArchivo.has(norm(entidad)) && !existNombre.has(norm(entidad))) errores.push(`La entidad «${entidad}» no está en la hoja Clientes ni en el CRM.`);
       if (!nombre) errores.push("Falta el nombre del contacto.");
       const rolTxt = norm(t(fila, "rol"));
       const rol = rolTxt ? ROLES[rolTxt] : "otro";
       if (!rol) errores.push(`Rol «${t(fila, "rol")}» no válido.`);
-      const correo = t(fila, "correo");
-      if (correo && !CORREO.test(correo)) avisos.push(`El correo «${correo}» no parece válido.`);
-      contactos.push({ fila: i + 2, entidad, nombre, cargo: t(fila, "cargo"), correo, telefono: t(fila, "telefono"), rol: rol ?? "otro", errores, avisos });
+      const correo = t(fila, "correo").toLowerCase();
+      if (correo && !CORREO.test(correo)) avisos.push(`El correo «${correo}» no parece válido; revíselo después en la ficha.`);
+      const telTxt = t(fila, "telefono");
+      const tel = telefonoNormalizado(telTxt);
+      if (tel === null) avisos.push(`El teléfono «${telTxt}» no tiene 10 dígitos; se guarda tal cual.`);
+      contactos.push({ fila: i + 2, entidad, nombre, cargo: t(fila, "cargo"), correo, telefono: tel ?? telTxt, rol: rol ?? "otro", errores, avisos });
     });
   }
 

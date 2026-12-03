@@ -17,6 +17,7 @@ export interface Entidad {
   complejidad: "Baja" | "Mediana" | "Alta";
   ciudad: string;
   departamento: string;
+  municipio_codigo: string | null;
   sedes: number;
   camas: number | null;
   origen: string;

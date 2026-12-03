@@ -5,6 +5,7 @@ import { useSession } from "../lib/session";
 import { etapa as etapaDe, cop, fecha } from "../lib/format";
 import { nitLegible } from "../lib/nit";
 import { leerPlantilla, normalizarNombre, type Hoja, type Lectura } from "../lib/importar";
+import { ubicacion } from "../lib/divipola";
 import { ErrorBox, Panel } from "../components/ui";
 
 type Resultado = { entidades: number; contactos: number; oportunidades: number; tareas: number; error?: string };
@@ -69,6 +70,7 @@ export default function Importar() {
               complejidad: c.complejidad,
               ciudad: c.ciudad,
               departamento: c.departamento,
+              municipio_codigo: c.municipioCodigo,
               sedes: c.sedes,
               camas: c.camas,
               origen: c.origen,
@@ -251,7 +253,7 @@ export default function Importar() {
                         <td>{c.fila}</td>
                         <td><b>{c.nombre}</b><div className="note">{c.tipo === "ese" ? "ESE" : "Privada"} · {c.complejidad}</div></td>
                         <td className="money">{nitLegible(c.nit) || "—"}</td>
-                        <td>{[c.ciudad, c.departamento].filter(Boolean).join(", ") || "—"}</td>
+                        <td>{ubicacion(c.ciudad, c.departamento) || "—"}</td>
                         <td>{c.gerente ? c.gerente.nombre : <span className="note">Sin gerente</span>}</td>
                         <td>{etapaDe(c.etapa).nombre}</td>
                         <td className="r money">{c.valorMensual ? cop(c.valorMensual) : "—"}</td>

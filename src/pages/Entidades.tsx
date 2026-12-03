@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import { nitLegible } from "../lib/nit";
+import { normalizar } from "../lib/divipola";
 import { ESTADO_ENTIDAD, ORIGENES, descargarCSV, fecha } from "../lib/format";
 import type { Contacto, Entidad } from "../lib/types";
 import { Cargando, ErrorBox, Pill } from "../components/ui";
@@ -16,26 +17,33 @@ export default function Entidades() {
   const { nombre } = useSession();
   const [buscar, setBuscar] = useState("");
   const [estado, setEstado] = useState("");
+  const [depto, setDepto] = useState("");
   const [nueva, setNueva] = useState(false);
   const q = useQuery(
     () => supabase.from("entidades").select("*, contactos(nombre,cargo,es_gerente,correo,telefono), oportunidades(id,etapa)").order("nombre"),
     [],
   );
   const filas = useMemo(() => {
-    const b = buscar.trim().toLowerCase();
+    const b = normalizar(buscar);
+    const digitos = buscar.replace(/\D/g, "");
     return ((q.data as Fila[] | null) ?? []).filter(
       (e) =>
         (!estado || e.estado === estado) &&
-        (!b || [e.nombre, e.ciudad, e.departamento].some((x) => x.toLowerCase().includes(b)) || (b.replace(/\D/g, "") !== "" && e.nit.replace(/\D/g, "").includes(b.replace(/\D/g, "")))),
+        (!depto || e.departamento === depto) &&
+        (!b || [e.nombre, e.ciudad, e.departamento].some((x) => normalizar(x).includes(b)) || (digitos !== "" && e.nit.replace(/\D/g, "").includes(digitos))),
     );
-  }, [q.data, buscar, estado]);
+  }, [q.data, buscar, estado, depto]);
+  const departamentos = useMemo(
+    () => [...new Set(((q.data as Fila[] | null) ?? []).map((e) => e.departamento).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")),
+    [q.data],
+  );
 
   const exportar = () =>
     descargarCSV(`entidades-paih-${new Date().toISOString().slice(0, 10)}.csv`, [
-      ["Entidad", "NIT", "Tipo", "Complejidad", "Ciudad", "Departamento", "Sedes", "Camas", "Estado", "Origen", "Gerente", "Cargo", "Correo", "Teléfono", "Responsable"],
+      ["Entidad", "NIT", "Tipo", "Complejidad", "Municipio", "Departamento", "Código DANE", "Sedes", "Camas", "Estado", "Origen", "Gerente", "Cargo", "Correo", "Teléfono", "Responsable"],
       ...filas.map((e) => {
         const g = e.contactos.find((c) => c.es_gerente);
-        return [e.nombre, e.nit, e.tipo === "ese" ? "ESE" : "Privada", e.complejidad, e.ciudad, e.departamento, e.sedes, e.camas ?? "", ESTADO_ENTIDAD[e.estado], ORIGENES[e.origen] ?? "", g?.nombre ?? "", g?.cargo ?? "", g?.correo ?? "", g?.telefono ?? "", nombre(e.responsable_id)];
+        return [e.nombre, e.nit, e.tipo === "ese" ? "ESE" : "Privada", e.complejidad, e.ciudad, e.departamento, e.municipio_codigo ?? "", e.sedes, e.camas ?? "", ESTADO_ENTIDAD[e.estado], ORIGENES[e.origen] ?? "", g?.nombre ?? "", g?.cargo ?? "", g?.correo ?? "", g?.telefono ?? "", nombre(e.responsable_id)];
       }),
     ]);
 
@@ -56,6 +64,15 @@ export default function Entidades() {
         <label className="search grow">
           Buscar
           <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Nombre, NIT o ciudad" />
+        </label>
+        <label style={{ width: 220 }}>
+          Departamento
+          <select value={depto} onChange={(e) => setDepto(e.target.value)}>
+            <option value="">Todos</option>
+            {departamentos.map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
         </label>
         <label style={{ width: 200 }}>
           Estado

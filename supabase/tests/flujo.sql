@@ -9,7 +9,7 @@ select nombre, rol from perfiles order by correo;
 
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
-insert into entidades (nombre, nit, ciudad) values ('Clínica Prueba','900','Cali');
+insert into entidades (nombre, nit, ciudad, departamento, municipio_codigo) values ('Clínica Prueba','900123456-8','Santiago de Cali','Valle del Cauca','76001');
 insert into contactos (entidad_id, nombre, cargo, es_gerente, rol_compra) select id,'Dra. Gerente','Gerente general',true,'gerente' from entidades;
 insert into oportunidades (entidad_id, titulo) select id,'Tableros ciclo de ingreso' from entidades;
 select etapa, probabilidad from oportunidades;
@@ -67,4 +67,12 @@ reset role; set role anon;
 do $$ begin perform count(*) from entidades; raise exception 'debió fallar';
 exception when insufficient_privilege then raise notice 'OK: anon bloqueado'; end $$;
 reset role;
+-- Calidad de datos: NIT con formato, sin repetir, y código de municipio de 5 dígitos
+do $$ begin insert into entidades (nombre, nit) values ('Duplicada', '900123456-8'); raise exception 'debió fallar';
+exception when unique_violation then raise notice 'OK: NIT repetido bloqueado'; end $$;
+do $$ begin insert into entidades (nombre, nit) values ('Mal NIT', '900.123'); raise exception 'debió fallar';
+exception when check_violation then raise notice 'OK: NIT sin formato bloqueado'; end $$;
+do $$ begin insert into entidades (nombre, municipio_codigo) values ('Mal municipio', 'Cali'); raise exception 'debió fallar';
+exception when check_violation then raise notice 'OK: municipio sin código bloqueado'; end $$;
+do $$ begin if public.dv_nit('800197268') <> 4 or public.dv_nit('899999034') <> 1 then raise exception 'DV mal calculado'; end if; end $$;
 \echo PRUEBAS OK
