@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
+import { nitLegible } from "../lib/nit";
 import { ESTADO_ENTIDAD, ORIGENES, descargarCSV, fecha } from "../lib/format";
 import type { Contacto, Entidad } from "../lib/types";
 import { Cargando, ErrorBox, Pill } from "../components/ui";
@@ -23,7 +24,9 @@ export default function Entidades() {
   const filas = useMemo(() => {
     const b = buscar.trim().toLowerCase();
     return ((q.data as Fila[] | null) ?? []).filter(
-      (e) => (!estado || e.estado === estado) && (!b || [e.nombre, e.nit, e.ciudad, e.departamento].some((x) => x.toLowerCase().includes(b))),
+      (e) =>
+        (!estado || e.estado === estado) &&
+        (!b || [e.nombre, e.ciudad, e.departamento].some((x) => x.toLowerCase().includes(b)) || (b.replace(/\D/g, "") !== "" && e.nit.replace(/\D/g, "").includes(b.replace(/\D/g, "")))),
     );
   }, [q.data, buscar, estado]);
 
@@ -44,6 +47,7 @@ export default function Entidades() {
           <p className="sub">Clínicas, hospitales e IPS con sus contactos y oportunidades.</p>
         </div>
         <div className="actions">
+          <Link className="btn" to="/entidades/importar">Importar desde Excel</Link>
           <button type="button" onClick={exportar}>Exportar a Excel (CSV)</button>
           <button type="button" className="primary" onClick={() => setNueva(true)}>Nueva entidad</button>
         </div>
@@ -88,7 +92,7 @@ export default function Entidades() {
                   <tr key={e.id} className="link" onClick={() => nav(`/entidades/${e.id}`)}>
                     <td>
                       <a href={`/entidades/${e.id}`} onClick={(ev) => { ev.preventDefault(); nav(`/entidades/${e.id}`); }}><b>{e.nombre}</b></a>
-                      <div className="note">{e.tipo === "ese" ? "ESE pública" : "Privada"} · complejidad {e.complejidad.toLowerCase()}{e.nit ? ` · NIT ${e.nit}` : ""}</div>
+                      <div className="note">{e.tipo === "ese" ? "ESE pública" : "Privada"} · complejidad {e.complejidad.toLowerCase()}{e.nit ? ` · NIT ${nitLegible(e.nit)}` : ""}</div>
                     </td>
                     <td>{e.ciudad || "—"}</td>
                     <td>{g ? g.nombre : <span className="note">Sin gerente</span>}</td>
