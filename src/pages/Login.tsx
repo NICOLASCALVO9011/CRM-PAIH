@@ -29,38 +29,70 @@ export default function Login() {
   };
 
   return (
-    <div className="login">
-      <div style={{ width: "min(420px, 100%)" }}>
-        <div className="brandline">
-          <b>PAIH · CRM</b>
-          <span>Oportunidades, propuestas y seguimiento</span>
+    <div className="auth">
+      <aside className="auth-side">
+        <div className="marca">
+          <img src="/icono-paih.webp" alt="" width={44} height={50} />
+          <span>
+            <b>PAIH · CRM</b>
+            <small>Equipo comercial</small>
+          </span>
         </div>
-        <section className="panel">
-          <div className="stripe" />
-          <form className="body" onSubmit={enviar}>
-            <h2>Ingresar</h2>
+        <div className="mensaje">
+          <h1>
+            Del primer contacto a la <em>propuesta aprobada</em>, en un solo lugar.
+          </h1>
+          <p>El seguimiento comercial de clínicas y hospitales, con el mismo cotizador y la misma propuesta de siempre.</p>
+          <ul>
+            <li style={{ ["--c" as string]: "var(--m-fact)" }}>
+              <div>
+                <b>Embudo de oportunidades</b>
+                <span>Cada entidad en su etapa, con valor mensual y probabilidad.</span>
+              </div>
+            </li>
+            <li style={{ ["--c" as string]: "var(--teal)" }}>
+              <div>
+                <b>Propuestas con consecutivo</b>
+                <span>Versiones, aprobación del director comercial y descarga en Word.</span>
+              </div>
+            </li>
+            <li style={{ ["--c" as string]: "var(--m-rad)" }}>
+              <div>
+                <b>Tareas de seguimiento</b>
+                <span>Recordatorios automáticos para que ninguna oportunidad se enfríe.</span>
+              </div>
+            </li>
+          </ul>
+        </div>
+        <div className="stripe" />
+      </aside>
+
+      <main className="auth-main">
+        <img className="logo" src="/logo-paih.webp" alt="PAIH · Plataforma de Analítica e Inteligencia Hospitalaria" width={444} height={258} />
+        <form className="auth-card" onSubmit={enviar}>
+          <h2>Ingresar</h2>
+          <p className="sub">{modo === "clave" ? "Use el correo y la contraseña de su cuenta." : "Le enviaremos un enlace de acceso a su correo."}</p>
+          <label>
+            Correo
+            <input type="email" autoComplete="email" value={correo} onChange={(e) => setCorreo(e.target.value)} required autoFocus />
+          </label>
+          {modo === "clave" && (
             <label>
-              Correo
-              <input type="email" autoComplete="email" value={correo} onChange={(e) => setCorreo(e.target.value)} required autoFocus />
+              Contraseña
+              <input type="password" autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} required />
             </label>
-            {modo === "clave" && (
-              <label>
-                Contraseña
-                <input type="password" autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} required />
-              </label>
-            )}
-            {error && <div className="error" role="alert">{error}</div>}
-            {msg && <div className="okbox" role="status">{msg}</div>}
-            <button type="submit" className="primary" disabled={ocupado}>
-              {ocupado ? "Un momento…" : modo === "clave" ? "Ingresar" : "Enviarme el enlace"}
-            </button>
-            <button type="button" className="ghost" onClick={() => setModo(modo === "clave" ? "enlace" : "clave")}>
-              {modo === "clave" ? "Prefiero recibir un enlace por correo" : "Ingresar con contraseña"}
-            </button>
-            <p className="note">Solo personas invitadas por el administrador pueden ingresar.</p>
-          </form>
-        </section>
-      </div>
+          )}
+          {error && <div className="error" role="alert">{error}</div>}
+          {msg && <div className="okbox" role="status">{msg}</div>}
+          <button type="submit" className="primary" disabled={ocupado}>
+            {ocupado ? "Un momento…" : modo === "clave" ? "Ingresar" : "Enviarme el enlace"}
+          </button>
+          <button type="button" className="ghost alt" onClick={() => setModo(modo === "clave" ? "enlace" : "clave")}>
+            {modo === "clave" ? "Ingresar con un enlace por correo" : "Ingresar con contraseña"}
+          </button>
+        </form>
+        <p className="auth-foot">Acceso solo para el equipo de PAIH. Si no tiene cuenta, pídala al administrador.</p>
+      </main>
     </div>
   );
 }
