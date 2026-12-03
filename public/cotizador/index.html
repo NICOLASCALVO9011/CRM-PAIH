@@ -370,6 +370,10 @@ let rates = Object.assign({}, DEFAULT_RATES, store.get("paih-rates-v3")||{});
 let users = store.get("paih-users") || SAMPLE.map(r=>({name:r[0],role:r[1],area:r[2],access:r[3],own:r[4]}));
 const $ = id => document.getElementById(id);
 const fmt = n => "$ " + Math.round(n).toLocaleString("es-CO");
+// IVA 19 %: se calcula sobre el valor redondeado para que base + IVA = total exacto.
+const IVA_PCT=19;
+const ivaDe=v=>Math.round(Math.round(v)*IVA_PCT/100);
+const conIva=v=>Math.round(v)+ivaDe(v);
 const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ENT_FIELDS=["ent-name","ent-nit","ent-city","ent-type","ent-level","ent-sites","ent-manager","ent-manager-role","seller"];
 const CHECKS=["annual","pilot","resell","iva"];
@@ -564,7 +568,7 @@ function acomp(q){
     ["Horas de acompañamiento incluidas",`${rates["horas_"+q.pkg]} horas al mes (no acumulables)`],
     ["Qué incluye",inc],
     ["Tiempo de respuesta a solicitudes",resp+", en horario hábil"],
-    ["Horas adicionales",`${fmt(rates.hora_extra*q.tax)} por hora${q.iva?"":" más IVA"}, previa aprobación de la entidad`]];
+    ["Horas adicionales",`${fmt(rates.hora_extra)} por hora más IVA${q.iva?` (${fmt(conIva(rates.hora_extra))} con IVA)`:""}, previa aprobación de la entidad`]];
 }
 let last={};
 function calc(){
@@ -575,7 +579,6 @@ function calc(){
   const n=users.length, included=rates["usu_"+pkg], extra=Math.max(0,n-included);
   const own=users.filter(u=>u.own).length, lic=n-own;
   const annual=$("annual").checked, pilot=$("pilot").checked, resell=$("resell").checked, iva=$("iva").checked;
-  const tax=iva?1.19:1;
 
   const implBase=rates["impl_"+pkg], implSites=(sites-1)*rates.sede_impl;
   const implDisc=pilot?(implBase+implSites)*rates.desc_piloto/100:0;
@@ -585,7 +588,8 @@ function calc(){
   const svcMes=mesBase+mesSites+mesExtra-mesDisc;
   const licMes=resell?lic*rates.licencia_pro*(1+rates.margen_licencia/100):0;
   const mes=svcMes+licMes;
-  const y1=(impl+mes*12)*tax;
+  const y1Base=Math.round(impl)+Math.round(mes)*12;
+  const y1=iva?conIva(impl)+conIva(mes)*12:y1Base;
 
   $("pkg-badge").textContent="Paquete "+P.name;
   const why={esencial:"Todos los usuarios están en áreas del ciclo de ingreso o en gerencia.",
@@ -602,22 +606,24 @@ function calc(){
   $("warn").hidden=!w.length; $("warn").textContent=w.join(" ");
 
   const L=(a,b)=>`<li><span>${a}</span><span class="money">${b}</span></li>`;
-  $("once").innerHTML=L(`Implementación ${P.short}`,fmt(implBase*tax))+
-    (implSites?L(`${sites-1} sede(s) adicional(es)`,fmt(implSites*tax)):"")+
-    (implDisc?L(`Descuento piloto ${rates.desc_piloto} %`,"− "+fmt(implDisc*tax)):"")+
-    L("<b>Subtotal pago único</b>",`<b>${fmt(impl*tax)}</b>`);
-  $("monthly").innerHTML=L("Suscripción del paquete",fmt(mesBase*tax))+
-    (mesSites?L(`${sites-1} sede(s) adicional(es)`,fmt(mesSites*tax)):"")+
-    (extra?L(`${extra} usuario(s) adicional(es)`,fmt(mesExtra*tax)):"")+
-    (mesDisc?L(`Descuento anual ${rates.desc_anual} %`,"− "+fmt(mesDisc*tax)):"")+
-    (resell?L(`${lic} licencia(s) Power BI Pro`,fmt(licMes*tax)):L("Licencias Power BI","Las paga la entidad"))+
-    L("<b>Subtotal mensual</b>",`<b>${fmt(mes*tax)}</b>`);
+  $("once").innerHTML=L(`Implementación ${P.short}`,fmt(implBase))+
+    (implSites?L(`${sites-1} sede(s) adicional(es)`,fmt(implSites)):"")+
+    (implDisc?L(`Descuento piloto ${rates.desc_piloto} %`,"− "+fmt(implDisc)):"")+
+    (iva?L("Subtotal antes de IVA",fmt(impl))+L(`IVA ${IVA_PCT} %`,fmt(ivaDe(impl)))+L("<b>Total pago único con IVA</b>",`<b>${fmt(conIva(impl))}</b>`)
+        :L("<b>Subtotal pago único</b>",`<b>${fmt(impl)}</b>`));
+  $("monthly").innerHTML=L("Suscripción del paquete",fmt(mesBase))+
+    (mesSites?L(`${sites-1} sede(s) adicional(es)`,fmt(mesSites)):"")+
+    (extra?L(`${extra} usuario(s) adicional(es)`,fmt(mesExtra)):"")+
+    (mesDisc?L(`Descuento anual ${rates.desc_anual} %`,"− "+fmt(mesDisc)):"")+
+    (resell?L(`${lic} licencia(s) Power BI Pro`,fmt(licMes)):L("Licencias Power BI","Las paga la entidad"))+
+    (iva?L("Subtotal antes de IVA",fmt(mes))+L(`IVA ${IVA_PCT} %`,fmt(ivaDe(mes)))+L("<b>Total mensual con IVA</b>",`<b>${fmt(conIva(mes))}</b>`)
+        :L("<b>Subtotal mensual</b>",`<b>${fmt(mes)}</b>`));
   $("y1").textContent=fmt(y1);
-  $("y1-detail").textContent=`Pago único más 12 mensualidades${iva?", con IVA":", antes de IVA"}. Por usuario: ${n?fmt(y1/n/12):"—"} al mes en promedio.${!resell&&lic?` La entidad debe tener ${lic} licencia(s) Power BI Pro.`:""}`;
+  $("y1-detail").textContent=`Pago único más 12 mensualidades${iva?`, con IVA: ${fmt(y1Base)} antes de IVA más ${fmt(y1-y1Base)} de IVA`:", antes de IVA"}. Por usuario: ${n?fmt(y1/n/12):"—"} al mes en promedio.${!resell&&lic?` La entidad debe tener ${lic} licencia(s) Power BI Pro.`:""}`;
 
   $("pk-cards").innerHTML=PKG.map(p=>`<div class="${p.id===pkg?"on":""}"><b>${p.name}</b>${p.desc}<br>${fmt(rates["impl_"+p.id])} + ${fmt(rates["mes_"+p.id])}/mes · ${rates["usu_"+p.id]} usuarios</div>`).join("");
 
-  last={P,pkg,n,included,extra,lic,own,sites,annual,pilot,resell,iva,tax,implBase,implSites,implDisc,impl,mesBase,mesSites,mesExtra,mesDisc,licMes,mes,y1};
+  last={P,pkg,n,included,extra,lic,own,sites,annual,pilot,resell,iva,implBase,implSites,implDisc,impl,mesBase,mesSites,mesExtra,mesDisc,licMes,mes,y1Base,y1};
   renderDoc(last);
   if(typeof updateStatus==="function") updateStatus();
   store.set("paih-users",users);
@@ -626,15 +632,17 @@ function calc(){
 
 function apprLine(){const r=typeof cur==="function"?cur():null; return r&&curState()==="aprobada"?`<br><small>Aprobó: ${esc(r.approvedBy)} · ${esc(cfg.directorRole)} · ${stamp(r.approvedAt)}</small>`:"";}
 function renderDoc(q){
-  const t=q.tax, ivaTxt=q.iva?"IVA incluido":"Valores antes de IVA";
+  const t=1, ivaTxt=q.iva?`Valores por concepto antes de IVA; el IVA del ${IVA_PCT} % se suma en cada total`:"Valores antes de IVA";
+  const pie=(rot,v)=>q.iva?R("Subtotal antes de IVA",fmt(v))+R(`IVA ${IVA_PCT} %`,fmt(ivaDe(v)))+R(rot+" con IVA",fmt(conIva(v))):R(rot,fmt(v));
+  const opc=v=>"+ "+fmt(v)+(q.iva?`<br><small>${fmt(conIva(v))} con IVA</small>`:"");
   const name=$("ent-name").value||"la entidad", type=$("ent-type").value==="ese"?"Empresa Social del Estado":"Institución prestadora de servicios de salud";
   const valid=new Date(today); valid.setDate(valid.getDate()+(+rates.vigencia_dias||30));
   const R=(c,v,cls="")=>`<tr><td>${c}</td><td class="r money ${cls}">${v}</td></tr>`;
   const analysts=users.filter(u=>u.access==="Analista").length;
   const ups=upgrades(q);
   const mods=MODULES.map(m=>{const on=TIER_ORDER[m.t]<=TIER_ORDER[q.pkg];const u=ups.find(x=>x.id===m.t);
-    return `<div class="mod ${on?"":"opt"}"><b style="background:var(${m.c})">${m.n}${on?"":" · Opción de compra"}</b><span>${m.d}</span>${on?"":`<span class="up">Con paquete ${u.short}: + ${fmt(u.impl*q.tax)} y + ${fmt(u.mes*q.tax)}/mes</span>`}</div>`;}).join("");
-  const upRows=ups.map(u=>`<tr><td>Pasar a paquete <b>${u.name}</b>: agrega ${u.adds}</td><td class="r money">+ ${fmt(u.impl*q.tax)}</td><td class="r money">+ ${fmt(u.mes*q.tax)}</td></tr>`).join("");
+    return `<div class="mod ${on?"":"opt"}"><b style="background:var(${m.c})">${m.n}${on?"":" · Opción de compra"}</b><span>${m.d}</span>${on?"":`<span class="up">Con paquete ${u.short}: + ${fmt(u.impl)} y + ${fmt(u.mes)}/mes${q.iva?" más IVA":""}</span>`}</div>`;}).join("");
+  const upRows=ups.map(u=>`<tr><td>Pasar a paquete <b>${u.name}</b>: agrega ${u.adds}</td><td class="r money">${opc(u.impl)}</td><td class="r money">${opc(u.mes)}</td></tr>`).join("");
   $("doc").innerHTML=`
   <div class="doc-cover">
     <div><p class="t">Propuesta comercial</p><p class="s">Plataforma de Analítica e Inteligencia Hospitalaria · Paquete ${esc(q.P.name)}</p>${typeof curState==="function"&&curState()!=="aprobada"?`<span class="doc-state draft">Borrador · ${STATE_TXT[curState()]}</span>`:`<span class="doc-state">Aprobada</span>`}</div>
@@ -683,15 +691,15 @@ function renderDoc(q){
       <div class="tablebox"><table style="min-width:420px">
         <thead><tr><th>Pago único de implementación</th><th class="r">Valor</th></tr></thead>
         <tbody>${R("Implementación paquete "+esc(q.P.short),fmt(q.implBase*t))}${q.implSites?R(`${q.sites-1} sede(s) adicional(es)`,fmt(q.implSites*t)):""}${q.implDisc?R(`Descuento piloto (${rates.desc_piloto} %)`,"− "+fmt(q.implDisc*t)):""}</tbody>
-        <tfoot>${R("Total implementación",fmt(q.impl*t))}</tfoot>
+        <tfoot>${pie("Total implementación",q.impl)}</tfoot>
       </table></div>
       <div class="tablebox" style="margin-top:12px"><table style="min-width:420px">
         <thead><tr><th>Suscripción mensual</th><th class="r">Valor</th></tr></thead>
         <tbody>${R(`Suscripción ${esc(q.P.short)} (${q.included} usuarios incluidos)`,fmt(q.mesBase*t))}${q.mesSites?R(`${q.sites-1} sede(s) adicional(es)`,fmt(q.mesSites*t)):""}${q.extra?R(`${q.extra} usuario(s) adicional(es)`,fmt(q.mesExtra*t)):""}${q.mesDisc?R(`Descuento por contrato anual (${rates.desc_anual} %)`,"− "+fmt(q.mesDisc*t)):""}${q.resell?R(`${q.lic} licencia(s) Microsoft Power BI Pro`,fmt(q.licMes*t)):""}</tbody>
-        <tfoot>${R("Total mensual",fmt(q.mes*t))}</tfoot>
+        <tfoot>${pie("Total mensual",q.mes)}</tfoot>
       </table></div>
       <div class="tablebox" style="margin-top:12px"><table style="min-width:420px">
-        <tfoot>${R(`<span style="font-size:1rem">Inversión total primer año (implementación + 12 meses)</span>`,`<span style="font-size:1.05rem">${fmt(q.y1)}</span>`)}</tfoot>
+        <tfoot>${q.iva?R("Primer año antes de IVA",fmt(q.y1Base))+R(`IVA ${IVA_PCT} %`,fmt(q.y1-q.y1Base)):""}${R(`<span style="font-size:1rem">Inversión total primer año (implementación + 12 meses)${q.iva?" con IVA":""}</span>`,`<span style="font-size:1.05rem">${fmt(q.y1)}</span>`)}</tfoot>
       </table></div>
       <p class="note" style="margin-top:6px">${ivaTxt}. ${q.resell?"":`Las licencias Microsoft Power BI Pro (${q.lic}) las adquiere directamente la institución. `}${q.own?`${q.own} usuario(s) ya cuentan con licencia propia.`:""}</p>
     </section>
@@ -701,7 +709,7 @@ function renderDoc(q){
         <thead><tr><th>Opción</th><th class="r">Implementación adicional</th><th class="r">Mensualidad adicional</th></tr></thead>
         <tbody>${upRows}</tbody>
       </table></div>
-      <p class="note" style="margin-top:6px">Valores adicionales sobre la propuesta actual, a tarifa de lista. ${q.iva?"IVA incluido.":"Antes de IVA."}</p>
+      <p class="note" style="margin-top:6px">Valores adicionales sobre la propuesta actual, a tarifa de lista, antes de IVA${q.iva?"; debajo, el valor con IVA del "+IVA_PCT+" %":""}.</p>
     </section>`:""}
     <section>
       <h4>7. Condiciones comerciales</h4>
@@ -709,7 +717,7 @@ function renderDoc(q){
         <li>Implementación: ${rates.anticipo} % de anticipo a la firma y ${100-rates.anticipo} % a la entrega y puesta en marcha.</li>
         <li>Suscripción: pago <b>mes anticipado</b>, dentro de los primeros 5 días de cada mes, a partir de la puesta en marcha${q.annual?", con contrato por 12 meses":""}. El pago anticipado cubre las licencias y la capacidad de Microsoft Power BI del periodo.</li>
         <li>Si el pago no se recibe a tiempo, el acceso a los tableros puede suspenderse hasta ponerse al día.</li>
-        <li>Valores en pesos colombianos. ${q.iva?"Incluyen IVA del 19 %.":"No incluyen IVA del 19 %."}</li>
+        <li>Valores en pesos colombianos. ${q.iva?"Los totales incluyen el IVA del 19 %, desglosado en la sección 6.":"No incluyen IVA del 19 %."}</li>
         <li>El tratamiento de datos se rige por la Ley 1581 de 2012; los tableros se publican solo para usuarios autorizados de la institución.</li>
         <li>Esta propuesta es válida hasta el ${fmtDate(valid)}.</li>
       </ul>
@@ -753,7 +761,7 @@ async function buildWord(){
   const fill=c=>({fill:c,type:ShadingType.CLEAR,color:"auto"});
   const H=(t)=>new Paragraph({children:[T(t,{bold:true,size:26,color:HEX.navy})],spacing:{before:280,after:120},border:{bottom:{style:BorderStyle.SINGLE,size:12,color:HEX.teal,space:2}}});
   const bullet=t=>new Paragraph({children:[T(t)],numbering:{reference:"paih-bullets",level:0},spacing:{after:80}});
-  const tax=q.tax, name=$("ent-name").value||"la entidad";
+  const name=$("ent-name").value||"la entidad";
   const valid=new Date(today); valid.setDate(valid.getDate()+(+rates.vigencia_dias||30));
   const full={size:100,type:WidthType.PERCENTAGE};
 
@@ -780,7 +788,7 @@ async function buildWord(){
   const ups=upgrades(q);
   const modCell=m=>{const on=TIER_ORDER[m.t]<=TIER_ORDER[q.pkg];const u=ups.find(x=>x.id===m.t);return cell([
       new Paragraph({children:[T(m.n+(on?"":" · Opción de compra"),{bold:true,color:"FFFFFF",size:20})],shading:fill(HEX[m.c]),spacing:{after:60}}),
-      P([T(m.d,{size:17,color:"3A4A60"})]),...(on?[]:[P([T(`Con paquete ${u.short}: + ${fmt(u.impl*q.tax)} y + ${fmt(u.mes*q.tax)}/mes`,{size:17,bold:true,color:HEX.navy})])])],{borders:{top:{style:BorderStyle.SINGLE,size:4,color:HEX.line},bottom:{style:BorderStyle.SINGLE,size:4,color:HEX.line},left:{style:BorderStyle.SINGLE,size:4,color:HEX.line},right:{style:BorderStyle.SINGLE,size:4,color:HEX.line}},width:{size:25,type:WidthType.PERCENTAGE}});};
+      P([T(m.d,{size:17,color:"3A4A60"})]),...(on?[]:[P([T(`Con paquete ${u.short}: + ${fmt(u.impl)} y + ${fmt(u.mes)}/mes${q.iva?" más IVA":""}`,{size:17,bold:true,color:HEX.navy})])])],{borders:{top:{style:BorderStyle.SINGLE,size:4,color:HEX.line},bottom:{style:BorderStyle.SINGLE,size:4,color:HEX.line},left:{style:BorderStyle.SINGLE,size:4,color:HEX.line},right:{style:BorderStyle.SINGLE,size:4,color:HEX.line}},width:{size:25,type:WidthType.PERCENTAGE}});};
   const mods=new Table({width:full,rows:[0,4].map(i=>new TableRow({children:MODULES.slice(i,i+4).map(modCell)}))});
   const analysts=users.filter(u=>u.access==="Analista").length;
   const alc=[H("3. Alcance"),P(`Módulos incluidos en el paquete ${q.P.short} (los marcados como opción de compra se pueden agregar en cualquier momento):`),mods,new Paragraph({text:"",spacing:{after:60}}),
@@ -798,32 +806,34 @@ async function buildWord(){
   const row=(cols,o={})=>new TableRow({children:cols.map((c,i)=>cell(P([T(c,{bold:!!o.bold,size:o.size||19})],{alignment:o.right&&i===cols.length-1?AlignmentType.RIGHT:AlignmentType.LEFT,spacing:{after:0}}),Object.assign({borders:lineB,shading:o.fill?fill(o.fill):undefined},W(o.w,i))))});
   const UW=[6,32,18,24,20];
   const usersT=new Table({width:full,columnWidths:UW.map(x=>Math.round(x*101)),rows:[head(["#","Nombre","Cargo","Área","Acceso"],UW),...(users.length?users.map((u,i)=>row([String(i+1),u.name||"(sin nombre)",u.role,u.area,u.access+(u.own?" · licencia propia":"")],{w:UW})):[row(["","Sin usuarios registrados.","","",""])])]});
-  const money=v=>fmt(v*tax);
+  const money=v=>fmt(v);
+  const pieW=(rot,v)=>q.iva?[row(["Subtotal antes de IVA",fmt(v)],{right:1}),row([`IVA ${IVA_PCT} %`,fmt(ivaDe(v))],{right:1}),row([rot+" con IVA",fmt(conIva(v))],{right:1,bold:1,fill:HEX.soft})]
+    :[row([rot,fmt(v)],{right:1,bold:1,fill:HEX.soft})];
   const implRows=[row(["Implementación paquete "+q.P.short,money(q.implBase)],{right:1})];
   if(q.implSites)implRows.push(row([`${q.sites-1} sede(s) adicional(es)`,money(q.implSites)],{right:1}));
   if(q.implDisc)implRows.push(row([`Descuento piloto (${rates.desc_piloto} %)`,"− "+money(q.implDisc)],{right:1}));
-  implRows.push(row(["Total implementación",money(q.impl)],{right:1,bold:1,fill:HEX.soft}));
+  implRows.push(...pieW("Total implementación",q.impl));
   const mesRows=[row([`Suscripción ${q.P.short} (${q.included} usuarios incluidos)`,money(q.mesBase)],{right:1})];
   if(q.mesSites)mesRows.push(row([`${q.sites-1} sede(s) adicional(es)`,money(q.mesSites)],{right:1}));
   if(q.extra)mesRows.push(row([`${q.extra} usuario(s) adicional(es)`,money(q.mesExtra)],{right:1}));
   if(q.mesDisc)mesRows.push(row([`Descuento por contrato anual (${rates.desc_anual} %)`,"− "+money(q.mesDisc)],{right:1}));
   if(q.resell)mesRows.push(row([`${q.lic} licencia(s) Microsoft Power BI Pro`,money(q.licMes)],{right:1}));
-  mesRows.push(row(["Total mensual",money(q.mes)],{right:1,bold:1,fill:HEX.soft}));
+  mesRows.push(...pieW("Total mensual",q.mes));
   const inv=[H("6. Inversión"),
     new Table({width:full,rows:[head(["Pago único de implementación","Valor"]),...implRows]}),new Paragraph({text:"",spacing:{after:120}}),
     new Table({width:full,rows:[head(["Suscripción mensual","Valor"]),...mesRows]}),new Paragraph({text:"",spacing:{after:120}}),
-    new Table({width:full,rows:[row(["Inversión total primer año (implementación + 12 meses)",fmt(q.y1)],{right:1,bold:1,fill:HEX.soft,size:22})]}),
-    P([T((q.iva?"IVA incluido. ":"Valores antes de IVA. ")+(q.resell?"":`Las licencias Microsoft Power BI Pro (${q.lic}) las adquiere directamente la institución. `)+(q.own?`${q.own} usuario(s) ya cuentan con licencia propia.`:""),{size:17,color:HEX.muted})],{spacing:{before:80}})];
+    new Table({width:full,rows:[...(q.iva?[row(["Primer año antes de IVA",fmt(q.y1Base)],{right:1}),row([`IVA ${IVA_PCT} %`,fmt(q.y1-q.y1Base)],{right:1})]:[]),row(["Inversión total primer año (implementación + 12 meses)"+(q.iva?" con IVA":""),fmt(q.y1)],{right:1,bold:1,fill:HEX.soft,size:22})]}),
+    P([T((q.iva?`Valores por concepto antes de IVA; el IVA del ${IVA_PCT} % se suma en cada total. `:"Valores antes de IVA. ")+(q.resell?"":`Las licencias Microsoft Power BI Pro (${q.lic}) las adquiere directamente la institución. `)+(q.own?`${q.own} usuario(s) ya cuentan con licencia propia.`:""),{size:17,color:HEX.muted})],{spacing:{before:80}})];
   const OW=[56,22,22];
   const opt=ups.length?[new Paragraph({children:[T("6.1 Opciones de compra",{bold:true,size:22,color:HEX.navy})],spacing:{before:200,after:100}}),
     new Table({width:full,columnWidths:OW.map(x=>Math.round(x*101)),rows:[head(["Opción","Implementación adicional","Mensualidad adicional"],OW),
-      ...ups.map(u=>new TableRow({children:[`Pasar a paquete ${u.name}: agrega ${u.adds}`,"+ "+fmt(u.impl*q.tax),"+ "+fmt(u.mes*q.tax)].map((c,i)=>cell(P([T(c,{size:19})],{alignment:i?AlignmentType.RIGHT:AlignmentType.LEFT,spacing:{after:0}}),Object.assign({borders:lineB},W(OW,i))))}))]}),
-    P([T("Valores adicionales sobre la propuesta actual, a tarifa de lista. "+(q.iva?"IVA incluido.":"Antes de IVA."),{size:17,color:HEX.muted})],{spacing:{before:80}})]:[];
+      ...ups.map(u=>new TableRow({children:[`Pasar a paquete ${u.name}: agrega ${u.adds}`,"+ "+fmt(u.impl)+(q.iva?` (${fmt(conIva(u.impl))} con IVA)`:""),"+ "+fmt(u.mes)+(q.iva?` (${fmt(conIva(u.mes))} con IVA)`:"")].map((c,i)=>cell(P([T(c,{size:19})],{alignment:i?AlignmentType.RIGHT:AlignmentType.LEFT,spacing:{after:0}}),Object.assign({borders:lineB},W(OW,i))))}))]}),
+    P([T("Valores adicionales sobre la propuesta actual, a tarifa de lista, antes de IVA"+(q.iva?"; entre paréntesis, el valor con IVA del "+IVA_PCT+" %.":"."),{size:17,color:HEX.muted})],{spacing:{before:80}})]:[];
   const cond=[H("7. Condiciones comerciales"),
     bullet(`Implementación: ${rates.anticipo} % de anticipo a la firma y ${100-rates.anticipo} % a la entrega y puesta en marcha.`),
     bullet("Suscripción: pago mes anticipado, dentro de los primeros 5 días de cada mes, a partir de la puesta en marcha"+(q.annual?", con contrato por 12 meses":"")+". El pago anticipado cubre las licencias y la capacidad de Microsoft Power BI del periodo."),
     bullet("Si el pago no se recibe a tiempo, el acceso a los tableros puede suspenderse hasta ponerse al día."),
-    bullet("Valores en pesos colombianos. "+(q.iva?"Incluyen IVA del 19 %.":"No incluyen IVA del 19 %.")),
+    bullet("Valores en pesos colombianos. "+(q.iva?"Los totales incluyen el IVA del 19 %, desglosado en la sección 6.":"No incluyen IVA del 19 %.")),
     bullet("El tratamiento de datos se rige por la Ley 1581 de 2012; los tableros se publican solo para usuarios autorizados de la institución."),
     bullet("Esta propuesta es válida hasta el "+fmtDate(valid)+".")];
   const signB={top:{style:BorderStyle.SINGLE,size:6,color:"8796AB"},bottom:NB,left:NB,right:NB};
@@ -930,7 +940,7 @@ renderRows(); renderRates(); calc(); renderReg(); route();
     const q=last; if(!users.length){$("copy-msg").textContent="Agregue al menos un usuario.";return;}
     sending=true; $("send").disabled=true; $("copy-msg").textContent="Enviando a aprobación…";
     post({type:"paih:submit",proposalId:currentId,snap:snapshot(),
-      summary:{paquete:q.P.name,usuarios:q.n,implementacion:q.impl*q.tax,mensual:q.mes*q.tax,primer_anio:q.y1,iva:q.iva}});
+      summary:{paquete:q.P.name,usuarios:q.n,implementacion:q.iva?conIva(q.impl):q.impl,mensual:q.iva?conIva(q.mes):q.mes,primer_anio:q.y1,iva:q.iva}});
   };
   const sendRates=()=>{ if(canEditRates) post({type:"paih:rates",rates:Object.assign({},rates)}); };
   let rt=null;
