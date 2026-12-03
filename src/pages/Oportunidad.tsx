@@ -6,15 +6,16 @@ import { useQuery } from "../lib/useQuery";
 import { MOTIVOS_PERDIDA, cop, diasDesde, etapa as etapaDe, fecha, fechaHora } from "../lib/format";
 import type { Contacto, Evento, Oportunidad, Propuesta, Tarea } from "../lib/types";
 import { Cargando, ErrorBox, Panel } from "../components/ui";
-import { OportunidadForm, TareaForm } from "../components/forms";
+import { CorregirEtapaForm, OportunidadForm, TareaForm } from "../components/forms";
 import { TaskList } from "../components/TaskList";
 import { PropuestaAcciones } from "../components/PropuestaAcciones";
 
 export default function OportunidadPage() {
   const { id = "" } = useParams();
   const nav = useNavigate();
-  const { nombre } = useSession();
+  const { nombre, puedeAprobar } = useSession();
   const [editar, setEditar] = useState(false);
+  const [corregir, setCorregir] = useState(false);
   const [nuevaTarea, setNuevaTarea] = useState(false);
   const [nota, setNota] = useState("");
   const [error, setError] = useState("");
@@ -73,6 +74,11 @@ export default function OportunidadPage() {
         </div>
         <div className="actions">
           <button type="button" onClick={() => setEditar(true)}>Editar</button>
+          {puedeAprobar && (
+            <button type="button" onClick={() => setCorregir(true)} title="Devolver o reabrir la oportunidad, con motivo">
+              {o.etapa === "ganada" || o.etapa === "perdida" ? "Reabrir" : "Corregir etapa"}
+            </button>
+          )}
           <Link className="btn primary" to={`/oportunidades/${o.id}/cotizar`}>Nueva propuesta en el cotizador</Link>
         </div>
       </div>
@@ -182,6 +188,7 @@ export default function OportunidadPage() {
         </div>
       </div>
 
+      <CorregirEtapaForm abierto={corregir} oportunidad={o} onCerrar={() => setCorregir(false)} onGuardado={() => { setCorregir(false); recargarTodo(); }} />
       <OportunidadForm abierto={editar} oportunidad={o} onCerrar={() => setEditar(false)} onGuardado={() => { setEditar(false); recargarTodo(); }} />
       <TareaForm abierto={nuevaTarea} oportunidadId={o.id} entidadId={o.entidad_id} onCerrar={() => setNuevaTarea(false)} onGuardado={() => { setNuevaTarea(false); tareas.reload(); }} />
     </>

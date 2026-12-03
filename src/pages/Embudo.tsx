@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
-import { ETAPAS, MOTIVOS_PERDIDA, copCorto, diasDesde, etapa as etapaDe, descargarCSV, cop, fecha } from "../lib/format";
+import { ETAPAS, MOTIVOS_PERDIDA, etapasPermitidas, puedePasar, copCorto, diasDesde, etapa as etapaDe, descargarCSV, cop, fecha } from "../lib/format";
 import type { Etapa, Oportunidad } from "../lib/types";
 import { Cargando, ErrorBox, Modal } from "../components/ui";
 import { OportunidadForm } from "../components/forms";
@@ -35,6 +35,14 @@ export default function Embudo() {
 
   const mover = async (o: Oportunidad, et: Etapa, motivo = "") => {
     if (o.etapa === et) return;
+    if (!puedePasar(o.etapa, et)) {
+      setError(
+        o.etapa === "ganada" || o.etapa === "perdida"
+          ? `«${o.titulo}» ya está ${etapaDe(o.etapa).nombre.toLowerCase()}: es una etapa final. Solo el director puede reabrirla desde la oportunidad.`
+          : `El embudo solo avanza: «${o.titulo}» no puede volver de ${etapaDe(o.etapa).nombre} a ${etapaDe(et).nombre}.`,
+      );
+      return;
+    }
     if (et === "perdida" && !motivo) {
       setPerder({ o, motivo: "" });
       return;
@@ -69,7 +77,7 @@ export default function Embudo() {
       <div className="page-head">
         <div>
           <h1>Embudo de oportunidades</h1>
-          <p className="sub">Arrastre una tarjeta a otra etapa o cámbiela con el selector de la tarjeta.</p>
+          <p className="sub">Arrastre una tarjeta a una etapa siguiente o cámbiela con el selector. El embudo solo avanza; Perdida se puede marcar en cualquier momento.</p>
         </div>
         <div className="actions">
           <button type="button" onClick={exportar}>Exportar a Excel (CSV)</button>
@@ -154,8 +162,8 @@ export default function Embudo() {
                         <span title="Días en esta etapa">{diasDesde(o.etapa_desde)} d</span>
                       </span>
                       {o.cierre_estimado && <span className="m"><span>Cierre {fecha(o.cierre_estimado)}</span></span>}
-                      <select value={o.etapa} onChange={(e) => mover(o, e.target.value as Etapa)} aria-label="Cambiar etapa">
-                        {ETAPAS.map((e) => (
+                      <select value={o.etapa} onChange={(e) => mover(o, e.target.value as Etapa)} aria-label="Cambiar etapa" disabled={o.etapa === "ganada" || o.etapa === "perdida"}>
+                        {etapasPermitidas(o.etapa).map((e) => (
                           <option key={e.id} value={e.id}>
                             {e.nombre}
                           </option>

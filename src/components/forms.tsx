@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Modal } from "./ui";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
-import { ETAPAS, MOTIVOS_PERDIDA, ORIGENES, ROLES_COMPRA, TIPOS_TAREA, hoy } from "../lib/format";
+import { ETAPAS, MOTIVOS_PERDIDA, etapaFinal, etapasPermitidas, ORIGENES, ROLES_COMPRA, TIPOS_TAREA, hoy } from "../lib/format";
 import type { Contacto, Entidad, Oportunidad, Tarea } from "../lib/types";
 import { baseNit, dvNit, nitCompleto } from "../lib/nit";
 import { DEPARTAMENTOS, buscarDepartamento, buscarMunicipio, municipioPorCodigo, municipiosDe, normalizar } from "../lib/divipola";
@@ -446,8 +446,9 @@ export function OportunidadForm({
               f.set("etapa", et);
               f.set("probabilidad", ETAPAS.find((x) => x.id === et)?.prob ?? f.v.probabilidad);
             }}
+            disabled={!!oportunidad && etapaFinal(oportunidad.etapa)}
           >
-            {ETAPAS.map((e) => (
+            {(oportunidad ? etapasPermitidas(oportunidad.etapa) : ETAPAS).map((e) => (
               <option key={e.id} value={e.id}>
                 {e.nombre}
               </option>
@@ -579,6 +580,72 @@ export function TareaForm({
           <textarea value={f.v.resultado} onChange={(e) => f.set("resultado", e.target.value)} placeholder="Qué pasó y qué sigue" />
         </label>
       )}
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+/** Corrección de etapa (retroceder o reabrir), solo para el director o el administrador. */
+export function CorregirEtapaForm({
+  abierto,
+  oportunidad,
+  onCerrar,
+  onGuardado,
+}: {
+  abierto: boolean;
+  oportunidad: Oportunidad;
+  onCerrar: () => void;
+  onGuardado: () => void;
+}) {
+  const f = useForm({ etapa: "" as Oportunidad["etapa"] | "", motivo: "", motivo_perdida: "" }, abierto);
+  const enviar = async () => {
+    if (!f.v.etapa) return f.setError("Elija la etapa correcta.");
+    if (!f.v.motivo.trim()) return f.setError("Escriba el motivo de la corrección: queda en el historial.");
+    if (f.v.etapa === "perdida" && !f.v.motivo_perdida) return f.setError("Elija el motivo de pérdida.");
+    f.setOcupado(true);
+    const { error } = await supabase.rpc("corregir_etapa", {
+      p_oportunidad: oportunidad.id,
+      p_etapa: f.v.etapa,
+      p_motivo: f.v.motivo.trim(),
+      p_motivo_perdida: f.v.motivo_perdida,
+    });
+    f.setOcupado(false);
+    if (error) return f.setError(errorText(error));
+    onGuardado();
+  };
+  return (
+    <Modal titulo="Corregir la etapa" abierto={abierto} onCerrar={onCerrar} onEnviar={enviar} ocupado={f.ocupado} error={f.error}>
+      <p className="note">
+        El embudo solo avanza. Como director puede devolver la oportunidad o reabrirla si está ganada o perdida. El cambio y el motivo quedan en el historial.
+      </p>
+      <label>
+        Etapa correcta
+        <select value={f.v.etapa} onChange={(e) => f.set("etapa", e.target.value as Oportunidad["etapa"])}>
+          <option value="">Elija…</option>
+          {ETAPAS.filter((e) => e.id !== oportunidad.etapa).map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.nombre}
+            </option>
+          ))}
+        </select>
+      </label>
+      {f.v.etapa === "perdida" && (
+        <label>
+          Motivo de pérdida
+          <select value={f.v.motivo_perdida} onChange={(e) => f.set("motivo_perdida", e.target.value)}>
+            <option value="">Elija el motivo…</option>
+            {Object.entries(MOTIVOS_PERDIDA).map(([k, t]) => (
+              <option key={k} value={k}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label>
+        Motivo de la corrección
+        <textarea value={f.v.motivo} onChange={(e) => f.set("motivo", e.target.value)} placeholder="Ej.: se marcó Ganada por error; el cliente aún no firma." />
+      </label>
     </Modal>
   );
 }

@@ -75,4 +75,28 @@ exception when check_violation then raise notice 'OK: NIT sin formato bloqueado'
 do $$ begin insert into entidades (nombre, municipio_codigo) values ('Mal municipio', 'Cali'); raise exception 'debió fallar';
 exception when check_violation then raise notice 'OK: municipio sin código bloqueado'; end $$;
 do $$ begin if public.dv_nit('800197268') <> 4 or public.dv_nit('899999034') <> 1 then raise exception 'DV mal calculado'; end if; end $$;
+-- Embudo: solo avanza; perdida desde cualquier etapa; ganada y perdida son finales
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+insert into oportunidades (entidad_id, titulo, etapa) select id, 'Embudo', 'demo' from entidades limit 1;
+update oportunidades set etapa = 'negociacion' where titulo = 'Embudo';
+do $$ begin update oportunidades set etapa = 'contacto' where titulo = 'Embudo'; raise exception 'debió fallar';
+exception when check_violation then raise notice 'OK: no retrocede (%)', sqlerrm; end $$;
+update oportunidades set etapa = 'perdida', motivo_perdida = 'precio' where titulo = 'Embudo';
+do $$ begin update oportunidades set etapa = 'negociacion' where titulo = 'Embudo'; raise exception 'debió fallar';
+exception when check_violation then raise notice 'OK: perdida es final (%)', sqlerrm; end $$;
+do $$ begin update oportunidades set etapa = 'perdida' where titulo = 'Tableros ciclo de ingreso'; raise exception 'debió fallar';
+exception when check_violation then raise notice 'OK: ganada es final'; end $$;
+-- El vendedor no puede corregir; el director sí, con motivo
+do $$ begin perform corregir_etapa((select id from oportunidades where titulo = 'Embudo'), 'demo', 'error'); raise exception 'debió fallar';
+exception when insufficient_privilege then raise notice 'OK: vendedor no corrige'; end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+do $$ begin perform corregir_etapa((select id from oportunidades where titulo = 'Embudo'), 'demo', ' '); raise exception 'debió fallar';
+exception when check_violation then raise notice 'OK: pide motivo'; end $$;
+select etapa, motivo_perdida from corregir_etapa((select id from oportunidades where titulo = 'Embudo'), 'demo', 'El cliente retomó la conversación');
+select detalle from eventos where oportunidad_id = (select id from oportunidades where titulo = 'Embudo') order by creado_en desc limit 2;
+-- Tras la corrección, el bloqueo sigue para los demás cambios
+do $$ begin update oportunidades set etapa = 'prospecto' where titulo = 'Embudo'; raise exception 'debió fallar';
+exception when check_violation then raise notice 'OK: sigue sin retroceder'; end $$;
+reset role;
 \echo PRUEBAS OK

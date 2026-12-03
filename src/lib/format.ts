@@ -11,6 +11,17 @@ export const ETAPAS: { id: Etapa; nombre: string; prob: number; color: string }[
 ];
 export const ETAPAS_ABIERTAS = ETAPAS.filter((e) => e.id !== "ganada" && e.id !== "perdida");
 export const etapa = (id: string) => ETAPAS.find((e) => e.id === id) ?? ETAPAS[0];
+export const etapaFinal = (id: string) => id === "ganada" || id === "perdida";
+/**
+ * Etapas a las que puede pasar una oportunidad: el embudo solo avanza, «Perdida» se puede
+ * desde cualquier etapa abierta, y «Ganada» y «Perdida» son finales (la base de datos lo exige).
+ */
+export function etapasPermitidas(actual: Etapa): typeof ETAPAS {
+  if (etapaFinal(actual)) return ETAPAS.filter((e) => e.id === actual);
+  const i = ETAPAS.findIndex((e) => e.id === actual);
+  return ETAPAS.filter((e, j) => j >= i || e.id === "perdida");
+}
+export const puedePasar = (de: Etapa, a: Etapa) => etapasPermitidas(de).some((e) => e.id === a);
 
 export const MOTIVOS_PERDIDA: Record<string, string> = {
   precio: "Precio",
