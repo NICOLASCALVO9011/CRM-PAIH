@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
-import type { Configuracion as Config, Rol } from "../lib/types";
+import type { Aviso, Configuracion as Config, Rol } from "../lib/types";
 import { NumeroInput } from "../components/NumeroInput";
 import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Panel } from "../components/ui";
@@ -164,13 +164,96 @@ function Reglas() {
   );
 }
 
+const ESTADO_AVISO: Record<Aviso["estado"], string> = { pendiente: "En cola", enviando: "Enviando", enviado: "Enviado", error: "No se pudo enviar" };
+
+function Avisos() {
+  const { puedeAprobar, perfiles } = useSession();
+  const q = useQuery(() => supabase.from("configuracion").select("*").eq("id", 1).single(), []);
+  const cola = useQuery(() => supabase.from("avisos").select("*").order("creado_en", { ascending: false }).limit(8), []);
+  const [c, setC] = useState<Config | null>(null);
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (q.data) setC(q.data as Config);
+  }, [q.data]);
+  if (!puedeAprobar) return null;
+  if (!c) return <Panel titulo="Avisos por correo" color="adm"><ErrorBox error={q.error} reintentar={q.reload} /></Panel>;
+  const guardar = async () => {
+    setMsg("");
+    setError("");
+    const url = c.url_crm.trim().replace(/\/+$/, "");
+    if (url && !/^https:\/\/[^\s<>"]+$/.test(url)) return setError("La dirección del CRM debe empezar por https://");
+    const { error } = await supabase
+      .from("configuracion")
+      .update({ avisos_activos: c.avisos_activos, responsable_solicitudes: c.responsable_solicitudes, remitente_avisos: c.remitente_avisos.trim(), url_crm: url, actualizado_en: new Date().toISOString() })
+      .eq("id", 1);
+    if (error) return setError(errorText(error));
+    setMsg("Guardado.");
+  };
+  const probar = async () => {
+    setMsg("");
+    setError("");
+    const { error } = await supabase.rpc("probar_aviso");
+    if (error) return setError(errorText(error));
+    setMsg("Correo de prueba en cola. Debe llegarle en uno o dos minutos; revise también el spam.");
+    cola.reload();
+  };
+  const avisos = (cola.data ?? []) as Aviso[];
+  const activos = perfiles.filter((p) => p.activo);
+  return (
+    <Panel titulo="Avisos por correo" color="adm">
+      <label className="check">
+        <input type="checkbox" checked={c.avisos_activos} onChange={(e) => setC({ ...c, avisos_activos: e.target.checked })} />
+        Enviar avisos por correo
+      </label>
+      <p className="note">
+        Cuando alguien llena el <a href="/contacto" target="_blank" rel="noopener">formulario de contacto</a>, el CRM crea el prospecto, le pone una tarea
+        para responder hoy y le escribe al responsable de la entidad (o a quien elija aquí si la entidad es nueva).
+      </p>
+      <div className="row">
+        <label className="grow">
+          Quién recibe las solicitudes de entidades nuevas
+          <select value={c.responsable_solicitudes ?? ""} onChange={(e) => setC({ ...c, responsable_solicitudes: e.target.value || null })}>
+            <option value="">El primer administrador</option>
+            {activos.map((p) => <option key={p.id} value={p.id}>{p.nombre || p.correo}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="row">
+        <label className="grow">Remitente de los correos<input value={c.remitente_avisos} maxLength={200} onChange={(e) => setC({ ...c, remitente_avisos: e.target.value })} /></label>
+        <label className="grow">Dirección del CRM (para el enlace)<input value={c.url_crm} placeholder="https://crm.paih.co" maxLength={200} onChange={(e) => setC({ ...c, url_crm: e.target.value })} /></label>
+      </div>
+      <ErrorBox error={error} />
+      {msg && <div className="okbox">{msg}</div>}
+      <div className="actions">
+        <button type="button" className="primary" onClick={guardar}>Guardar avisos</button>
+        <button type="button" onClick={probar}>Enviarme un correo de prueba</button>
+      </div>
+      {avisos.length > 0 && (
+        <table>
+          <thead><tr><th>Últimos avisos</th><th>Para</th><th>Estado</th></tr></thead>
+          <tbody>
+            {avisos.map((a) => (
+              <tr key={a.id} title={a.error || undefined}>
+                <td>{a.asunto}<br /><small className="note">{new Date(a.creado_en).toLocaleString("es-CO")}</small></td>
+                <td>{a.correo}</td>
+                <td>{ESTADO_AVISO[a.estado]}{a.estado === "error" && a.error ? <><br /><small className="note">{a.error.slice(0, 120)}</small></> : null}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Panel>
+  );
+}
+
 export default function Configuracion() {
   return (
     <>
       <div className="page-head"><h1>Configuración</h1></div>
       <div className="grid2">
         <div className="stack"><Equipo /><Reglas /></div>
-        <div className="stack"><MiPerfil /></div>
+        <div className="stack"><MiPerfil /><Avisos /></div>
       </div>
     </>
   );

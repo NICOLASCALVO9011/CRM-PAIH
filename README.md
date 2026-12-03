@@ -54,7 +54,8 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20261206000000_nombre_completo.sql`](supabase/migrations/20261206000000_nombre_completo.sql),
    [`20261206000100_versiones_aprobadas.sql`](supabase/migrations/20261206000100_versiones_aprobadas.sql),
    [`20261206000200_responsable_oportunidad.sql`](supabase/migrations/20261206000200_responsable_oportunidad.sql) y
-   [`20261207000000_seguridad.sql`](supabase/migrations/20261207000000_seguridad.sql).
+   [`20261207000000_seguridad.sql`](supabase/migrations/20261207000000_seguridad.sql) y
+   [`20261208000000_avisos.sql`](supabase/migrations/20261208000000_avisos.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -91,7 +92,40 @@ y abra <http://localhost:5173>.
 4. Guarde. Cada cambio que llegue a la rama `main` se publica solo.
 5. Si quiere un dominio propio (por ejemplo `crm.paih.co`), agréguelo en **Custom domains** y actualice la *Site URL* de Supabase.
 
-### 4. Conectar Power BI (opcional)
+### 4. Avisos por correo y formulario de contacto
+
+El formulario público para clientes está en `https://<su-crm>/contacto` (no pide inicio de sesión; puede
+enlazarlo desde su página web o compartirlo por WhatsApp). Cada solicitud crea la entidad (o usa la que ya
+existe, por NIT o nombre), el contacto, una oportunidad en *Prospecto* y una tarea para responder hoy, y le
+envía un correo al responsable. Los correos salen con [Resend](https://resend.com) (gratis hasta 3.000 al mes).
+
+1. **Cuenta de Resend.** Cree la cuenta en resend.com. En **API Keys › Create API key** cree una clave con
+   permiso *Sending access* y cópiela (empieza por `re_`).
+   - Sin dominio propio, Resend solo deja enviar al correo con el que abrió la cuenta. Para que les llegue a
+     todos los comerciales, en **Domains › Add domain** agregue su dominio (por ejemplo `paih.co`) y copie los
+     registros DNS que le muestra en el panel de su dominio. Luego cambie el remitente en el CRM
+     (paso 5) a algo como `CRM PAIH <avisos@paih.co>`.
+2. **Guardar las claves en Supabase.** En **SQL Editor** ejecute, cambiando `re_xxx` por su clave:
+   ```sql
+   select vault.create_secret('re_xxx', 'resend_api_key');
+   select vault.create_secret(encode(extensions.gen_random_bytes(24), 'hex'), 'contacto_clave');
+   select decrypted_secret from vault.decrypted_secrets where name = 'contacto_clave';
+   ```
+   La última línea le muestra la clave del formulario: cópiela para el paso 3. Las claves quedan cifradas en
+   el Vault de Supabase; no las pegue en el código ni en `.env.local`.
+3. **Cloudflare.** En su proyecto de Pages, **Settings › Variables and Secrets › Add**, tipo **Secret**,
+   nombre `CONTACTO_CLAVE` y como valor la clave del paso anterior. Vuelva a publicar (**Deployments ›
+   Retry deployment**). El formulario usa además `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`, que ya están.
+4. **Revisar que el envío programado quedó activo.** En **Integrations › Cron** debe aparecer `paih-avisos`
+   cada minuto. Si no aparece, active **pg_cron** y **pg_net** en **Database › Extensions** y vuelva a ejecutar
+   la migración `20261208000000_avisos.sql`.
+5. **En el CRM, Configuración › Avisos por correo** (director o administrador): elija quién recibe las
+   solicitudes de entidades nuevas, ponga la dirección del CRM para el enlace de los correos y pulse
+   **Enviarme un correo de prueba**. Ahí mismo ve los últimos avisos y si alguno falló.
+
+Para cambiar la clave de Resend: `select vault.update_secret((select id from vault.secrets where name = 'resend_api_key'), 're_nueva');`
+
+### 5. Conectar Power BI (opcional)
 
 La vista `v_embudo` resume cada oportunidad con su entidad, etapa, valor mensual y valor ponderado. Para un
 tablero comercial con la paleta PAIH, conecte Power BI a la base de Supabase con el conector **PostgreSQL**
@@ -150,6 +184,11 @@ La plantilla de Excel lo calcula con una fórmula en la columna DV.
   corrigen etapas y eliminan entidades u oportunidades.
   Una oportunidad solo pasa a *Ganada* con una propuesta aceptada por el cliente, y nadie aprueba su propia
   propuesta mientras haya otro director o administrador activo.
+- **Formulario de contacto y avisos:** el formulario pasa por el servidor de Cloudflare
+  ([`functions/api/contacto.ts`](functions/api/contacto.ts)), que agrega la clave del formulario. Sin esa clave
+  la base rechaza la solicitud, y la clave solo sirve para registrar solicitudes (no da acceso a nada más).
+  Hay un campo trampa para robots y un tope de 3 solicitudes por correo o teléfono al día y 30 por hora.
+  La clave de Resend vive en el Vault de Supabase; la cola de avisos solo la ven director y administrador.
 - **Límites:** textos, cotizaciones y tarifas tienen tope de tamaño en la base; el importador acepta hasta
   5 MB y 2.000 filas por archivo.
 - **Encabezados:** [`public/_headers`](public/_headers) le pide a Cloudflare bloquear código de terceros (CSP),
@@ -169,20 +208,26 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20261206000100_versiones_aprobadas.sql \
                -f supabase/migrations/20261206000200_responsable_oportunidad.sql \
                -f supabase/migrations/20261207000000_seguridad.sql \
+               -f supabase/tests/stub_avisos.sql \
+               -f supabase/migrations/20261208000000_avisos.sql \
                -f supabase/tests/flujo.sql \
-               -f supabase/tests/seguridad.sql
+               -f supabase/tests/seguridad.sql \
+               -f supabase/tests/avisos.sql
 ```
 
-Debe terminar con `PRUEBAS OK` y `SEGURIDAD OK`. `seguridad.sql` intenta abusos por la API (registrarse sin
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK` y `AVISOS OK`. `avisos.sql` prueba el formulario de contacto
+(sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
+de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.
 
 ## Estructura
 
 ```
 src/
-  pages/        Inicio, Embudo, Entidades, Entidad, Oportunidad, Propuestas, Tareas, Cotizar, Configuracion, Login
+  pages/        Inicio, Embudo, Entidades, Entidad, Oportunidad, Propuestas, Tareas, Cotizar, Configuracion, Login, Contacto (público)
   components/   formularios, lista de tareas, acciones de propuesta, piezas de interfaz
   lib/          cliente de Supabase, sesión y roles, tipos, formatos y etapas
 public/cotizador/   cotizador PAIH con el puente al CRM
+functions/api/      servidor de Cloudflare: recibe el formulario de contacto
 supabase/           migración SQL y pruebas
 ```

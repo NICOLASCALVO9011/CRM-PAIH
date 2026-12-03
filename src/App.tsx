@@ -13,6 +13,7 @@ import Propuestas from "./pages/Propuestas";
 import Tareas from "./pages/Tareas";
 import Cotizar from "./pages/Cotizar";
 import Configuracion from "./pages/Configuracion";
+import Contacto from "./pages/Contacto";
 import { Cargando } from "./components/ui";
 import { CompletarPerfil, perfilIncompleto } from "./components/CompletarPerfil";
 
@@ -103,6 +104,9 @@ function Layout() {
 
 export default function App() {
   const { session, perfil, cargando, salir } = useSession();
+  const { pathname } = useLocation();
+  // Formulario público para clientes: no pide inicio de sesión.
+  if (pathname === "/contacto") return <Contacto />;
   if (!configured) return <SinConfigurar />;
   if (!session) return <Login />;
   if (cargando && !perfil) return <Cargando texto="Cargando su perfil…" />;
