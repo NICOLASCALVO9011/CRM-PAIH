@@ -196,3 +196,8 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wr
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 @media (max-width: 600px) { .brand .logo small { display: none; } .brand .user span { display: none; } }
 @media (prefers-reduced-motion: no-preference) { button, .card { transition: background .15s, border-color .15s; } }
+
+/* Formulario público de contacto */
+.auth-card .check { align-items: flex-start; font-size: .8rem; color: var(--muted); }
+.auth-card .check input { margin-top: 2px; width: 16px; height: 16px; padding: 0; flex: none; accent-color: var(--teal); }
+.trampa { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

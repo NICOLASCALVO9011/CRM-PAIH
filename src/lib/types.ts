@@ -136,4 +136,20 @@ export interface Configuracion {
   cargo_director: string;
   dias_seguimiento: number;
   dias_sin_actividad: number;
+  responsable_solicitudes: string | null;
+  avisos_activos: boolean;
+  remitente_avisos: string;
+  url_crm: string;
+}
+
+export interface Aviso {
+  id: string;
+  tipo: string;
+  correo: string;
+  asunto: string;
+  estado: "pendiente" | "enviando" | "enviado" | "error";
+  intentos: number;
+  error: string;
+  creado_en: string;
+  enviado_en: string | null;
 }
