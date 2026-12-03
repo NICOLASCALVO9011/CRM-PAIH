@@ -1,10 +1,14 @@
 """Genera public/plantilla-importar-clientes.xlsx, la plantilla para cargar clientes al CRM.
 Uso: python3 scripts/crear_plantilla.py  (requiere openpyxl)"""
+import json
+import unicodedata
+import os
 import sys
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.utils import get_column_letter
+from openpyxl.workbook.defined_name import DefinedName
 
 NAVY, TEAL, CHIP, MUTED = "1B3358", "1F9AA0", "EEF2F7", "5A6A80"
 FILAS = 1000
@@ -16,8 +20,8 @@ CLIENTES = [
     ("DV", 6, False, "Dígito de verificación. Se calcula solo con el algoritmo de la DIAN; no lo escriba."),
     ("Tipo", 14, False, "Privada o ESE pública. Si lo deja vacío queda Privada."),
     ("Complejidad", 13, False, "Baja, Mediana o Alta. Si lo deja vacío queda Mediana."),
-    ("Ciudad", 18, False, ""),
-    ("Departamento", 20, False, ""),
+    ("Departamento", 22, True, "Elija de la lista. Después elija el municipio."),
+    ("Municipio", 24, True, "Elija de la lista: muestra solo los municipios del departamento elegido (lista oficial DIVIPOLA del DANE)."),
     ("Sedes", 8, False, "Número de sedes. Si lo deja vacío queda 1."),
     ("Camas", 8, False, ""),
     ("Origen", 14, False, "Cómo llegó el contacto."),
@@ -25,7 +29,7 @@ CLIENTES = [
     ("Gerente - nombre", 26, False, "La propuesta sale a nombre del gerente."),
     ("Gerente - cargo", 20, False, "Ej.: Gerente general"),
     ("Gerente - correo", 26, False, ""),
-    ("Gerente - teléfono", 16, False, ""),
+    ("Gerente - teléfono", 16, False, "10 dígitos: celular 3xx o fijo 60x. Ej.: 3001234567"),
     ("Etapa inicial", 18, False, "Dónde está hoy la relación. Si lo deja vacío queda Prospecto. Ganada = ya es cliente."),
     ("Valor mensual estimado", 16, False, "En pesos, sin puntos ni signo. Ej.: 1600000"),
     ("Próxima visita", 14, False, "Fecha. Crea una tarea de visita para el responsable."),
@@ -37,7 +41,7 @@ CONTACTOS = [
     ("Nombre", 26, True, ""),
     ("Cargo", 22, False, ""),
     ("Correo", 26, False, ""),
-    ("Teléfono", 16, False, ""),
+    ("Teléfono", 16, False, "10 dígitos: celular 3xx o fijo 60x."),
     ("Rol en la compra", 18, False, "Decisor, Influenciador, Usuario técnico u Otro."),
 ]
 LISTAS = {
@@ -46,11 +50,21 @@ LISTAS = {
     "Origen": ["Referido", "Evento", "Prospección", "Aliado", "Página web", "Otro"],
     "Etapa": ["Prospecto", "Primer contacto", "Demo del tablero", "Propuesta enviada", "Negociación", "Ganada", "Perdida"],
     "Rol": ["Decisor", "Influenciador", "Usuario técnico", "Otro"],
-    "Departamento": ["Amazonas", "Antioquia", "Arauca", "Atlántico", "Bogotá D.C.", "Bolívar", "Boyacá", "Caldas", "Caquetá",
-                     "Casanare", "Cauca", "Cesar", "Chocó", "Córdoba", "Cundinamarca", "Guainía", "Guaviare", "Huila",
-                     "La Guajira", "Magdalena", "Meta", "Nariño", "Norte de Santander", "Putumayo", "Quindío", "Risaralda",
-                     "San Andrés y Providencia", "Santander", "Sucre", "Tolima", "Valle del Cauca", "Vaupés", "Vichada"],
 }
+
+# Departamentos y municipios: lista DIVIPOLA del DANE (la misma que usa el CRM).
+_DIVIPOLA = json.load(open(os.path.join(os.path.dirname(__file__), "..", "src", "data", "divipola.json"), encoding="utf-8"))
+def _orden(t):
+    return unicodedata.normalize("NFD", t).encode("ascii", "ignore").decode().lower()
+
+
+DEPTOS = sorted(_DIVIPOLA["d"], key=lambda d: _orden(d[1]))
+MUNIS = {}
+for codigo, nombre in _DIVIPOLA["m"]:
+    MUNIS.setdefault(codigo[:2], []).append(nombre)
+for k in MUNIS:
+    MUNIS[k].sort(key=_orden)
+LISTAS["Departamento"] = [n for _, n in DEPTOS]
 
 thin = Side(style="thin", color="D5DEEA")
 borde = Border(left=thin, right=thin, top=thin, bottom=thin)
@@ -86,7 +100,6 @@ con = wb.create_sheet("Otros contactos")
 lst = wb.create_sheet("Listas")
 
 # Listas (oculta) con rangos con nombre
-from openpyxl.workbook.defined_name import DefinedName
 for j, (nombre, vals) in enumerate(LISTAS.items(), 1):
     col = get_column_letter(j)
     lst.cell(row=1, column=j, value=nombre).font = Font(bold=True)
@@ -94,7 +107,24 @@ for j, (nombre, vals) in enumerate(LISTAS.items(), 1):
         lst.cell(row=i, column=j, value=v)
     ref = f"Listas!${col}$2:${col}${len(vals) + 1}"
     wb.defined_names["Lista" + nombre] = DefinedName("Lista" + nombre, attr_text=ref)
+# Código de cada departamento al lado de su nombre, para la lista dependiente de municipios.
+cd = len(LISTAS) + 1
+lst.cell(row=1, column=cd, value="Código").font = Font(bold=True)
+for i, (codigo, _) in enumerate(DEPTOS, 2):
+    lst.cell(row=i, column=cd, value="M_" + codigo)
+colD = get_column_letter(list(LISTAS).index("Departamento") + 1)
+wb.defined_names["TablaDeptos"] = DefinedName("TablaDeptos", attr_text=f"Listas!${colD}$2:${get_column_letter(cd)}${len(DEPTOS) + 1}")
 lst.sheet_state = "hidden"
+
+# Municipios (oculta): una columna por departamento, con un rango con nombre M_<código>.
+mun = wb.create_sheet("Municipios")
+for j, (codigo, nombre) in enumerate(DEPTOS, 1):
+    col = get_column_letter(j)
+    mun.cell(row=1, column=j, value=nombre).font = Font(bold=True)
+    for i, m in enumerate(MUNIS[codigo], 2):
+        mun.cell(row=i, column=j, value=m)
+    wb.defined_names["M_" + codigo] = DefinedName("M_" + codigo, attr_text=f"Municipios!${col}$2:${col}${len(MUNIS[codigo]) + 1}")
+mun.sheet_state = "hidden"
 
 # Clientes
 encabezados(cli, CLIENTES, NAVY)
@@ -102,6 +132,13 @@ idx = {h: get_column_letter(i) for i, (h, *_ ) in enumerate(CLIENTES, 1)}
 lista(cli, idx["Tipo"], "ListaTipo", FILAS)
 lista(cli, idx["Complejidad"], "ListaComplejidad", FILAS)
 lista(cli, idx["Departamento"], "ListaDepartamento", FILAS)
+dep = idx["Departamento"]
+mv = DataValidation(type="list", formula1=f'INDIRECT(VLOOKUP(${dep}2,TablaDeptos,2,FALSE))', allow_blank=True)
+mv.error = "Elija primero el departamento y luego un municipio de la lista."
+mv.errorTitle = "Municipio no válido"
+mv.showErrorMessage = True
+cli.add_data_validation(mv)
+mv.add(f"{idx['Municipio']}2:{idx['Municipio']}{FILAS}")
 lista(cli, idx["Origen"], "ListaOrigen", FILAS)
 lista(cli, idx["Etapa inicial"], "ListaEtapa", FILAS)
 for col, fmt in ((idx["Sedes"], "0"), (idx["Camas"], "0"), (idx["Valor mensual estimado"], "#,##0"), (idx["Próxima visita"], "DD/MM/YYYY")):
@@ -135,6 +172,7 @@ for r in range(2, FILAS + 1):
     c.fill = gris
     c.alignment = Alignment(horizontal="center")
     cli[f"{nit}{r}"].number_format = "@"
+    cli[f"{idx['Gerente - teléfono']}{r}"].number_format = "@"
 
 # Otros contactos
 encabezados(con, CONTACTOS, NAVY)
@@ -145,6 +183,8 @@ dv.errorStyle = "warning"
 con.add_data_validation(dv)
 dv.add(f"A2:A{FILAS}")
 lista(con, "F", "ListaRol", FILAS)
+for r in range(2, FILAS + 1):
+    con[f"E{r}"].number_format = "@"
 from openpyxl.comments import Comment
 for i, (h, w, req, nota) in enumerate(CONTACTOS, 1):
     if nota:
@@ -161,9 +201,11 @@ ins["B3"] = "Llene las hojas Clientes y Otros contactos, guarde el archivo y sú
 ins["B3"].font = Font(color=MUTED)
 filas = [
     ("Cómo llenarla", None),
-    ("Una fila por entidad", "En la hoja Clientes va una fila por clínica u hospital, con su gerente. Solo el nombre de la entidad es obligatorio (columna verde)."),
+    ("Una fila por entidad", "En la hoja Clientes va una fila por clínica u hospital, con su gerente. Son obligatorios el nombre de la entidad, el departamento y el municipio (columnas verdes)."),
     ("NIT y dígito de verificación", "Escriba el NIT sin el dígito de verificación. La columna DV lo calcula sola con el algoritmo de la DIAN y el CRM lo guarda como 900123456-8."),
-    ("Listas desplegables", "Tipo, Complejidad, Departamento, Origen y Etapa inicial tienen lista: haga clic en la celda y elija."),
+    ("Departamento y municipio", "Elija primero el departamento y después el municipio: la lista muestra solo los municipios de ese departamento, con los nombres oficiales del DANE (por ejemplo Santiago de Cali o San José de Cúcuta)."),
+    ("Listas desplegables", "Tipo, Complejidad, Departamento, Municipio, Origen y Etapa inicial tienen lista: haga clic en la celda y elija."),
+    ("Teléfonos y correos", "Los teléfonos llevan 10 dígitos (celular 3xx o fijo 60x). El CRM avisa si un teléfono o correo no parece válido."),
     ("Más contactos", "Si la entidad tiene más personas (subgerente, jefe de facturación, etc.), agréguelas en la hoja Otros contactos con el mismo nombre de entidad."),
     ("Próxima visita", "Si pone una fecha, el CRM crea una tarea de visita para el responsable, con el texto de «Qué hacer en la visita»."),
     ("Etapa inicial", "Crea una oportunidad en esa etapa. Use Ganada para quien ya es cliente. Si deja Etapa, Valor y Próxima visita vacíos, la entidad entra con una oportunidad en Prospecto."),
@@ -183,7 +225,7 @@ for a, b in filas:
     c.alignment = Alignment(wrap_text=True, vertical="top")
     ins.row_dimensions[r].height = 32
     r += 1
-ejemplo = ["Clínica San Rafael S.A.S.", "900.123.456", "8 (se calcula solo)", "Privada", "Mediana", "Pereira", "Risaralda", 2, 120, "Referido",
+ejemplo = ["Clínica San Rafael S.A.S.", "900.123.456", "8 (se calcula solo)", "Privada", "Mediana", "Risaralda", "Pereira", 2, 120, "Referido",
            "laura@paih.co", "Dra. Marta Ruiz", "Gerente general", "gerencia@clinicasanrafael.co", "3001112233",
            "Primer contacto", 1600000, "15/01/2027", "Presentar el tablero de glosas", ""]
 for i, (h, *_ ) in enumerate(CLIENTES):

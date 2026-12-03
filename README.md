@@ -47,7 +47,10 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
 ### 1. Crear el proyecto en Supabase
 
 1. Cree una cuenta en [supabase.com](https://supabase.com) y un proyecto nuevo (región sugerida: `South America (São Paulo)`).
-2. En **SQL Editor**, pegue y ejecute todo el archivo [`supabase/migrations/20261203000000_crm_inicial.sql`](supabase/migrations/20261203000000_crm_inicial.sql).
+2. En **SQL Editor**, pegue y ejecute, en orden, cada archivo de [`supabase/migrations/`](supabase/migrations/):
+   [`20261203000000_crm_inicial.sql`](supabase/migrations/20261203000000_crm_inicial.sql) y luego
+   [`20261204000000_calidad_datos.sql`](supabase/migrations/20261204000000_calidad_datos.sql).
+   Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
 5. En **Authentication › Users › Invite user**, invítese primero a usted (quedará como administrador) y luego al resto del equipo.
@@ -111,6 +114,21 @@ En **Entidades → Importar desde Excel** se carga la base de clientes con la pl
 
 La plantilla se regenera con `python3 scripts/crear_plantilla.py` (requiere `openpyxl`).
 
+### Departamentos y municipios
+
+Departamento y municipio se eligen de la lista oficial DIVIPOLA del DANE (`src/data/divipola.json`,
+1.122 municipios con su código). El CRM guarda el nombre oficial y el código DANE de 5 dígitos
+(`municipio_codigo`), útil para cruzar con otros datos en Power BI. En la plantilla de Excel, la
+columna Municipio muestra solo los municipios del departamento elegido. El importador acepta nombres
+comunes como «Cali», «Cúcuta» o «Bogotá» y avisa cuando un municipio no es del departamento escrito.
+
+### Otras validaciones
+
+- No se pueden crear dos entidades con el mismo NIT (la base lo impide) ni con el mismo nombre en el mismo municipio.
+- El NIT se guarda siempre como `900123456-8`; al aplicar la migración se corrigen los NIT ya guardados.
+- Teléfonos de 10 dígitos (celular 3xx o fijo 60x, con o sin +57), guardados como `300 123 4567`.
+- Correos con formato válido, guardados en minúsculas.
+
 ### Dígito de verificación del NIT
 
 El NIT se escribe sin dígito de verificación; el CRM lo calcula con el algoritmo de la DIAN
@@ -125,6 +143,7 @@ Las reglas y el flujo de propuestas se prueban en un Postgres local:
 createdb crmtest
 psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20261203000000_crm_inicial.sql \
+               -f supabase/migrations/20261204000000_calidad_datos.sql \
                -f supabase/tests/flujo.sql
 ```
 

@@ -5,6 +5,18 @@ import { useSession } from "../lib/session";
 import { ETAPAS, MOTIVOS_PERDIDA, ORIGENES, ROLES_COMPRA, TIPOS_TAREA, hoy } from "../lib/format";
 import type { Contacto, Entidad, Oportunidad, Tarea } from "../lib/types";
 import { baseNit, dvNit, nitCompleto } from "../lib/nit";
+import { DEPARTAMENTOS, buscarDepartamento, buscarMunicipio, municipioPorCodigo, municipiosDe, normalizar } from "../lib/divipola";
+import { correoValido, limpiar, telefonoNormalizado } from "../lib/validar";
+
+/** Municipio guardado de una entidad: por su código o, en entidades antiguas, por el nombre escrito. */
+function ubicacionInicial(e?: Entidad | null) {
+  const m = municipioPorCodigo(e?.municipio_codigo);
+  if (m) return { depto: m.codigoDepartamento, municipio: m.codigo };
+  const d = e?.departamento ? buscarDepartamento(e.departamento) : null;
+  const ms = e?.ciudad ? buscarMunicipio(e.ciudad, d?.codigo) : [];
+  if (ms.length === 1) return { depto: ms[0].codigoDepartamento, municipio: ms[0].codigo };
+  return { depto: d?.codigo ?? "", municipio: "" };
+}
 
 type Guardado<T> = (fila: T) => void;
 
@@ -57,8 +69,7 @@ export function EntidadForm({
     nit: baseNit(entidad?.nit),
     tipo: entidad?.tipo ?? "privada",
     complejidad: entidad?.complejidad ?? "Mediana",
-    ciudad: entidad?.ciudad ?? "",
-    departamento: entidad?.departamento ?? "",
+    ...(() => { const u = ubicacionInicial(entidad); return { depto: u.depto, municipio_codigo: u.municipio }; })(),
     sedes: entidad?.sedes ?? 1,
     camas: entidad?.camas ?? null,
     origen: entidad?.origen ?? "",
@@ -67,11 +78,45 @@ export function EntidadForm({
   };
   const f = useForm(base, abierto);
   const enviar = async () => {
-    if (!f.v.nombre.trim()) return f.setError("Escriba el nombre de la entidad.");
+    const nombre = limpiar(f.v.nombre);
+    if (!nombre) return f.setError("Escriba el nombre de la entidad.");
     const nit = nitCompleto(f.v.nit);
     if (nit === null) return f.setError("El NIT solo puede tener números (sin el dígito de verificación).");
+    if (nit && baseNit(nit).length < 6) return f.setError("El NIT parece incompleto: revise los dígitos.");
+    const muni = municipioPorCodigo(f.v.municipio_codigo);
+    if (!muni) return f.setError("Seleccione el departamento y el municipio.");
     f.setOcupado(true);
-    const datos = { ...f.v, nit, nombre: f.v.nombre.trim(), sedes: Math.max(1, Number(f.v.sedes) || 1) };
+    // Evita duplicar entidades: mismo NIT, o mismo nombre en el mismo municipio.
+    const { data: parecidas, error: errBuscar } = await supabase.from("entidades").select("id,nombre,nit,municipio_codigo,ciudad");
+    if (errBuscar) {
+      f.setOcupado(false);
+      return f.setError(errorText(errBuscar));
+    }
+    const otra = ((parecidas ?? []) as Pick<Entidad, "id" | "nombre" | "nit" | "municipio_codigo" | "ciudad">[]).find(
+      (x) =>
+        x.id !== entidad?.id &&
+        ((nit && baseNit(x.nit) === baseNit(nit)) ||
+          (normalizar(x.nombre) === normalizar(nombre) && (x.municipio_codigo === muni.codigo || normalizar(x.ciudad) === normalizar(muni.nombre)))),
+    );
+    if (otra) {
+      f.setOcupado(false);
+      return f.setError(
+        nit && baseNit(otra.nit) === baseNit(nit)
+          ? `El NIT ${nit} ya está registrado en «${otra.nombre}».`
+          : `Ya existe «${otra.nombre}» en ${muni.nombre}. Búsquela en Entidades para no duplicarla.`,
+      );
+    }
+    const { depto: _depto, ...resto } = f.v;
+    void _depto;
+    const datos = {
+      ...resto,
+      nit,
+      nombre,
+      ciudad: muni.nombre,
+      departamento: muni.departamento,
+      municipio_codigo: muni.codigo,
+      sedes: Math.max(1, Number(f.v.sedes) || 1),
+    };
     const q = entidad
       ? supabase.from("entidades").update(datos).eq("id", entidad.id).select().single()
       : supabase.from("entidades").insert(datos).select().single();
@@ -123,14 +168,32 @@ export function EntidadForm({
       </div>
       <div className="row">
         <label className="grow">
-          Ciudad
-          <input value={f.v.ciudad} onChange={(e) => f.set("ciudad", e.target.value)} />
+          Departamento
+          <select value={f.v.depto} onChange={(e) => { f.set("depto", e.target.value); f.set("municipio_codigo", ""); }}>
+            <option value="">Seleccione…</option>
+            {DEPARTAMENTOS.map((d) => (
+              <option key={d.codigo} value={d.codigo}>
+                {d.nombre}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="grow">
-          Departamento
-          <input value={f.v.departamento} onChange={(e) => f.set("departamento", e.target.value)} />
+          Municipio
+          <select value={f.v.municipio_codigo} disabled={!f.v.depto} onChange={(e) => f.set("municipio_codigo", e.target.value)}>
+            <option value="">{f.v.depto ? "Seleccione…" : "Primero el departamento"}</option>
+            {f.v.depto &&
+              municipiosDe(f.v.depto).map((m) => (
+                <option key={m.codigo} value={m.codigo}>
+                  {m.nombre}
+                </option>
+              ))}
+          </select>
         </label>
       </div>
+      {entidad && !entidad.municipio_codigo && entidad.ciudad && !municipioPorCodigo(f.v.municipio_codigo) && (
+        <p className="note">Antes estaba escrito «{[entidad.ciudad, entidad.departamento].filter(Boolean).join(", ")}». Elíjalo de la lista.</p>
+      )}
       <div className="row">
         <label className="grow">
           Origen del contacto
@@ -180,7 +243,10 @@ export function ContactoForm({
   };
   const f = useForm(base, abierto);
   const enviar = async () => {
-    if (!f.v.nombre.trim()) return f.setError("Escriba el nombre del contacto.");
+    if (!limpiar(f.v.nombre)) return f.setError("Escriba el nombre del contacto.");
+    if (!correoValido(f.v.correo)) return f.setError(`El correo «${f.v.correo.trim()}» no es válido.`);
+    const telefono = telefonoNormalizado(f.v.telefono);
+    if (telefono === null) return f.setError("El teléfono debe tener 10 dígitos (celular 3xx o fijo 60x), con o sin +57.");
     f.setOcupado(true);
     // Si se marca como gerente, se desmarca el anterior (solo hay uno por entidad).
     if (f.v.es_gerente) {
@@ -192,7 +258,7 @@ export function ContactoForm({
         return f.setError(errorText(error));
       }
     }
-    const datos = { ...f.v, nombre: f.v.nombre.trim(), entidad_id: entidadId, rol_compra: f.v.es_gerente ? "gerente" : f.v.rol_compra };
+    const datos = { ...f.v, nombre: limpiar(f.v.nombre), correo: f.v.correo.trim().toLowerCase(), telefono, entidad_id: entidadId, rol_compra: f.v.es_gerente ? "gerente" : f.v.rol_compra };
     const q = contacto
       ? supabase.from("contactos").update(datos).eq("id", contacto.id).select().single()
       : supabase.from("contactos").insert(datos).select().single();

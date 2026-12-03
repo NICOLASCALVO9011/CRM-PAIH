@@ -8,6 +8,7 @@ import { ESTADO_ENTIDAD, ORIGENES, ROLES_COMPRA, cop, etapa as etapaDe, fecha } 
 import type { Contacto, Entidad, Oportunidad, Tarea } from "../lib/types";
 import { Cargando, ErrorBox, Panel, Pill } from "../components/ui";
 import { ContactoForm, EntidadForm, OportunidadForm, TareaForm } from "../components/forms";
+import { ubicacion } from "../lib/divipola";
 import { TaskList } from "../components/TaskList";
 
 export default function EntidadPage() {
@@ -107,7 +108,7 @@ export default function EntidadPage() {
           <Panel titulo="Datos de la entidad">
             <dl className="facts">
               <dt>NIT</dt><dd>{nitLegible(e.nit) || "—"}</dd>
-              <dt>Ubicación</dt><dd>{[e.ciudad, e.departamento].filter(Boolean).join(", ") || "—"}</dd>
+              <dt>Ubicación</dt><dd>{ubicacion(e.ciudad, e.departamento) || "—"}</dd>
               <dt>Sedes</dt><dd>{e.sedes}</dd>
               <dt>Camas</dt><dd>{e.camas ?? "—"}</dd>
               <dt>Origen</dt><dd>{ORIGENES[e.origen] ?? "—"}</dd>
