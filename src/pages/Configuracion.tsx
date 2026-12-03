@@ -185,7 +185,18 @@ function Avisos() {
     if (url && !/^https:\/\/[^\s<>"]+$/.test(url)) return setError("La dirección del CRM debe empezar por https://");
     const { error } = await supabase
       .from("configuracion")
-      .update({ avisos_activos: c.avisos_activos, responsable_solicitudes: c.responsable_solicitudes, remitente_avisos: c.remitente_avisos.trim(), url_crm: url, actualizado_en: new Date().toISOString() })
+      .update({
+        avisos_activos: c.avisos_activos,
+        responsable_solicitudes: c.responsable_solicitudes,
+        remitente_avisos: c.remitente_avisos.trim(),
+        url_crm: url,
+        aviso_resumen: c.aviso_resumen,
+        aviso_aprobacion: c.aviso_aprobacion,
+        aviso_quieta: c.aviso_quieta,
+        aviso_sin_respuesta: c.aviso_sin_respuesta,
+        dias_sin_respuesta: Math.min(60, Math.max(1, c.dias_sin_respuesta || 5)),
+        actualizado_en: new Date().toISOString(),
+      })
       .eq("id", 1);
     if (error) return setError(errorText(error));
     setMsg("Guardado.");
@@ -210,6 +221,31 @@ function Avisos() {
         Cuando alguien llena el <a href="/contacto" target="_blank" rel="noopener">formulario de contacto</a>, el CRM crea el prospecto, le pone una tarea
         para responder hoy y le escribe al responsable de la entidad (o a quien elija aquí si la entidad es nueva).
       </p>
+      <fieldset className="avisos-tipos" disabled={!c.avisos_activos}>
+        <legend>Avisos de seguimiento</legend>
+        <label className="check">
+          <input type="checkbox" checked={c.aviso_resumen} onChange={(e) => setC({ ...c, aviso_resumen: e.target.checked })} />
+          Resumen del día a las 7 a. m. (lunes a viernes): tareas vencidas, de hoy y oportunidades sin próximo paso
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={c.aviso_aprobacion} onChange={(e) => setC({ ...c, aviso_aprobacion: e.target.checked })} />
+          Propuesta por aprobar (a la dirección) y propuesta aprobada o rechazada (a quien la envió)
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={c.aviso_quieta} onChange={(e) => setC({ ...c, aviso_quieta: e.target.checked })} />
+          Oportunidad quieta: {c.dias_sin_actividad} días sin movimiento (se cambia en Reglas), al responsable y a la dirección
+        </label>
+        <div className="row" style={{ alignItems: "flex-end" }}>
+          <label className="check grow">
+            <input type="checkbox" checked={c.aviso_sin_respuesta} onChange={(e) => setC({ ...c, aviso_sin_respuesta: e.target.checked })} />
+            Propuesta enviada al cliente sin respuesta, al responsable
+          </label>
+          <label style={{ width: 130 }}>
+            Después de (días)
+            <NumeroInput tipo="entero" max={60} value={c.dias_sin_respuesta} onChange={(n) => setC({ ...c, dias_sin_respuesta: n ?? 5 })} />
+          </label>
+        </div>
+      </fieldset>
       <div className="row">
         <label className="grow">
           Quién recibe las solicitudes de entidades nuevas
