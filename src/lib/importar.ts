@@ -59,6 +59,7 @@ export interface Lectura {
 export interface Contexto {
   perfiles: { id: string; correo: string }[];
   yo: string; // id de quien importa
+  puedeAsignar?: boolean; // director o administrador: puede asignar otro responsable
   existentes: { nombre: string; nit: string }[];
 }
 
@@ -249,6 +250,8 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
     const etTxt = norm(txt(fila, "etapa"));
     const etapa = etTxt ? ETAPA[etTxt] : "prospecto";
     if (!etapa) errores.push(`Etapa «${txt(fila, "etapa")}» no válida.`);
+    else if (etapa === "ganada" && !ctx.puedeAsignar)
+      errores.push("Solo el director comercial puede cargar oportunidades ya ganadas; las demás se ganan con una propuesta aceptada.");
 
     const sedes = numero(val(fila, "sedes"));
     if (sedes === "invalido" || (typeof sedes === "number" && (sedes < 1 || !Number.isInteger(sedes)))) errores.push("Sedes debe ser un número entero de 1 en adelante.");
@@ -261,7 +264,9 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
 
     const respCorreo = txt(fila, "responsable").toLowerCase();
     let responsableId: string | null = ctx.yo;
-    if (respCorreo) {
+    if (respCorreo && !ctx.puedeAsignar) {
+      if (correos.get(respCorreo) !== ctx.yo) avisos.push("Solo el director asigna otro responsable; queda usted como responsable.");
+    } else if (respCorreo) {
       responsableId = correos.get(respCorreo) ?? null;
       if (!responsableId) {
         avisos.push(`No hay un usuario del CRM con el correo ${respCorreo}; queda como responsable quien importa.`);

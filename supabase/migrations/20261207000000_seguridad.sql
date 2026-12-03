@@ -8,6 +8,8 @@
 --     código en el cotizador del director).
 --  5. Las reglas de acceso evalúan «¿es miembro?» una vez por consulta y no una vez por fila.
 --  6. Los usuarios anónimos no pueden ejecutar ninguna función.
+--  7. «Ganada» exige una propuesta aceptada por el cliente.
+--  8. El director no aprueba sus propias propuestas si hay otro aprobador activo.
 -- Ejecutar una sola vez en el SQL Editor de Supabase, después de las migraciones anteriores.
 
 -- ---------------------------------------------------------------------------
@@ -22,7 +24,8 @@ begin
   insert into public.perfiles (id, nombre, correo, rol, activo)
   values (
     new.id,
-    left(coalesce(new.raw_user_meta_data ->> 'nombre', split_part(new.email, '@', 1)), 150),
+    -- El nombre queda vacío y el CRM lo pide la primera vez (ver 20261206000000_nombre_completo.sql).
+    left(coalesce(trim(new.raw_user_meta_data ->> 'nombre'), ''), 150),
     coalesce(new.email, ''),
     -- El primer usuario invitado queda como administrador; los demás como comerciales.
     case when v_primero and v_invitado then 'admin'::public.rol_usuario else 'comercial'::public.rol_usuario end,
@@ -141,11 +144,56 @@ drop trigger if exists propuesta_validar on public.propuestas;
 create trigger propuesta_validar before insert or update of cotizacion on public.propuestas
   for each row execute function public.validar_cotizacion();
 
--- Comentario del director y nombre propio con tope.
-create or replace function public.actualizar_mi_perfil(p_nombre text, p_cargo text)
-returns void language sql security definer set search_path = public as $$
-  update public.perfiles set nombre = left(trim(p_nombre), 150), cargo = left(trim(p_cargo), 150) where id = auth.uid();
-$$;
+-- ---------------------------------------------------------------------------
+-- 7. «Ganada» solo con una propuesta aceptada por el cliente.
+--    Excepciones: la corrección del director con motivo (corregir_etapa), el SQL Editor y el
+--    director o administrador al CREAR una oportunidad ya ganada (cargar clientes antiguos).
+-- ---------------------------------------------------------------------------
+create or replace function public.validar_ganada()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.etapa <> 'ganada' or (tg_op = 'UPDATE' and old.etapa = 'ganada') then
+    return new;
+  end if;
+  if auth.uid() is null or coalesce(current_setting('paih.correccion_etapa', true), '') = 'on' then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    if public.puede_aprobar() then return new; end if;
+    raise exception 'Solo el director comercial puede crear una oportunidad ya ganada.' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.propuestas p where p.oportunidad_id = new.id and p.estado_cliente = 'aceptada') then
+    raise exception 'Para marcarla como ganada, registre primero la propuesta aceptada por el cliente (Propuestas › Aceptada).'
+      using errcode = '23514', hint = 'sin_propuesta_aceptada';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists oportunidad_ganada on public.oportunidades;
+create trigger oportunidad_ganada
+  before insert or update of etapa on public.oportunidades
+  for each row execute function public.validar_ganada();
+
+-- ---------------------------------------------------------------------------
+-- 8. Nadie aprueba su propia propuesta, salvo que sea el único director o administrador activo.
+-- ---------------------------------------------------------------------------
+create or replace function public.validar_aprobador()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if auth.uid() is null or old.estado <> 'pendiente' or new.estado <> 'aprobada'
+     or old.enviada_por is distinct from auth.uid() then
+    return new;
+  end if;
+  if exists (select 1 from public.perfiles where activo and rol in ('director', 'admin') and id <> auth.uid()) then
+    raise exception 'Usted elaboró esta propuesta: debe aprobarla otro director o administrador.' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists propuesta_aprobador on public.propuestas;
+create trigger propuesta_aprobador
+  before update of estado on public.propuestas
+  for each row execute function public.validar_aprobador();
 
 -- ---------------------------------------------------------------------------
 -- 6. Funciones: nada para anónimos

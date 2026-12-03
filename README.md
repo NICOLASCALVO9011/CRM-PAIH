@@ -51,7 +51,10 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20261203000000_crm_inicial.sql`](supabase/migrations/20261203000000_crm_inicial.sql) y luego
    [`20261204000000_calidad_datos.sql`](supabase/migrations/20261204000000_calidad_datos.sql) y
    [`20261205000000_embudo_sin_retroceso.sql`](supabase/migrations/20261205000000_embudo_sin_retroceso.sql) y
-   [`20261206000000_seguridad.sql`](supabase/migrations/20261206000000_seguridad.sql).
+   [`20261206000000_nombre_completo.sql`](supabase/migrations/20261206000000_nombre_completo.sql),
+   [`20261206000100_versiones_aprobadas.sql`](supabase/migrations/20261206000100_versiones_aprobadas.sql),
+   [`20261206000200_responsable_oportunidad.sql`](supabase/migrations/20261206000200_responsable_oportunidad.sql) y
+   [`20261207000000_seguridad.sql`](supabase/migrations/20261207000000_seguridad.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -145,6 +148,8 @@ La plantilla de Excel lo calcula con una fórmula en la columna DV.
 - **Acceso:** solo entran cuentas invitadas. Si alguien se registra por su cuenta queda inactivo y no ve nada
   hasta que un administrador lo active. Comerciales crean y editan; solo director o administrador aprueban,
   corrigen etapas y eliminan entidades u oportunidades.
+  Una oportunidad solo pasa a *Ganada* con una propuesta aceptada por el cliente, y nadie aprueba su propia
+  propuesta mientras haya otro director o administrador activo.
 - **Límites:** textos, cotizaciones y tarifas tienen tope de tamaño en la base; el importador acepta hasta
   5 MB y 2.000 filas por archivo.
 - **Encabezados:** [`public/_headers`](public/_headers) le pide a Cloudflare bloquear código de terceros (CSP),
@@ -160,7 +165,10 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20261203000000_crm_inicial.sql \
                -f supabase/migrations/20261204000000_calidad_datos.sql \
                -f supabase/migrations/20261205000000_embudo_sin_retroceso.sql \
-               -f supabase/migrations/20261206000000_seguridad.sql \
+               -f supabase/migrations/20261206000000_nombre_completo.sql \
+               -f supabase/migrations/20261206000100_versiones_aprobadas.sql \
+               -f supabase/migrations/20261206000200_responsable_oportunidad.sql \
+               -f supabase/migrations/20261207000000_seguridad.sql \
                -f supabase/tests/flujo.sql \
                -f supabase/tests/seguridad.sql
 ```

@@ -342,7 +342,7 @@ export function OportunidadForm({
   onCerrar: () => void;
   onGuardado: Guardado<Oportunidad>;
 }) {
-  const { session } = useSession();
+  const { session, puedeAprobar, nombre } = useSession();
   const [entidades, setEntidades] = useState<Pick<Entidad, "id" | "nombre">[]>([]);
   const base = {
     entidad_id: oportunidad?.entidad_id ?? entidadId ?? "",
@@ -485,7 +485,11 @@ export function OportunidadForm({
         </label>
         <label className="grow">
           Responsable
-          <ResponsableSelect value={f.v.responsable_id} onChange={(id) => f.set("responsable_id", id)} />
+          {puedeAprobar ? (
+            <ResponsableSelect value={f.v.responsable_id} onChange={(id) => f.set("responsable_id", id)} />
+          ) : (
+            <input value={nombre(f.v.responsable_id)} readOnly title="Solo el director comercial reasigna oportunidades" />
+          )}
         </label>
       </div>
       <p className="note">El valor mensual se actualiza solo cuando se envía una propuesta desde el cotizador.</p>

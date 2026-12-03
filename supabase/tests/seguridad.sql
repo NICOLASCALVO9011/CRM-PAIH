@@ -62,6 +62,29 @@ do $$ begin update perfiles set activo = true, rol = 'admin' where id = auth.uid
   if found then raise exception 'FALLA: se activó solo'; end if; raise notice 'OK: no se activa solo';
 exception when insufficient_privilege then raise notice 'OK: no se activa solo'; end $$;
 
+-- 7. «Ganada» exige propuesta aceptada.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+insert into oportunidades (entidad_id, titulo, etapa) select id, 'Sin propuesta', 'negociacion' from entidades limit 1;
+do $$ begin update oportunidades set etapa = 'ganada' where titulo = 'Sin propuesta'; raise exception 'FALLA: ganada sin propuesta aceptada';
+exception when check_violation then raise notice 'OK: ganada exige propuesta aceptada'; end $$;
+do $$ begin insert into oportunidades (entidad_id, titulo, etapa) select id, 'Ganada directa', 'ganada' from entidades limit 1;
+  raise exception 'FALLA: comercial creó una ganada';
+exception when insufficient_privilege then raise notice 'OK: comercial no crea oportunidades ganadas'; end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into oportunidades (entidad_id, titulo, etapa) select id, 'Cliente antiguo', 'ganada' from entidades limit 1;
+do $$ begin if not exists (select 1 from oportunidades where titulo = 'Cliente antiguo' and etapa = 'ganada') then
+  raise exception 'FALLA: el director no cargó un cliente antiguo'; end if; raise notice 'OK: director carga clientes ya ganados'; end $$;
+
+-- 8. El director no aprueba su propia propuesta mientras haya otro aprobador.
+select numero from enviar_propuesta((select id from oportunidades where titulo = 'Sin propuesta'), null, '{"rates":{}}', '{}');
+do $$ begin perform revisar_propuesta((select id from propuestas where oportunidad_id = (select id from oportunidades where titulo = 'Sin propuesta')), true, '');
+  raise exception 'FALLA: el director aprobó su propia propuesta';
+exception when insufficient_privilege then raise notice 'OK: el director no aprueba la suya'; end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select estado from revisar_propuesta((select id from propuestas where oportunidad_id = (select id from oportunidades where titulo = 'Sin propuesta')), true, '');
+reset role;
+
 -- 6. Anónimo no ejecuta funciones.
 reset role; set role anon;
 do $$ begin perform public.es_miembro(); raise exception 'FALLA: anon ejecuta funciones';
