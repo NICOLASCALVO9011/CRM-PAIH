@@ -156,6 +156,11 @@ export interface Configuracion {
   aviso_quieta: boolean;
   aviso_sin_respuesta: boolean;
   dias_sin_respuesta: number;
+  dias_segundo_seguimiento: number;
+  aviso_vigencia: boolean;
+  dias_aviso_vigencia: number;
+  exigir_gerente_correo: boolean;
+  exigir_camas: boolean;
   limites_etapa: Partial<Record<Etapa, number>>;
 }
 

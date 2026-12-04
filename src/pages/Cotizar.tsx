@@ -29,6 +29,7 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
   const [alto, setAlto] = useState(900);
+  const [faltan, setFaltan] = useState<string[]>([]);
   const listo = useRef(false);
 
   // Cargar oportunidad, gerente, configuración y propuesta.
@@ -43,6 +44,8 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
       if (op.error || !op.data) return vivo && setError(op.error ? errorText(op.error) : "No encontré la oportunidad.");
       const o = op.data as Datos["op"];
       const g = await supabase.from("contactos").select("*").eq("entidad_id", o!.entidad_id).eq("es_gerente", true).maybeSingle();
+      const f = await supabase.rpc("faltantes_para_proponer", { p_entidad: o!.entidad_id });
+      if (vivo) setFaltan(((f.data as string[] | null) ?? []).filter(Boolean));
       let propuesta: Propuesta | null = null;
       if (propuestaId) {
         const p = await supabase.from("propuestas").select("*").eq("id", propuestaId).eq("oportunidad_id", id).maybeSingle();
@@ -188,7 +191,12 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
           </div>
         )}
       </div>
-      {modo === "propuesta" && !datos.gerente && !p && (
+      {modo === "propuesta" && !p && faltan.length > 0 && ["prospecto", "contacto", "demo"].includes(datos.op?.etapa ?? "") && (
+        <div className="warnbox">
+          Para enviar la propuesta a aprobación falta registrar {faltan.join(" y ")}. <Link to={`/entidades/${datos.op?.entidad_id}`}>Complételo en la entidad</Link> antes de enviarla.
+        </div>
+      )}
+      {modo === "propuesta" && !datos.gerente && !p && faltan.length === 0 && (
         <div className="warnbox">
           Esta entidad no tiene gerente registrado. <Link to={`/entidades/${datos.op?.entidad_id}`}>Agréguelo</Link> para que la propuesta salga a su nombre, o escríbalo en el cotizador.
         </div>
