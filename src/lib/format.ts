@@ -32,6 +32,23 @@ export const MOTIVOS_PERDIDA: Record<string, string> = {
   otro: "Otro",
 };
 
+/** Meses sugeridos para volver a intentar según el motivo de pérdida (null: no se sugiere). */
+export const REACTIVAR_MESES: Record<string, number | null> = {
+  presupuesto: 6,
+  no_prioridad: 6,
+  sin_respuesta: 3,
+  otro_proveedor: 11,
+  precio: 6,
+  otro: null,
+};
+export function sugerirReactivacion(motivo: string): string {
+  const m = REACTIVAR_MESES[motivo];
+  if (!m) return "";
+  const d = new Date(hoy() + "T12:00:00");
+  d.setMonth(d.getMonth() + m);
+  return d.toISOString().slice(0, 10);
+}
+
 export const ESTADO_PROPUESTA: Record<EstadoPropuesta | "reemplazada", string> = {
   pendiente: "Pendiente de aprobación",
   aprobada: "Aprobada",

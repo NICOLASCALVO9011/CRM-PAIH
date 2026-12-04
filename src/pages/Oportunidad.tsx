@@ -81,6 +81,21 @@ export default function OportunidadPage() {
         <div className="actions">
           <button type="button" className="navy" onClick={() => setActividad(true)}>Registrar actividad</button>
           <button type="button" onClick={() => setEditar(true)}>Editar</button>
+          {o.etapa === "perdida" && (
+            <button
+              type="button"
+              title="Abre una oportunidad nueva en Prospecto con un primer paso para hoy; esta queda como historia"
+              onClick={async () => {
+                if (!confirm(`¿Reactivar «${o.titulo}»? Se crea una oportunidad nueva en Prospecto con la tarea de retomar contacto hoy.`)) return;
+                setError("");
+                const { data, error } = await supabase.rpc("reactivar_oportunidad", { p_oportunidad: o.id });
+                if (error) return setError(errorText(error));
+                nav(`/oportunidades/${data as string}`);
+              }}
+            >
+              Reactivar
+            </button>
+          )}
           {puedeAprobar && (
             <button type="button" onClick={() => setCorregir(true)} title="Devolver o reabrir la oportunidad, con motivo">
               {o.etapa === "ganada" || o.etapa === "perdida" ? "Reabrir" : "Corregir etapa"}
@@ -173,6 +188,28 @@ export default function OportunidadPage() {
                 <>
                   <dt>Motivo</dt>
                   <dd>{MOTIVOS_PERDIDA[o.motivo_perdida] ?? "—"}</dd>
+                  {o.competidor && (
+                    <>
+                      <dt>Competidor</dt>
+                      <dd>{o.competidor}</dd>
+                    </>
+                  )}
+                  {o.comentario_perdida && (
+                    <>
+                      <dt>Qué pasó</dt>
+                      <dd>{o.comentario_perdida}</dd>
+                    </>
+                  )}
+                  <dt>Volver a intentar</dt>
+                  <dd>{o.reactivar_en ? fecha(o.reactivar_en) : "No agendado"}</dd>
+                </>
+              )}
+              {o.reactivada_desde && (
+                <>
+                  <dt>Origen</dt>
+                  <dd>
+                    <Link to={`/oportunidades/${o.reactivada_desde}`}>Reactivada de una oportunidad perdida</Link>
+                  </dd>
                 </>
               )}
               <dt>Creada</dt>

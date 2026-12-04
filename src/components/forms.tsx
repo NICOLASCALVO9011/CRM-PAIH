@@ -3,7 +3,7 @@ import { Modal } from "./ui";
 import { NumeroInput } from "./NumeroInput";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
-import { ETAPAS, MOTIVOS_PERDIDA, etapaFinal, etapasPermitidas, ORIGENES, ROLES_COMPRA, TIPOS_TAREA, hoy } from "../lib/format";
+import { ETAPAS, MOTIVOS_PERDIDA, etapaFinal, etapasPermitidas, ORIGENES, ROLES_COMPRA, TIPOS_TAREA, hoy, sugerirReactivacion, sumarDias } from "../lib/format";
 import type { Contacto, Entidad, Oportunidad, Tarea } from "../lib/types";
 import { baseNit, dvNit, nitCompleto } from "../lib/nit";
 import { DEPARTAMENTOS, buscarDepartamento, buscarMunicipio, municipioPorCodigo, municipiosDe, normalizar } from "../lib/divipola";
@@ -357,6 +357,7 @@ export function OportunidadForm({
     paso_titulo: "Primer contacto con el gerente",
     paso_tipo: "llamada" as Tarea["tipo"],
     paso_vence: hoy(),
+    perdida: perdidaVacia(oportunidad),
   };
   const f = useForm(base, abierto);
   const pidePrimerPaso = !oportunidad && !etapaFinal(f.v.etapa);
@@ -371,7 +372,8 @@ export function OportunidadForm({
 
   const enviar = async () => {
     if (!f.v.titulo.trim()) return f.setError("Escriba un nombre para la oportunidad.");
-    if (f.v.etapa === "perdida" && !f.v.motivo_perdida) return f.setError("Elija el motivo de pérdida.");
+    const perd = f.v.etapa === "perdida" ? columnasPerdida(f.v.perdida) : null;
+    if (perd && "error" in perd) return f.setError(perd.error);
     if (pidePrimerPaso && !f.v.paso_titulo.trim()) return f.setError("Escriba el primer paso: toda oportunidad abierta debe tener una tarea pendiente.");
     if (pidePrimerPaso && (!f.v.paso_vence || f.v.paso_vence < hoy())) return f.setError("El primer paso necesita una fecha de hoy en adelante.");
     f.setOcupado(true);
@@ -403,8 +405,9 @@ export function OportunidadForm({
       valor_mensual: Math.max(0, Number(f.v.valor_mensual) || 0),
       probabilidad: Math.min(100, Math.max(0, Number(f.v.probabilidad) || 0)),
       cierre_estimado: f.v.cierre_estimado || null,
-      motivo_perdida: f.v.etapa === "perdida" ? f.v.motivo_perdida : "",
+      motivo_perdida: "",
       responsable_id: f.v.responsable_id,
+      ...(perd && "cols" in perd ? perd.cols : {}),
     };
     const q = oportunidad
       ? supabase.from("oportunidades").update(datos).eq("id", oportunidad.id).select("*, entidades(id,nombre,ciudad)").single()
@@ -486,19 +489,7 @@ export function OportunidadForm({
           <NumeroInput tipo="porcentaje" max={100} value={f.v.probabilidad} onChange={(n) => f.set("probabilidad", Math.round(n ?? 0))} />
         </label>
       </div>
-      {f.v.etapa === "perdida" && (
-        <label>
-          Motivo de pérdida
-          <select value={f.v.motivo_perdida} onChange={(e) => f.set("motivo_perdida", e.target.value)}>
-            <option value="">Elija el motivo…</option>
-            {Object.entries(MOTIVOS_PERDIDA).map(([k, t]) => (
-              <option key={k} value={k}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      {f.v.etapa === "perdida" && <PerdidaCampos v={f.v.perdida} onChange={(d) => f.set("perdida", d)} />}
       <div className="row">
         <label className="grow">
           Valor mensual estimado (COP)
@@ -705,5 +696,97 @@ export function CorregirEtapaForm({
         <textarea value={f.v.motivo} onChange={(e) => f.set("motivo", e.target.value)} placeholder="Ej.: se marcó Ganada por error; el cliente aún no firma." />
       </label>
     </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+/** Lo que se pide al marcar una oportunidad como perdida. */
+export interface DatosPerdida {
+  motivo: string;
+  competidor: string;
+  comentario: string;
+  reactivar: boolean;
+  reactivar_en: string;
+}
+export const perdidaVacia = (o?: Partial<Oportunidad> | null): DatosPerdida => ({
+  motivo: o?.motivo_perdida ?? "",
+  competidor: o?.competidor ?? "",
+  comentario: o?.comentario_perdida ?? "",
+  reactivar: !!o?.reactivar_en,
+  reactivar_en: o?.reactivar_en ?? "",
+});
+/** Valida y convierte a columnas de oportunidades; devuelve el error si falta algo. */
+export function columnasPerdida(d: DatosPerdida): { error: string } | { cols: Partial<Oportunidad> } {
+  if (!d.motivo) return { error: "Elija el motivo de pérdida." };
+  if (d.reactivar && (!d.reactivar_en || d.reactivar_en <= hoy())) return { error: "La fecha para volver a intentar debe ser posterior a hoy." };
+  return {
+    cols: {
+      motivo_perdida: d.motivo,
+      competidor: d.competidor.trim(),
+      comentario_perdida: d.comentario.trim(),
+      reactivar_en: d.reactivar ? d.reactivar_en : null,
+    },
+  };
+}
+
+/** Motivo, competidor, comentario y fecha para volver a intentar. */
+export function PerdidaCampos({ v, onChange }: { v: DatosPerdida; onChange: (v: DatosPerdida) => void }) {
+  const set = (c: Partial<DatosPerdida>) => onChange({ ...v, ...c });
+  return (
+    <>
+      <label>
+        ¿Por qué se perdió?
+        <select
+          value={v.motivo}
+          onChange={(e) => {
+            const m = e.target.value;
+            const sug = sugerirReactivacion(m);
+            set({ motivo: m, reactivar: !!sug, reactivar_en: sug || v.reactivar_en });
+          }}
+          required
+        >
+          <option value="">Elija el motivo…</option>
+          {Object.entries(MOTIVOS_PERDIDA).map(([k, t]) => (
+            <option key={k} value={k}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </label>
+      {(v.motivo === "otro_proveedor" || v.motivo === "precio") && (
+        <label>
+          {v.motivo === "otro_proveedor" ? "¿Con quién se fue?" : "¿Contra qué proveedor o precio se comparó?"}
+          <input value={v.competidor} onChange={(e) => set({ competidor: e.target.value })} maxLength={200} placeholder="Nombre del competidor" />
+        </label>
+      )}
+      <label>
+        Qué pasó (opcional)
+        <textarea
+          value={v.comentario}
+          onChange={(e) => set({ comentario: e.target.value })}
+          maxLength={2000}
+          placeholder="Ej.: el presupuesto 2027 se aprueba en noviembre; pidió que lo llamemos en octubre."
+        />
+      </label>
+      <div className="proximo">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={v.reactivar}
+            onChange={(e) => set({ reactivar: e.target.checked, reactivar_en: v.reactivar_en || sugerirReactivacion(v.motivo) || sumarDias(hoy(), 180) })}
+          />
+          Volver a intentar más adelante
+        </label>
+        {v.reactivar && (
+          <label style={{ maxWidth: 220 }}>
+            Fecha
+            <input type="date" value={v.reactivar_en} min={sumarDias(hoy(), 1)} onChange={(e) => set({ reactivar_en: e.target.value })} />
+          </label>
+        )}
+        <p className="note" style={{ margin: 0 }}>
+          {v.reactivar ? "Ese día el CRM le pondrá la tarea «Reactivar» con este contexto." : "No se agenda nada; la oportunidad queda solo como historia."}
+        </p>
+      </div>
+    </>
   );
 }
