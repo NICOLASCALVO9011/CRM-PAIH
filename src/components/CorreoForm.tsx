@@ -1,0 +1,181 @@
+import { useEffect, useMemo, useState } from "react";
+import { Modal } from "./ui";
+import { supabase } from "../lib/supabase";
+import { useSession } from "../lib/session";
+import { cop, etapa as etapaDe, fecha } from "../lib/format";
+import { enlaceCorreo, llenar, type PlantillaCorreo } from "../lib/plantillas";
+import type { Contacto, Entidad, Oportunidad, Propuesta } from "../lib/types";
+
+/**
+ * Escribir un correo al cliente con una plantilla: el CRM llena los datos y lo abre en el correo
+ * del comercial. Al confirmar que lo envió, se pasa a registrar la actividad.
+ */
+export function CorreoForm({
+  abierto,
+  oportunidad,
+  onCerrar,
+  onEnviado,
+}: {
+  abierto: boolean;
+  oportunidad: Oportunidad;
+  onCerrar: () => void;
+  onEnviado: (r: { contactoId: string | null; asunto: string; para: string }) => void;
+}) {
+  const { perfil } = useSession();
+  const [plantillas, setPlantillas] = useState<PlantillaCorreo[]>([]);
+  const [contactos, setContactos] = useState<Contacto[]>([]);
+  const [entidad, setEntidad] = useState<Pick<Entidad, "nombre" | "ciudad"> | null>(null);
+  const [propuesta, setPropuesta] = useState<Propuesta | null>(null);
+  const [plantillaId, setPlantillaId] = useState("");
+  const [contactoId, setContactoId] = useState("");
+  const [asunto, setAsunto] = useState("");
+  const [cuerpo, setCuerpo] = useState("");
+  const [abiertoEnCorreo, setAbiertoEnCorreo] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!abierto) return;
+    setAbiertoEnCorreo(false);
+    setAviso("");
+    setError("");
+    let vivo = true;
+    (async () => {
+      const [pl, cs, en, pr] = await Promise.all([
+        supabase.from("plantillas_correo").select("*").eq("activa", true).order("orden").order("nombre"),
+        supabase.from("contactos").select("*").eq("entidad_id", oportunidad.entidad_id).order("es_gerente", { ascending: false }).order("nombre"),
+        supabase.from("entidades").select("nombre,ciudad").eq("id", oportunidad.entidad_id).maybeSingle(),
+        supabase
+          .from("propuestas")
+          .select("*")
+          .eq("oportunidad_id", oportunidad.id)
+          .in("estado", ["aprobada"])
+          .order("creado_en", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+      if (!vivo) return;
+      const lista = (pl.data as PlantillaCorreo[] | null) ?? [];
+      setPlantillas(lista);
+      const cl = (cs.data as Contacto[] | null) ?? [];
+      setContactos(cl);
+      setEntidad((en.data as Pick<Entidad, "nombre" | "ciudad"> | null) ?? null);
+      setPropuesta((pr.data as Propuesta | null) ?? null);
+      const conCorreo = cl.find((c) => c.es_gerente && c.correo) ?? cl.find((c) => c.correo) ?? cl[0];
+      setContactoId(conCorreo?.id ?? "");
+      // Primero la plantilla de la etapa actual; si no hay, la primera.
+      setPlantillaId((lista.find((p) => p.etapa === oportunidad.etapa) ?? lista[0])?.id ?? "");
+      if (pl.error) setError("No pude cargar las plantillas.");
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [abierto, oportunidad.id, oportunidad.entidad_id, oportunidad.etapa]);
+
+  const contacto = contactos.find((c) => c.id === contactoId) ?? null;
+  const datos = useMemo<Record<string, string>>(
+    () => ({
+      gerente: contacto?.nombre ?? "",
+      gerente_cargo: contacto?.cargo ?? "",
+      entidad: entidad?.nombre ?? "",
+      ciudad: entidad?.ciudad ?? "",
+      comercial: perfil?.nombre ?? "",
+      comercial_cargo: perfil?.cargo ?? "",
+      propuesta: propuesta ? propuesta.numero + (propuesta.version > 1 ? " v" + propuesta.version : "") : "",
+      valor_mensual: propuesta ? cop(propuesta.valor_mensual) : oportunidad.valor_mensual ? cop(oportunidad.valor_mensual) : "",
+      vigencia: propuesta?.vigente_hasta ? fecha(propuesta.vigente_hasta) : "",
+    }),
+    [contacto, entidad, perfil, propuesta, oportunidad.valor_mensual],
+  );
+
+  // Al cambiar de plantilla o de destinatario se vuelve a llenar el texto.
+  useEffect(() => {
+    const p = plantillas.find((x) => x.id === plantillaId);
+    if (!p) return;
+    setAsunto(llenar(p.asunto, datos));
+    setCuerpo(llenar(p.cuerpo, datos));
+  }, [plantillaId, plantillas, datos]);
+
+  const faltan = [...new Set([...(asunto + cuerpo).matchAll(/\[([a-z_]+)\]/g)].map((m) => m[1]))];
+  const para = contacto?.correo ?? "";
+
+  const abrir = () => {
+    if (!asunto.trim() || !cuerpo.trim()) return setError("Escriba el asunto y el texto.");
+    setError("");
+    window.location.href = enlaceCorreo(para, asunto, cuerpo);
+    setAbiertoEnCorreo(true);
+  };
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(`Asunto: ${asunto}\n\n${cuerpo}`);
+      setAviso("Texto copiado. Péguelo en su correo.");
+      setAbiertoEnCorreo(true);
+    } catch {
+      setAviso("No se pudo copiar: seleccione el texto y cópielo a mano.");
+    }
+  };
+
+  return (
+    <Modal
+      titulo="Escribir correo al cliente"
+      abierto={abierto}
+      onCerrar={onCerrar}
+      onEnviar={() => (abiertoEnCorreo ? onEnviado({ contactoId: contactoId || null, asunto, para }) : abrir())}
+      textoEnviar={abiertoEnCorreo ? "Ya lo envié: registrar actividad" : "Abrir en mi correo"}
+      error={error}
+      extra={
+        <button type="button" onClick={copiar}>
+          Copiar texto
+        </button>
+      }
+    >
+      {!plantillas.length ? (
+        <p className="note">No hay plantillas activas. El director comercial las crea en Configuración.</p>
+      ) : (
+        <>
+          <div className="row">
+            <label className="grow">
+              Plantilla
+              <select value={plantillaId} onChange={(e) => setPlantillaId(e.target.value)}>
+                {plantillas.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nombre}
+                    {p.etapa ? ` · ${etapaDe(p.etapa).nombre}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grow">
+              Para
+              <select value={contactoId} onChange={(e) => setContactoId(e.target.value)}>
+                {!contactos.length && <option value="">Sin contactos registrados</option>}
+                {contactos.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                    {c.correo ? ` · ${c.correo}` : " · sin correo"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {contacto && !contacto.correo && <div className="warnbox">Este contacto no tiene correo: escríbalo en su correo antes de enviar, o regístrelo en la entidad.</div>}
+          <label>
+            Asunto
+            <input value={asunto} onChange={(e) => setAsunto(e.target.value)} maxLength={200} />
+          </label>
+          <label>
+            Texto
+            <textarea value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} rows={12} maxLength={5000} />
+          </label>
+          {faltan.length > 0 && <div className="warnbox">Complete a mano lo que está entre corchetes: {faltan.map((f) => `[${f}]`).join(", ")}.</div>}
+          {propuesta && <p className="note">Recuerde adjuntar el Word de la propuesta {datos.propuesta} (se descarga desde el cotizador).</p>}
+          {abiertoEnCorreo && (
+            <div className="okbox" role="status">
+              {aviso || "Se abrió su programa de correo con el texto listo."} Cuando lo envíe, registre la actividad para dejarla en el historial y agendar el próximo paso.
+            </div>
+          )}
+        </>
+      )}
+    </Modal>
+  );
+}

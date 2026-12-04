@@ -330,3 +330,5 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wr
 .semaforo .luces i.on.verde { background: #3fbf6a; } .semaforo .luces i.on.amarillo { background: #f2b33d; } .semaforo .luces i.on.rojo { background: #e5534b; }
 .semaforo ul { margin: 10px 0 0; padding-left: 18px; font-size: .88rem; }
 .semaforo li { margin: 2px 0; }
+.plantilla-edit code { font-size: .78rem; background: #eef2f6; padding: 1px 4px; border-radius: 4px; margin-right: 2px; }
+.plantilla-edit textarea, dialog textarea { width: 100%; font: inherit; }

@@ -33,12 +33,15 @@ export function ActividadForm({
   abierto,
   oportunidadId,
   tarea,
+  inicial,
   onCerrar,
   onGuardado,
 }: {
   abierto: boolean;
   oportunidadId: string | null;
   tarea?: Tarea | null;
+  /** Valores con los que empieza el formulario (por ejemplo, tras escribir un correo). */
+  inicial?: { canal: Canal; detalle: string; contactoId: string | null } | null;
   onCerrar: () => void;
   onGuardado: () => void;
 }) {
@@ -62,10 +65,10 @@ export function ActividadForm({
 
   useEffect(() => {
     if (!abierto || !oportunidadId) return;
-    setCanal(tarea ? canalDeTarea(tarea.tipo) : "llamada");
+    setCanal(inicial?.canal ?? (tarea ? canalDeTarea(tarea.tipo) : "llamada"));
     setContacto("");
-    setResultado("");
-    setDetalle("");
+    setResultado(inicial ? "sin_respuesta" : "");
+    setDetalle(inicial?.detalle ?? "");
     setAgendar(true);
     setSigTitulo("");
     setSigTituloTocado(false);
@@ -89,7 +92,7 @@ export function ActividadForm({
       if (!vivo) return;
       const lista = (cs as Contacto[] | null) ?? [];
       setContactos(lista);
-      setContacto(lista.find((c) => c.es_gerente)?.id ?? lista[0]?.id ?? "");
+      setContacto(inicial?.contactoId ?? lista.find((c) => c.es_gerente)?.id ?? lista[0]?.id ?? "");
       setPendientes((pend as { id: string; cadencia_hasta_respuesta: boolean }[] | null) ?? []);
       setAgendar(!etapaFinal(opo.etapa));
     })();

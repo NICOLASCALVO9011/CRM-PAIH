@@ -4,6 +4,7 @@ import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import { SemaforoSalud } from "../components/Semaforo";
+import { CorreoForm } from "../components/CorreoForm";
 import { CANALES, MOTIVOS_PERDIDA, RESULTADOS, cop, diasDesde, etapa as etapaDe, etapaFinal, fecha, fechaHora } from "../lib/format";
 import type { Contacto, Evento, FilaSalud, Oportunidad, Propuesta, Tarea } from "../lib/types";
 import { Cargando, ErrorBox, Panel } from "../components/ui";
@@ -22,6 +23,8 @@ export default function OportunidadPage() {
   const [corregir, setCorregir] = useState(false);
   const [nuevaTarea, setNuevaTarea] = useState(false);
   const [actividad, setActividad] = useState(false);
+  const [correo, setCorreo] = useState(false);
+  const [inicialActividad, setInicialActividad] = useState<{ canal: "correo"; detalle: string; contactoId: string | null } | null>(null);
   const [nota, setNota] = useState("");
   const [error, setError] = useState("");
 
@@ -82,7 +85,8 @@ export default function OportunidadPage() {
           </p>
         </div>
         <div className="actions">
-          <button type="button" className="navy" onClick={() => setActividad(true)}>Registrar actividad</button>
+          <button type="button" className="navy" onClick={() => { setInicialActividad(null); setActividad(true); }}>Registrar actividad</button>
+          <button type="button" className="btn" onClick={() => setCorreo(true)}>Escribir correo</button>
           <button type="button" onClick={() => setEditar(true)}>Editar</button>
           {o.etapa === "perdida" && (
             <button
@@ -221,7 +225,7 @@ export default function OportunidadPage() {
             </dl>
           </Panel>
 
-          <Panel titulo="Historial y notas" color="adm" accion={<button type="button" onClick={() => setActividad(true)}>Registrar actividad</button>}>
+          <Panel titulo="Historial y notas" color="adm" accion={<button type="button" onClick={() => { setInicialActividad(null); setActividad(true); }}>Registrar actividad</button>}>
             <div className="row">
               <label className="grow">
                 Nueva nota
@@ -255,7 +259,17 @@ export default function OportunidadPage() {
 
       <CorregirEtapaForm abierto={corregir} oportunidad={o} onCerrar={() => setCorregir(false)} onGuardado={() => { setCorregir(false); recargarTodo(); }} />
       <OportunidadForm abierto={editar} oportunidad={o} onCerrar={() => setEditar(false)} onGuardado={() => { setEditar(false); recargarTodo(); }} />
-      <ActividadForm abierto={actividad} oportunidadId={o.id} onCerrar={() => setActividad(false)} onGuardado={() => { setActividad(false); tareas.reload(); eventos.reload(); }} />
+      <CorreoForm
+        abierto={correo}
+        oportunidad={o}
+        onCerrar={() => setCorreo(false)}
+        onEnviado={(r) => {
+          setCorreo(false);
+          setInicialActividad({ canal: "correo", detalle: `Correo «${r.asunto}»${r.para ? " a " + r.para : ""}.`, contactoId: r.contactoId });
+          setActividad(true);
+        }}
+      />
+      <ActividadForm abierto={actividad} oportunidadId={o.id} inicial={inicialActividad} onCerrar={() => setActividad(false)} onGuardado={() => { setActividad(false); tareas.reload(); eventos.reload(); }} />
       <TareaForm abierto={nuevaTarea} oportunidadId={o.id} entidadId={o.entidad_id} onCerrar={() => setNuevaTarea(false)} onGuardado={() => { setNuevaTarea(false); tareas.reload(); }} />
     </>
   );
