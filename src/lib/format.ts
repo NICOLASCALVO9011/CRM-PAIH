@@ -1,4 +1,4 @@
-import type { Canal, Etapa, EstadoCliente, EstadoPropuesta, ResultadoActividad, Tarea, Entidad } from "./types";
+import type { Canal, CategoriaPronostico, Etapa, EstadoCliente, EstadoPropuesta, ResultadoActividad, Tarea, Entidad } from "./types";
 
 export const ETAPAS: { id: Etapa; nombre: string; prob: number; color: string }[] = [
   { id: "prospecto", nombre: "Prospecto", prob: 10, color: "var(--muted)" },
@@ -22,6 +22,27 @@ export function etapasPermitidas(actual: Etapa): typeof ETAPAS {
   return ETAPAS.filter((e, j) => j >= i || e.id === "perdida");
 }
 export const puedePasar = (de: Etapa, a: Etapa) => etapasPermitidas(de).some((e) => e.id === a);
+
+/** Categorías del pronóstico, de la más segura a la menos. */
+export const CATEGORIAS_PRONOSTICO: Record<CategoriaPronostico, { nombre: string; ayuda: string }> = {
+  comprometido: { nombre: "Comprometido", ayuda: "Está seguro de cerrarla en el mes de su cierre estimado." },
+  mejor_caso: { nombre: "Mejor caso", ayuda: "Puede cerrarse en ese mes si todo sale bien." },
+  embudo: { nombre: "Embudo", ayuda: "Todavía no hay señales claras de cierre." },
+  omitir: { nombre: "Fuera del pronóstico", ayuda: "No cuenta en el pronóstico (por ejemplo, está en pausa)." },
+};
+
+/** Categoría que aplica cuando el comercial no ha elegido (igual que categoria_efectiva en la base de datos). */
+export const categoriaEfectiva = (et: Etapa, c: CategoriaPronostico | null | undefined): CategoriaPronostico | "ganada" | "perdida" =>
+  et === "ganada" || et === "perdida" ? et : c ?? (et === "negociacion" ? "mejor_caso" : "embudo");
+
+/** Primer día del mes (AAAA-MM-01) desplazado n meses. */
+export const mesMas = (iso: string, n: number) => {
+  const [a, m] = iso.split("-").map(Number);
+  const d = new Date(Date.UTC(a, m - 1 + n, 1));
+  return d.toISOString().slice(0, 8) + "01";
+};
+export const nombreMes = (iso: string) =>
+  new Date(iso.slice(0, 10) + "T12:00:00").toLocaleDateString("es-CO", { month: "long", year: "numeric" });
 
 export const MOTIVOS_PERDIDA: Record<string, string> = {
   precio: "Precio",

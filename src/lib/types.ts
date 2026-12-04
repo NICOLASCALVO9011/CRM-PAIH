@@ -59,9 +59,28 @@ export interface Oportunidad {
   competidor?: string;
   reactivar_en?: string | null;
   reactivada_desde?: string | null;
+  categoria_pronostico?: CategoriaPronostico | null;
   creado_en: string;
   actualizado_en: string;
   entidades?: (Pick<Entidad, "id" | "nombre" | "ciudad"> & Partial<Pick<Entidad, "departamento">>) | null;
+}
+
+export type CategoriaPronostico = "comprometido" | "mejor_caso" | "embudo" | "omitir";
+
+/** Una fila de la vista pronostico_mensual (por comercial y mes). */
+export interface FilaPronostico {
+  responsable_id: string | null;
+  mes: string | null;
+  meta_valor: number;
+  meta_ganadas: number;
+  ganado: number;
+  ganadas: number;
+  comprometido: number;
+  mejor_caso: number;
+  embudo: number;
+  ponderado: number;
+  abiertas: number;
+  atrasadas: number;
 }
 
 export type EstadoPropuesta = "pendiente" | "aprobada" | "rechazada";

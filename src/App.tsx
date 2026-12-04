@@ -12,6 +12,7 @@ import Importar from "./pages/Importar";
 import Propuestas from "./pages/Propuestas";
 import Tareas from "./pages/Tareas";
 import Visitas from "./pages/Visitas";
+import Pronostico from "./pages/Pronostico";
 import Cotizar from "./pages/Cotizar";
 import Configuracion from "./pages/Configuracion";
 import Contacto from "./pages/Contacto";
@@ -79,6 +80,7 @@ function Layout() {
             Propuestas {puedeAprobar && pendientes > 0 && <span className="count" aria-label={`${pendientes} por aprobar`}>{pendientes}</span>}
           </NavLink>
           <NavLink to="/tareas">Tareas</NavLink>
+          <NavLink to="/pronostico">Pronóstico</NavLink>
           <NavLink to="/configuracion">Configuración</NavLink>
         </div>
       </nav>
@@ -95,6 +97,7 @@ function Layout() {
           <Route path="/propuestas" element={<Propuestas />} />
           <Route path="/tareas" element={<Tareas />} />
           <Route path="/visitas" element={<Visitas />} />
+          <Route path="/pronostico" element={<Pronostico />} />
           <Route path="/configuracion" element={<Configuracion />} />
           <Route path="/tarifas" element={<Cotizar modo="tarifas" />} />
           <Route path="*" element={<Navigate to="/" replace />} />
