@@ -10,6 +10,8 @@ import { LIMITES_POR_DEFECTO } from "../lib/salud";
 import { VARIABLES, type PlantillaCorreo } from "../lib/plantillas";
 import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Panel } from "../components/ui";
+import { ComisionesConfig } from "../components/ComisionesConfig";
+import { usePuedeVerComisiones } from "../lib/comisiones";
 
 const ROLES: Record<Rol, string> = { comercial: "Comercial", director: "Director comercial", admin: "Administrador" };
 
@@ -861,12 +863,13 @@ function RespuestaContacto() {
 }
 
 export default function Configuracion() {
+  const verComisiones = usePuedeVerComisiones();
   return (
     <>
       <div className="page-head"><h1>Configuración</h1></div>
       <div className="grid2">
         <div className="stack"><Equipo /><Reglas /><Guia /><Plantillas /></div>
-        <div className="stack"><MiPerfil /><Probabilidad /><Postventa /><Avisos /><RespuestaContacto /></div>
+        <div className="stack"><MiPerfil /><Probabilidad /><Postventa />{verComisiones && <ComisionesConfig />}<Avisos /><RespuestaContacto /></div>
       </div>
     </>
   );

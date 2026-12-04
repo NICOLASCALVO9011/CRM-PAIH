@@ -60,6 +60,17 @@ paso; al registrar una actividad o cumplir la última tarea pendiente, el CRM no
 siguiente (la base de datos lo exige). Las oportunidades que quedan sin próximo paso (por ejemplo, las
 importadas de Excel) aparecen en **Inicio › Sin próximo paso** y con un aviso en la oportunidad.
 
+### Comisiones de los comerciales
+
+Lo que un comercial gana en un mes se le paga en la liquidación del mes siguiente (pestaña **Comisiones**).
+Por defecto: 5 % de la implementación más 5 % del valor del primer año (12 mensualidades) en ventas nuevas y
+ampliaciones (sobre el valor que se agrega), y 2,5 % del año en renovaciones. Solo se liquida cuando el director
+marca que el cliente pagó el primer mes; si paga tarde, la comisión pasa al mes siguiente al pago.
+Los porcentajes, un bono opcional por cumplir la meta y la fecha desde la que se comisiona se cambian en
+**Configuración › Comisiones**. Al **cerrar la liquidación** queda guardada tal como está: no cambia si después se
+editan los porcentajes y ninguna oportunidad se paga dos veces. Las comisiones las ven solo el director comercial
+y el administrador; los comerciales no ven la pestaña ni pueden consultarlas en la base.
+
 ### Roles
 
 - **Comercial:** maneja entidades, oportunidades, tareas y propuestas.
@@ -102,7 +113,8 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20261225000000_mi_dia.sql`](supabase/migrations/20261225000000_mi_dia.sql) y
    [`20261226000000_entidades_momentos_compra.sql`](supabase/migrations/20261226000000_entidades_momentos_compra.sql) y
    [`20261227000000_formulario_contacto.sql`](supabase/migrations/20261227000000_formulario_contacto.sql) y
-   [`20261228000000_fusionar_entidades.sql`](supabase/migrations/20261228000000_fusionar_entidades.sql).
+   [`20261228000000_fusionar_entidades.sql`](supabase/migrations/20261228000000_fusionar_entidades.sql) y, al final,
+   [`20270101000000_comisiones.sql`](supabase/migrations/20270101000000_comisiones.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -292,6 +304,7 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20261226000000_entidades_momentos_compra.sql \
                -f supabase/migrations/20261227000000_formulario_contacto.sql \
                -f supabase/migrations/20261228000000_fusionar_entidades.sql \
+               -f supabase/migrations/20270101000000_comisiones.sql \
                -f supabase/tests/flujo.sql \
                -f supabase/tests/seguridad.sql \
                -f supabase/tests/avisos.sql \
@@ -314,10 +327,11 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/tests/mi_dia.sql \
                -f supabase/tests/entidades_momentos_compra.sql \
                -f supabase/tests/formulario_contacto.sql \
-               -f supabase/tests/fusionar_entidades.sql
+               -f supabase/tests/fusionar_entidades.sql \
+               -f supabase/tests/comisiones.sql
 ```
 
-Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK` y `FUSION OK`. `avisos.sql` prueba el formulario de contacto
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK` y `COMISIONES OK`. `avisos.sql` prueba el formulario de contacto
 (sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
 de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.
