@@ -81,6 +81,17 @@ export interface FilaSalud {
   comite: number;
 }
 
+/** Una fila de la vista conversion_etapas. */
+export interface ConversionEtapa {
+  etapa: Etapa;
+  orden: number;
+  cerradas: number;
+  ganadas: number;
+  probabilidad_fija: number;
+  probabilidad_real: number | null;
+  suficiente: boolean;
+}
+
 export type CategoriaPronostico = "comprometido" | "mejor_caso" | "embudo" | "omitir";
 
 /** Una fila de la vista pronostico_mensual (por comercial y mes). */

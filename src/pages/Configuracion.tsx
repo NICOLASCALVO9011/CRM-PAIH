@@ -3,9 +3,9 @@ import { Link } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
-import type { Aviso, Configuracion as Config, Etapa, GuiaEtapa, PasoCadencia, Rol } from "../lib/types";
+import type { Aviso, ConversionEtapa, Configuracion as Config, Etapa, GuiaEtapa, PasoCadencia, Rol } from "../lib/types";
 import { NumeroInput } from "../components/NumeroInput";
-import { ETAPAS_ABIERTAS, TIPOS_TAREA } from "../lib/format";
+import { ETAPAS_ABIERTAS, TIPOS_TAREA, etapa as etapaDe } from "../lib/format";
 import { LIMITES_POR_DEFECTO } from "../lib/salud";
 import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Panel } from "../components/ui";
@@ -559,13 +559,84 @@ function Guia() {
   );
 }
 
+/** Probabilidad por etapa: la fija de siempre o la conversión real del equipo. */
+function Probabilidad() {
+  const { puedeAprobar } = useSession();
+  const conv = useQuery(() => supabase.from("conversion_etapas").select("*").order("orden"), []);
+  const conf = useQuery(() => supabase.from("configuracion").select("probabilidad_real").eq("id", 1).maybeSingle(), []);
+  const [msg, setMsg] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const real = !!(conf.data as { probabilidad_real?: boolean } | null)?.probabilidad_real;
+  const filas = (conv.data as ConversionEtapa[] | null) ?? [];
+  const conDatos = filas.filter((f) => f.suficiente).length;
+
+  const cambiar = async (v: boolean) => {
+    setOcupado(true);
+    const { error } = await supabase.from("configuracion").update({ probabilidad_real: v }).eq("id", 1);
+    setOcupado(false);
+    if (error) return setMsg("No se guardó: " + errorText(error));
+    setMsg(v ? "Las oportunidades que cambien de etapa usarán la probabilidad real." : "Se volvió a la probabilidad fija.");
+    conf.reload();
+  };
+  const aplicar = async () => {
+    if (!confirm("¿Poner la probabilidad sugerida a todas las oportunidades abiertas? Se reemplaza la que cada comercial haya escrito a mano.")) return;
+    setOcupado(true);
+    const { data, error } = await supabase.rpc("aplicar_probabilidad_real");
+    setOcupado(false);
+    setMsg(error ? "No se aplicó: " + errorText(error) : `Probabilidad actualizada en ${data} oportunidades abiertas.`);
+  };
+
+  return (
+    <Panel titulo="Probabilidad por etapa" color="fact">
+      <ErrorBox error={conv.error || conf.error} reintentar={conv.reload} />
+      <p className="note" style={{ marginTop: 0 }}>
+        De las oportunidades cerradas en los últimos 24 meses que llegaron a cada etapa, cuántas se ganaron. Se usa solo cuando hay 5 o más cerradas en esa etapa.
+      </p>
+      <table className="tabla-pronostico compacta">
+        <thead>
+          <tr>
+            <th>Etapa</th>
+            <th>Fija</th>
+            <th>Real</th>
+            <th>Cerradas</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filas.map((f) => (
+            <tr key={f.etapa}>
+              <td>{etapaDe(f.etapa).nombre}</td>
+              <td>{f.probabilidad_fija} %</td>
+              <td>
+                {f.probabilidad_real === null ? <span className="note">—</span> : <b>{f.probabilidad_real} %</b>}
+                {f.probabilidad_real !== null && !f.suficiente && <div className="note">pocos datos</div>}
+              </td>
+              <td>{f.ganadas} ganadas de {f.cerradas}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <label className="check" style={{ marginTop: 10 }}>
+        <input type="checkbox" checked={real} disabled={!puedeAprobar || ocupado} onChange={(e) => cambiar(e.target.checked)} /> Usar la probabilidad real al cambiar de etapa
+      </label>
+      {real && conDatos === 0 && <div className="warnbox">Aún no hay etapas con datos suficientes: mientras tanto se usa la fija.</div>}
+      {puedeAprobar && real && (
+        <div className="actions" style={{ marginTop: 8 }}>
+          <button type="button" className="btn" onClick={aplicar} disabled={ocupado}>Aplicar a las oportunidades abiertas</button>
+        </div>
+      )}
+      {!puedeAprobar && <p className="note">Solo el director comercial la cambia.</p>}
+      {msg && <div className="okbox" role="status">{msg}</div>}
+    </Panel>
+  );
+}
+
 export default function Configuracion() {
   return (
     <>
       <div className="page-head"><h1>Configuración</h1></div>
       <div className="grid2">
         <div className="stack"><Equipo /><Reglas /><Guia /></div>
-        <div className="stack"><MiPerfil /><Avisos /></div>
+        <div className="stack"><MiPerfil /><Probabilidad /><Avisos /></div>
       </div>
     </>
   );
