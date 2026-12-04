@@ -235,3 +235,9 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wr
 .comite .quien { display: flex; flex-direction: column; min-width: 0; }
 .comite select { width: auto; padding: 3px 6px; font-size: .8rem; }
 .comite select.postura { color: var(--c); font-weight: 600; }
+
+/* Estado del envío de avisos */
+.diagnostico { background: #f6f9fc; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: .85rem; }
+.diagnostico ul { margin: 6px 0; padding-left: 0; list-style: none; display: grid; gap: 3px; }
+.diagnostico li.ok { color: var(--navy); }
+.diagnostico li.falta { color: var(--bad); }

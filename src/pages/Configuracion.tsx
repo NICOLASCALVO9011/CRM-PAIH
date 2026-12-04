@@ -193,12 +193,62 @@ function Reglas() {
   );
 }
 
+interface EstadoAvisos {
+  clave_resend: boolean;
+  clave_contacto: boolean;
+  pg_net: boolean;
+  pg_cron: boolean;
+  tarea_programada: boolean;
+  ultima_ejecucion: { inicio: string; estado: string; mensaje: string } | null;
+  remitente: string;
+  remitente_cambiado: boolean;
+  pendientes: number;
+}
+
+const CORREO_PUBLICO = /@(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|me)\.[a-z.]+>?\s*$/i;
+
+/** Lista de lo que hace falta para que los correos salgan, con el paso para arreglar cada cosa. */
+function DiagnosticoAvisos({ d }: { d: EstadoAvisos }) {
+  const items: [boolean, string, string][] = [
+    [d.clave_resend, "Clave de Resend guardada", "Falta: en Supabase › SQL Editor ejecute select vault.create_secret('re_…', 'resend_api_key'); con su clave de Resend."],
+    [d.pg_net && d.pg_cron, "Extensiones pg_net y pg_cron activas", "Falta: actívelas en Supabase › Database › Extensions y ejecute de nuevo 20261214000000_avisos_diagnostico.sql."],
+    [d.tarea_programada, "Envío automático cada minuto", "Falta: ejecute de nuevo 20261214000000_avisos_diagnostico.sql en el SQL Editor."],
+    [d.clave_contacto, "Clave del formulario de contacto", "Falta para el formulario público (README, sección 4, paso 2). No afecta los demás avisos."],
+  ];
+  const u = d.ultima_ejecucion;
+  return (
+    <div className="diagnostico">
+      <b>Estado del envío</b>
+      <ul>
+        {items.map(([ok, txt, falta]) => (
+          <li key={txt} className={ok ? "ok" : "falta"}>{ok ? "✓ " + txt : "✗ " + falta}</li>
+        ))}
+      </ul>
+      <p className="note">
+        {u ? <>Última revisión de la cola: {new Date(u.inicio).toLocaleString("es-CO")} ({u.estado === "succeeded" ? "sin errores" : u.mensaje || u.estado}). </> : null}
+        Se envía desde <b>{d.remitente}</b>.
+        {d.remitente_cambiado ? " Resend no acepta un Gmail u otro correo personal como remitente sin un dominio verificado, así que se usa el de Resend y las respuestas le llegan a su correo. Mientras no verifique un dominio, Resend solo entrega a la cuenta con la que se registró." : ""}
+      </p>
+    </div>
+  );
+}
+
+/** Traduce los errores más comunes de Resend a una instrucción. */
+function explicarError(e: string) {
+  if (/domain is not verified|verify a domain|own email address/i.test(e))
+    return "Resend no acepta este remitente o destinatario sin dominio verificado. Use onboarding@resend.dev y envíe solo a su correo de Resend, o verifique su dominio.";
+  if (/^\s*401|api key is invalid|missing api key/i.test(e)) return "La clave de Resend no es válida. Cree una nueva y actualícela en el Vault.";
+  if (/^\s*429/.test(e)) return "Resend pidió esperar (límite de envíos). Se reintenta solo.";
+  return e.slice(0, 160);
+}
+
 const ESTADO_AVISO: Record<Aviso["estado"], string> = { pendiente: "En cola", enviando: "Enviando", enviado: "Enviado", error: "No se pudo enviar" };
 
 function Avisos() {
   const { puedeAprobar, perfiles } = useSession();
   const q = useQuery(() => supabase.from("configuracion").select("*").eq("id", 1).single(), []);
   const cola = useQuery(() => supabase.from("avisos").select("*").order("creado_en", { ascending: false }).limit(8), []);
+  const diag = useQuery(() => supabase.rpc("estado_avisos"), []);
   const [c, setC] = useState<Config | null>(null);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -237,6 +287,15 @@ function Avisos() {
     if (error) return setError(errorText(error));
     setMsg("Correo de prueba en cola. Debe llegarle en uno o dos minutos; revise también el spam.");
     cola.reload();
+    diag.reload();
+  };
+  const enviarAhora = async () => {
+    setMsg("");
+    setError("");
+    const { data, error } = await supabase.rpc("procesar_avisos_ahora");
+    if (error) return setError(errorText(error));
+    setMsg(data ? `Se enviaron ${data} avisos a Resend. En unos segundos verá aquí si salieron.` : "No salió nada: revise el estado del envío.");
+    setTimeout(() => { cola.reload(); diag.reload(); }, 4000);
   };
   const avisos = (cola.data ?? []) as Aviso[];
   const activos = perfiles.filter((p) => p.activo);
@@ -285,7 +344,11 @@ function Avisos() {
         </label>
       </div>
       <div className="row">
-        <label className="grow">Remitente de los correos<input value={c.remitente_avisos} maxLength={200} onChange={(e) => setC({ ...c, remitente_avisos: e.target.value })} /></label>
+        <label className="grow">
+          Remitente de los correos
+          <input value={c.remitente_avisos} maxLength={200} placeholder="CRM PAIH <onboarding@resend.dev>" onChange={(e) => setC({ ...c, remitente_avisos: e.target.value })} />
+          {CORREO_PUBLICO.test(c.remitente_avisos) && <small className="note">Un Gmail u otro correo personal no sirve como remitente: se usará onboarding@resend.dev y las respuestas le llegarán a este correo.</small>}
+        </label>
         <label className="grow">Dirección del CRM (para el enlace)<input value={c.url_crm} placeholder="https://crm.paih.co" maxLength={200} onChange={(e) => setC({ ...c, url_crm: e.target.value })} /></label>
       </div>
       <ErrorBox error={error} />
@@ -293,7 +356,9 @@ function Avisos() {
       <div className="actions">
         <button type="button" className="primary" onClick={guardar}>Guardar avisos</button>
         <button type="button" onClick={probar}>Enviarme un correo de prueba</button>
+        <button type="button" onClick={enviarAhora}>Enviar ahora</button>
       </div>
+      {diag.data ? <DiagnosticoAvisos d={diag.data as EstadoAvisos} /> : null}
       {avisos.length > 0 && (
         <table>
           <thead><tr><th>Últimos avisos</th><th>Para</th><th>Estado</th></tr></thead>
@@ -302,7 +367,11 @@ function Avisos() {
               <tr key={a.id} title={a.error || undefined}>
                 <td>{a.asunto}<br /><small className="note">{new Date(a.creado_en).toLocaleString("es-CO")}</small></td>
                 <td>{a.correo}</td>
-                <td>{ESTADO_AVISO[a.estado]}{a.estado === "error" && a.error ? <><br /><small className="note">{a.error.slice(0, 120)}</small></> : null}</td>
+                <td>
+                  {ESTADO_AVISO[a.estado]}
+                  {a.intentos > 0 && a.estado !== "enviado" ? ` (intento ${a.intentos} de 3)` : ""}
+                  {a.estado !== "enviado" && a.error ? <><br /><small className="note">{explicarError(a.error)}</small></> : null}
+                </td>
               </tr>
             ))}
           </tbody>

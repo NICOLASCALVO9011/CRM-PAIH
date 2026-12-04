@@ -84,7 +84,8 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20261210000000_avisos_diarios.sql`](supabase/migrations/20261210000000_avisos_diarios.sql) y
    [`20261211000000_dias_por_etapa.sql`](supabase/migrations/20261211000000_dias_por_etapa.sql) y
    [`20261212000000_guia_etapas.sql`](supabase/migrations/20261212000000_guia_etapas.sql) y
-   [`20261213000000_comite_compra.sql`](supabase/migrations/20261213000000_comite_compra.sql).
+   [`20261213000000_comite_compra.sql`](supabase/migrations/20261213000000_comite_compra.sql) y
+   [`20261214000000_avisos_diagnostico.sql`](supabase/migrations/20261214000000_avisos_diagnostico.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -145,7 +146,9 @@ envía un correo al responsable. Los correos salen con [Resend](https://resend.c
 3. **Cloudflare.** En su proyecto de Pages, **Settings › Variables and Secrets › Add**, tipo **Secret**,
    nombre `CONTACTO_CLAVE` y como valor la clave del paso anterior. Vuelva a publicar (**Deployments ›
    Retry deployment**). El formulario usa además `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`, que ya están.
-4. **Revisar que el envío programado quedó activo.** En **Integrations › Cron** debe aparecer `paih-avisos`
+4. **Revisar que el envío quedó activo.** En el CRM, **Configuración › Avisos por correo › Estado del envío**
+   muestra con ✓ o ✗ qué falta (clave de Resend, extensiones, envío cada minuto) y el botón **Enviar ahora**.
+   Si un aviso falla, ahí mismo aparece el error de Resend explicado. También puede revisarlo así: En **Integrations › Cron** debe aparecer `paih-avisos`
    cada minuto. Si no aparece, active **pg_cron** y **pg_net** en **Database › Extensions** y vuelva a ejecutar
    la migración `20261208000000_avisos.sql`.
 5. **En el CRM, Configuración › Avisos por correo** (director o administrador): elija quién recibe las
@@ -257,6 +260,7 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20261211000000_dias_por_etapa.sql \
                -f supabase/migrations/20261212000000_guia_etapas.sql \
                -f supabase/migrations/20261213000000_comite_compra.sql \
+               -f supabase/migrations/20261214000000_avisos_diagnostico.sql \
                -f supabase/tests/flujo.sql \
                -f supabase/tests/seguridad.sql \
                -f supabase/tests/avisos.sql \
@@ -264,10 +268,11 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/tests/avisos_diarios.sql \
                -f supabase/tests/dias_por_etapa.sql \
                -f supabase/tests/guia_etapas.sql \
-               -f supabase/tests/comite_compra.sql
+               -f supabase/tests/comite_compra.sql \
+               -f supabase/tests/avisos_diagnostico.sql
 ```
 
-Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK` y `COMITE OK`. `avisos.sql` prueba el formulario de contacto
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK` y `DIAGNOSTICO OK`. `avisos.sql` prueba el formulario de contacto
 (sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
 de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.
