@@ -352,7 +352,9 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20270125000000_reparto_solicitudes.sql \
                -f supabase/tests/reparto_solicitudes.sql \
                -f supabase/migrations/20270201000000_seguridad_controles.sql \
-               -f supabase/tests/seguridad_controles.sql
+               -f supabase/tests/seguridad_controles.sql \
+               -f supabase/migrations/20270205000000_auditoria.sql \
+               -f supabase/tests/auditoria.sql
 ```
 
 Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK`, `COMISIONES OK`, `PERMISOS OK`, `REPS OK`, `ACEPTACION OK` y `REPARTO OK`. `avisos.sql` prueba el formulario de contacto
