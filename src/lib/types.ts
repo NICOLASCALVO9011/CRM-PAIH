@@ -216,6 +216,9 @@ export interface Configuracion {
   dias_seguimiento: number;
   dias_sin_actividad: number;
   responsable_solicitudes: string | null;
+  reparto_modo?: "fijo" | "turno" | "departamento";
+  reparto_turno?: string[];
+  reparto_ultimo?: string | null;
   avisos_activos: boolean;
   remitente_avisos: string;
   url_crm: string;

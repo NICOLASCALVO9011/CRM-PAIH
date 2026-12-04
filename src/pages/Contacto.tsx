@@ -1,8 +1,17 @@
 import { useRef, useState, type FormEvent } from "react";
+import { buscarDepartamento, buscarMunicipio } from "../lib/divipola";
 
 // Formulario público de solicitud de contacto (no pide inicio de sesión).
 // Envía a /api/contacto (functions/api/contacto.ts), que lo registra en el CRM y avisa al responsable.
 const VACIO = { nombre: "", cargo: "", entidad: "", nit: "", ciudad: "", correo: "", telefono: "", mensaje: "", sitio_web: "" };
+
+/** Municipio (código DANE) de lo que escribió en «Ciudad», si se reconoce sin dudas. Acepta «Pasto» o «Pasto, Nariño». */
+function municipioDe(ciudad: string) {
+  const [nombre = "", depto = ""] = ciudad.split(",").map((s) => s.trim());
+  const d = depto ? buscarDepartamento(depto) : null;
+  const m = buscarMunicipio(nombre, d?.codigo);
+  return m.length === 1 ? { municipio_codigo: m[0].codigo, departamento: m[0].departamento } : { municipio_codigo: "", departamento: "" };
+}
 
 export default function Contacto() {
   const [f, setF] = useState(VACIO);
@@ -40,7 +49,7 @@ export default function Contacto() {
       const r = await fetch("/api/contacto", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...f, ...origen.current, autoriza_datos: autoriza, segundos: Math.round((Date.now() - abierto.current) / 1000) }),
+        body: JSON.stringify({ ...f, ...municipioDe(f.ciudad), ...origen.current, autoriza_datos: autoriza, segundos: Math.round((Date.now() - abierto.current) / 1000) }),
       });
       const j = (await r.json().catch(() => ({}))) as { error?: string };
       if (!r.ok) setError(j.error || "No pudimos enviar su solicitud. Intente de nuevo en unos minutos.");

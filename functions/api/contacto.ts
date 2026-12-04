@@ -16,10 +16,10 @@ interface Contexto {
   env: Env;
 }
 
-const CAMPOS = ["nombre", "cargo", "entidad", "nit", "ciudad", "correo", "telefono", "mensaje", "utm_source", "utm_medium", "utm_campaign", "pagina"] as const;
+const CAMPOS = ["nombre", "cargo", "entidad", "nit", "ciudad", "correo", "telefono", "mensaje", "utm_source", "utm_medium", "utm_campaign", "pagina", "municipio_codigo", "departamento"] as const;
 const LARGOS: Record<(typeof CAMPOS)[number], number> = {
   nombre: 150, cargo: 150, entidad: 200, nit: 20, ciudad: 100, correo: 254, telefono: 30, mensaje: 2000,
-  utm_source: 100, utm_medium: 100, utm_campaign: 100, pagina: 300,
+  utm_source: 100, utm_medium: 100, utm_campaign: 100, pagina: 300, municipio_codigo: 5, departamento: 100,
 };
 
 const json = (status: number, body: unknown) =>
