@@ -19,7 +19,7 @@ import { MarcarPago } from "../components/MarcarPago";
 export default function OportunidadPage() {
   const { id = "" } = useParams();
   const nav = useNavigate();
-  const { nombre, puedeAprobar } = useSession();
+  const { nombre, puedeAprobar, puede } = useSession();
   const [editar, setEditar] = useState(false);
   const [corregir, setCorregir] = useState(false);
   const [nuevaTarea, setNuevaTarea] = useState(false);
@@ -139,7 +139,7 @@ export default function OportunidadPage() {
         <div className="stack">
           <Panel titulo={`Propuestas (${lp.length})`} color="fact">
             <ErrorBox error={props.error} reintentar={props.reload} />
-            {hayPendiente && <div className="warnbox">Hay una propuesta esperando la aprobación del director comercial.</div>}
+            {hayPendiente && <div className="warnbox">Hay una propuesta esperando la aprobación del gerente comercial.</div>}
             {lp.length ? (
               <div className="tablebox">
                 <table style={{ minWidth: 640 }}>
@@ -300,7 +300,7 @@ export default function OportunidadPage() {
               ))}
             </ul>
           </Panel>
-          {puedeAprobar && (
+          {puede("eliminar") && (
             <button type="button" className="ghost danger" style={{ alignSelf: "flex-start" }} onClick={eliminar}>Eliminar oportunidad</button>
           )}
         </div>

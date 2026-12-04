@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import type { Perfil } from "./types";
+import { PERMISOS_POR_DEFECTO, type Permiso } from "./permisos";
 
 interface Ctx {
   session: Session | null;
@@ -10,6 +11,9 @@ interface Ctx {
   cargando: boolean;
   puedeAprobar: boolean;
   esAdmin: boolean;
+  /** ¿El rol del usuario tiene este permiso? (Configuración › Roles y permisos) */
+  puede: (permiso: Permiso) => boolean;
+  recargarPermisos: () => Promise<void>;
   nombre: (id: string | null | undefined) => string;
   recargarPerfiles: () => Promise<void>;
   salir: () => Promise<void>;
@@ -21,6 +25,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [perfiles, setPerfiles] = useState<Perfil[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [permisos, setPermisos] = useState<Permiso[] | null>(null);
+
+  const recargarPermisos = useCallback(async () => {
+    const { data, error } = await supabase.rpc("mis_permisos");
+    // Si la migración de permisos aún no se ha ejecutado, se usan los permisos por defecto del rol.
+    setPermisos(error ? null : ((data as Permiso[]) ?? []));
+  }, []);
 
   const recargarPerfiles = useCallback(async () => {
     const { data } = await supabase.from("perfiles").select("*").order("nombre");
@@ -44,21 +55,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!session) {
       setPerfiles([]);
+      setPermisos(null);
       return;
     }
     setCargando(true);
-    recargarPerfiles().finally(() => setCargando(false));
-  }, [session?.user.id, recargarPerfiles]); // eslint-disable-line react-hooks/exhaustive-deps
+    Promise.all([recargarPerfiles(), recargarPermisos()]).finally(() => setCargando(false));
+  }, [session?.user.id, recargarPerfiles, recargarPermisos]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = useMemo<Ctx>(() => {
     const perfil = perfiles.find((p) => p.id === session?.user.id) ?? null;
+    const activo = !!perfil && perfil.activo;
+    const lista = permisos ?? (perfil ? PERMISOS_POR_DEFECTO[perfil.rol] : []);
+    const puede = (x: Permiso) => activo && (perfil!.rol === "admin" || lista.includes(x));
     return {
       session,
       perfil,
       perfiles,
       cargando,
-      puedeAprobar: !!perfil && perfil.activo && (perfil.rol === "director" || perfil.rol === "admin"),
-      esAdmin: !!perfil && perfil.activo && perfil.rol === "admin",
+      puedeAprobar: puede("gerencia"),
+      esAdmin: activo && perfil!.rol === "admin",
+      puede,
+      recargarPermisos,
       nombre: (id) => {
         const p = id ? perfiles.find((x) => x.id === id) : undefined;
         return p ? p.nombre.trim() || p.correo : "—";
@@ -68,7 +85,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await supabase.auth.signOut();
       },
     };
-  }, [session, perfiles, cargando, recargarPerfiles]);
+  }, [session, perfiles, cargando, permisos, recargarPerfiles, recargarPermisos]);
 
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }

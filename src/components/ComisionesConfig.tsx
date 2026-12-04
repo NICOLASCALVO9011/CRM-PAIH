@@ -10,7 +10,7 @@ import { ErrorBox, Panel } from "./ui";
 
 const EJEMPLO = { implementacion: 3000000, mensual: 900000 };
 
-/** Ejemplo en pesos para que el director vea qué significa cada porcentaje. */
+/** Ejemplo en pesos para que el gerente comercial vea qué significa cada porcentaje. */
 export function ejemploComision(c: ConfigComisiones, tipo: TipoVenta) {
   const impl = tipo === "renovacion" ? 0 : EJEMPLO.implementacion;
   const sus = EJEMPLO.mensual * (c[`mensualidades_${tipo}`] + (12 * c[`pct_anio_${tipo}`]) / 100);
@@ -97,7 +97,7 @@ export function ComisionesConfig() {
           <input type="checkbox" checked={c.exigir_pago} onChange={(e) => set("exigir_pago", e.target.checked)} /> Pagar solo cuando el cliente haya pagado el primer mes
         </label>
         {c.exigir_pago && (
-          <p className="note">El director marca el pago en la oportunidad o en Comisiones. Si el cliente paga tarde, la comisión pasa al mes siguiente al pago.</p>
+          <p className="note">El gerente comercial marca el pago en la oportunidad o en Comisiones. Si el cliente paga tarde, la comisión pasa al mes siguiente al pago.</p>
         )}
       </fieldset>
       {puedeAprobar ? (
@@ -105,7 +105,7 @@ export function ComisionesConfig() {
           <button type="button" className="btn primary" onClick={guardar} disabled={ocupado}>{ocupado ? "Guardando…" : "Guardar comisiones"}</button>
         </div>
       ) : (
-        <p className="note">Solo el director comercial la cambia.</p>
+        <p className="note">Solo el gerente comercial la cambia.</p>
       )}
       {msg && <div className="okbox" role="status">{msg}</div>}
     </Panel>

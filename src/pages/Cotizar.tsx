@@ -17,7 +17,7 @@ interface Datos {
 /**
  * Abre el cotizador PAIH dentro del CRM. El cotizador conserva su lógica y su propuesta en Word;
  * el CRM le entrega la entidad, el gerente y las tarifas, y guarda la propuesta con su consecutivo.
- * Con modo="tarifas" solo muestra paquetes y tarifas (las edita el director comercial).
+ * Con modo="tarifas" solo muestra paquetes y tarifas (las edita el gerente comercial).
  */
 export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "tarifas" }) {
   const { id = "" } = useParams();
@@ -92,7 +92,7 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
     w.postMessage(
       {
         type: "paih:load",
-        // Quien aprobó la propuesta o, si aún no se aprueba, el director comercial del equipo.
+        // Quien aprobó la propuesta o, si aún no se aprueba, el gerente comercial del equipo.
         director: firmanteNombre || "Director comercial PAIH",
         directorRole: firmanteCargo || datos.config.cargo_director,
         rates: datos.config.tarifas,
@@ -174,7 +174,7 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
             <>
               <div className="crumbs"><Link to="/configuracion">Configuración</Link></div>
               <h1>Paquetes y tarifas</h1>
-              <p className="sub">{puedeAprobar ? "Los cambios se guardan solos y aplican a las propuestas nuevas de todo el equipo." : "Solo el director comercial puede cambiarlas."}</p>
+              <p className="sub">{puedeAprobar ? "Los cambios se guardan solos y aplican a las propuestas nuevas de todo el equipo." : "Solo el gerente comercial puede cambiarlas."}</p>
             </>
           ) : (
             <>

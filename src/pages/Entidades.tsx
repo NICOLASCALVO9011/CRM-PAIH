@@ -15,7 +15,7 @@ type Fila = Entidad & { contactos: Pick<Contacto, "nombre" | "cargo" | "es_geren
 
 export default function Entidades() {
   const nav = useNavigate();
-  const { nombre, puedeAprobar } = useSession();
+  const { nombre, puedeAprobar, puede } = useSession();
   const [verDup, setVerDup] = useState(false);
   const [buscar, setBuscar] = useState("");
   const [estado, setEstado] = useState("");
@@ -69,8 +69,8 @@ export default function Entidades() {
         </div>
         <div className="actions">
           {puedeAprobar && <button type="button" onClick={() => setVerDup(!verDup)}>{verDup ? "Ocultar duplicados" : "Buscar duplicados"}</button>}
-          <Link className="btn" to="/entidades/importar">Importar desde Excel</Link>
-          <button type="button" onClick={exportar}>Exportar a Excel (CSV)</button>
+          {puede("importar") && <Link className="btn" to="/entidades/importar">Importar desde Excel</Link>}
+          {puede("exportar") && <button type="button" onClick={exportar}>Exportar a Excel (CSV)</button>}
           <button type="button" className="primary" onClick={() => setNueva(true)}>Nueva entidad</button>
         </div>
       </div>

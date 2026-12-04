@@ -53,7 +53,7 @@ export default function Login() {
             <li style={{ ["--c" as string]: "var(--teal)" }}>
               <div>
                 <b>Propuestas con consecutivo</b>
-                <span>Versiones, aprobación del director comercial y descarga en Word.</span>
+                <span>Versiones, aprobación del gerente comercial y descarga en Word.</span>
               </div>
             </li>
             <li style={{ ["--c" as string]: "var(--m-rad)" }}>

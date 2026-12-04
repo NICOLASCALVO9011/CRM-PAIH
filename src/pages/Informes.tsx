@@ -51,7 +51,7 @@ const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : null)
 
 /** Informes de ventas: conversión, tiempos, resultado, pérdidas y actividad del equipo. */
 export default function Informes() {
-  const { perfiles, nombre } = useSession();
+  const { perfiles, nombre, puede } = useSession();
   const [periodo, setPeriodo] = useState<Periodo>("trimestre");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
@@ -154,8 +154,8 @@ export default function Informes() {
           <p className="sub">Cómo se mueve el embudo, cuánto tarda cada etapa y qué hace el equipo, en el periodo elegido.</p>
         </div>
         <div className="actions">
-          <button type="button" className="btn" onClick={exportar} disabled={!inf}>Exportar a Excel (CSV)</button>
-          <button type="button" className="btn" onClick={exportarActividades} disabled={!!exportando}>{exportando || "Exportar actividades"}</button>
+          {puede("exportar") && <button type="button" className="btn" onClick={exportar} disabled={!inf}>Exportar a Excel (CSV)</button>}
+          {puede("exportar") && <button type="button" className="btn" onClick={exportarActividades} disabled={!!exportando}>{exportando || "Exportar actividades"}</button>}
         </div>
       </div>
 

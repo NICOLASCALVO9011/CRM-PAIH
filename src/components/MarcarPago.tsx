@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { hoy } from "../lib/format";
 
-/** Fecha en que el cliente pagó el primer mes (habilita la comisión). Solo para el director. */
+/** Fecha en que el cliente pagó el primer mes (habilita la comisión). Solo para el gerente comercial. */
 export function MarcarPago({ entidad, onMarcar }: { entidad: string; onMarcar: (dia: string) => Promise<void> }) {
   const [dia, setDia] = useState(hoy());
   const [ocupado, setOcupado] = useState(false);

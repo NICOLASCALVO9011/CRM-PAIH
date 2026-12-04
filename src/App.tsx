@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { configured, supabase } from "./lib/supabase";
 import { useSession } from "./lib/session";
+import { ROLES, type Permiso } from "./lib/permisos";
 import Login from "./pages/Login";
 import Inicio from "./pages/Inicio";
 import Embudo from "./pages/Embudo";
@@ -37,8 +38,22 @@ function SinConfigurar() {
   );
 }
 
+/** Muestra la pantalla solo si el rol tiene el permiso; si no, un aviso. */
+function Con({ permiso, children }: { permiso: Permiso; children: ReactElement }) {
+  const { puede } = useSession();
+  if (puede(permiso)) return children;
+  return (
+    <section className="panel" style={{ marginTop: 24 }}>
+      <div className="head">Sin acceso</div>
+      <div className="body">
+        <p>Su rol no tiene acceso a esta opción. Si la necesita, pídale al administrador que la active en Configuración › Roles y permisos.</p>
+      </div>
+    </section>
+  );
+}
+
 function Layout() {
-  const { perfil, puedeAprobar, salir } = useSession();
+  const { perfil, puedeAprobar, puede, salir } = useSession();
   const [pendientes, setPendientes] = useState(0);
   const loc = useLocation();
   useEffect(() => {
@@ -63,7 +78,7 @@ function Layout() {
           </NavLink>
           <div className="user">
             <span>
-              {perfil?.nombre || perfil?.correo} · {perfil ? { comercial: "Comercial", director: "Director comercial", admin: "Administrador" }[perfil.rol] : ""}
+              {perfil?.nombre || perfil?.correo} · {perfil ? ROLES[perfil.rol] : ""}
             </span>
             <button type="button" onClick={salir}>
               Salir
@@ -75,16 +90,18 @@ function Layout() {
       <nav className="tabs" aria-label="Secciones">
         <div className="inner">
           <NavLink to="/" end>Inicio</NavLink>
-          <NavLink to="/embudo">Embudo</NavLink>
-          <NavLink to="/entidades">Entidades</NavLink>
-          <NavLink to="/visitas">Visitas</NavLink>
-          <NavLink to="/propuestas">
-            Propuestas {puedeAprobar && pendientes > 0 && <span className="count" aria-label={`${pendientes} por aprobar`}>{pendientes}</span>}
-          </NavLink>
-          <NavLink to="/tareas">Tareas</NavLink>
-          <NavLink to="/pronostico">Pronóstico</NavLink>
-          <NavLink to="/informes">Informes</NavLink>
-          <NavLink to="/comisiones">Comisiones</NavLink>
+          {puede("embudo") && <NavLink to="/embudo">Embudo</NavLink>}
+          {puede("entidades") && <NavLink to="/entidades">Entidades</NavLink>}
+          {puede("visitas") && <NavLink to="/visitas">Visitas</NavLink>}
+          {puede("propuestas") && (
+            <NavLink to="/propuestas">
+              Propuestas {puedeAprobar && pendientes > 0 && <span className="count" aria-label={`${pendientes} por aprobar`}>{pendientes}</span>}
+            </NavLink>
+          )}
+          {puede("tareas") && <NavLink to="/tareas">Tareas</NavLink>}
+          {puede("pronostico") && <NavLink to="/pronostico">Pronóstico</NavLink>}
+          {puede("informes") && <NavLink to="/informes">Informes</NavLink>}
+          {puede("comisiones") && <NavLink to="/comisiones">Comisiones</NavLink>}
           <NavLink to="/configuracion">Configuración</NavLink>
         </div>
       </nav>
@@ -92,18 +109,18 @@ function Layout() {
         {perfilIncompleto(perfil) ? <CompletarPerfil /> : (
         <Routes>
           <Route path="/" element={<Inicio />} />
-          <Route path="/embudo" element={<Embudo />} />
+          <Route path="/embudo" element={<Con permiso="embudo"><Embudo /></Con>} />
           <Route path="/oportunidades/:id" element={<OportunidadPage />} />
           <Route path="/oportunidades/:id/cotizar" element={<Cotizar />} />
-          <Route path="/entidades" element={<Entidades />} />
-          <Route path="/entidades/importar" element={<Importar />} />
+          <Route path="/entidades" element={<Con permiso="entidades"><Entidades /></Con>} />
+          <Route path="/entidades/importar" element={<Con permiso="importar"><Importar /></Con>} />
           <Route path="/entidades/:id" element={<EntidadPage />} />
-          <Route path="/propuestas" element={<Propuestas />} />
-          <Route path="/tareas" element={<Tareas />} />
-          <Route path="/visitas" element={<Visitas />} />
-          <Route path="/pronostico" element={<Pronostico />} />
-          <Route path="/informes" element={<Informes />} />
-          <Route path="/comisiones" element={<Comisiones />} />
+          <Route path="/propuestas" element={<Con permiso="propuestas"><Propuestas /></Con>} />
+          <Route path="/tareas" element={<Con permiso="tareas"><Tareas /></Con>} />
+          <Route path="/visitas" element={<Con permiso="visitas"><Visitas /></Con>} />
+          <Route path="/pronostico" element={<Con permiso="pronostico"><Pronostico /></Con>} />
+          <Route path="/informes" element={<Con permiso="informes"><Informes /></Con>} />
+          <Route path="/comisiones" element={<Con permiso="comisiones"><Comisiones /></Con>} />
           <Route path="/configuracion" element={<Configuracion />} />
           <Route path="/tarifas" element={<Cotizar modo="tarifas" />} />
           <Route path="*" element={<Navigate to="/" replace />} />

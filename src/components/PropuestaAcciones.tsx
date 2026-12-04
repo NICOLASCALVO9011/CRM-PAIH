@@ -6,7 +6,7 @@ import { ESTADO_CLIENTE, ESTADO_PROPUESTA, cop, fecha, fechaHora } from "../lib/
 import type { EstadoCliente, Propuesta, Version } from "../lib/types";
 import { Pill } from "./ui";
 
-/** Estado, aprobación del director y respuesta del cliente de una propuesta. */
+/** Estado, aprobación del gerente comercial y respuesta del cliente de una propuesta. */
 export function PropuestaAcciones({ p, onCambio, compacto = false }: { p: Propuesta; onCambio: () => void; compacto?: boolean }) {
   const { puedeAprobar, nombre } = useSession();
   const [revisando, setRevisando] = useState(false);
