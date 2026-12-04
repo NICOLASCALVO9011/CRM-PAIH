@@ -76,8 +76,9 @@ do $$ begin
   raise notice 'OK: sin clave los avisos esperan';
 end $$;
 insert into vault.decrypted_secrets values ('resend_api_key', 're_prueba');
-do $$ declare n int; begin
-  n := procesar_avisos();
+do $$ declare n int := 0; k int; begin
+  -- Salen hasta 20 por llamada: se llama hasta vaciar la cola.
+  loop k := procesar_avisos(); n := n + k; exit when k < 20; end loop;
   if n = 0 or exists (select 1 from avisos where estado = 'pendiente') then raise exception 'FALLA: no envió (%)', n; end if;
   if not exists (select 1 from net.enviados where url = 'https://api.resend.com/emails' and headers ->> 'Authorization' = 'Bearer re_prueba'
                  and body -> 'to' ->> 0 = 'admin@paih.co') then raise exception 'FALLA: llamada a Resend'; end if;

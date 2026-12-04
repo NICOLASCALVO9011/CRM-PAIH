@@ -229,6 +229,9 @@ export interface Configuracion {
   limite_descuento: number;
   tope_auto_mensual: number;
   limites_etapa: Partial<Record<Etapa, number>>;
+  respuesta_contacto: boolean;
+  respuesta_asunto: string;
+  respuesta_texto: string;
 }
 
 export interface Aviso {
