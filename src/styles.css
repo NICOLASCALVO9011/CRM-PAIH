@@ -375,3 +375,4 @@ a.mi-dia-chip:hover { border-color: var(--teal); }
 fieldset.grupo { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 fieldset.grupo legend { font-size: .82rem; color: var(--muted); padding: 0 4px; font-weight: 600; }
 .facts-titulo { margin: 6px 0 0; font-family: var(--display); font-size: .9rem; color: var(--navy); }
+pre.vista-correo { white-space: pre-wrap; font-family: inherit; font-size: .86rem; background: #f6f8fa; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 8px 0 0; }

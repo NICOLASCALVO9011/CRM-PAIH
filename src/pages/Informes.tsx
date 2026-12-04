@@ -59,6 +59,14 @@ export default function Informes() {
   const [d0, d1] = rango(periodo, desde, hasta);
 
   const q = useQuery(() => supabase.rpc("informe_ventas", { p_desde: d0, p_hasta: d1, p_responsable: resp || null }), [d0, d1, resp]);
+  const web = useQuery(
+    () => {
+      let w = supabase.from("solicitudes_por_origen").select("campania,fuente,etapa,responsable_id").gte("creado_en", d0).lt("creado_en", sumarDias(d1, 1));
+      if (resp) w = w.eq("responsable_id", resp);
+      return w;
+    },
+    [d0, d1, resp],
+  );
   const conf = useQuery(() => supabase.from("configuracion").select("limites_etapa").eq("id", 1).maybeSingle(), []);
   const limites: LimitesEtapa = (conf.data as { limites_etapa?: LimitesEtapa } | null)?.limites_etapa ?? LIMITES_POR_DEFECTO;
   const inf = q.data as Informe | null;
@@ -297,10 +305,61 @@ export default function Informes() {
                   <p className="empty">No se perdió ninguna oportunidad en este periodo.</p>
                 )}
               </Panel>
+
+              <SolicitudesWeb filas={(web.data as FilaWeb[] | null) ?? []} />
             </div>
           </div>
         </>
       )}
     </>
+  );
+}
+
+type FilaWeb = { campania: string; fuente: string; etapa: string | null; responsable_id: string | null };
+
+/** Solicitudes del formulario de la web por campaña y fuente, con cuántas siguen vivas y cuántas se ganaron. */
+function SolicitudesWeb({ filas }: { filas: FilaWeb[] }) {
+  const grupos = useMemo(() => {
+    const m = new Map<string, { campania: string; fuente: string; n: number; vivas: number; ganadas: number }>();
+    for (const f of filas) {
+      const k = f.campania + "|" + f.fuente;
+      const g = m.get(k) ?? { campania: f.campania, fuente: f.fuente, n: 0, vivas: 0, ganadas: 0 };
+      g.n++;
+      if (f.etapa === "ganada") g.ganadas++;
+      else if (f.etapa && f.etapa !== "perdida") g.vivas++;
+      m.set(k, g);
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n);
+  }, [filas]);
+  return (
+    <Panel titulo={`Solicitudes de la web (${filas.length})`} color="teal">
+      {grupos.length ? (
+        <table className="tabla-pronostico compacta">
+          <thead>
+            <tr>
+              <th>Campaña</th>
+              <th>Fuente</th>
+              <th>Solicitudes</th>
+              <th>En el embudo</th>
+              <th>Ganadas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {grupos.map((g) => (
+              <tr key={g.campania + g.fuente}>
+                <td>{g.campania}</td>
+                <td>{g.fuente}</td>
+                <td>{g.n}</td>
+                <td>{g.vivas}</td>
+                <td>{g.ganadas}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="empty">No llegaron solicitudes por el formulario de la web en este periodo.</p>
+      )}
+      <p className="note">Para medir una campaña, compártala con un enlace como /contacto?utm_source=linkedin&amp;utm_campaign=nombre.</p>
+    </Panel>
   );
 }
