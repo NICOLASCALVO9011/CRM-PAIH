@@ -12,6 +12,7 @@ import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Panel } from "../components/ui";
 import { ComisionesConfig } from "../components/ComisionesConfig";
 import { CATALOGO, ROLES, type Permiso } from "../lib/permisos";
+import { DEPARTAMENTOS } from "../lib/divipola";
 
 function MiPerfil() {
   const { perfil, recargarPerfiles } = useSession();
@@ -285,8 +286,162 @@ function explicarError(e: string) {
 
 const ESTADO_AVISO: Record<Aviso["estado"], string> = { pendiente: "En cola", enviando: "Enviando", enviado: "Enviado", error: "No se pudo enviar" };
 
-function Avisos() {
+type ModoReparto = "fijo" | "turno" | "departamento";
+const MODOS_REPARTO: [ModoReparto, string, string][] = [
+  ["fijo", "Siempre a la misma persona", "Todas las entidades nuevas le llegan a una sola persona."],
+  ["turno", "Por turnos", "Uno y uno entre las personas marcadas, en orden."],
+  ["departamento", "Por departamento", "Según dónde queda la entidad. Si el departamento no tiene a nadie, va por turnos."],
+];
+
+/** Reparto automático de las solicitudes que llegan por el formulario de la web. */
+function Reparto() {
   const { puedeAprobar, perfiles } = useSession();
+  const q = useQuery(() => supabase.from("configuracion").select("reparto_modo,reparto_turno,responsable_solicitudes").eq("id", 1).maybeSingle(), []);
+  const reglas = useQuery(() => supabase.from("reparto_departamentos").select("departamento,perfil_id"), []);
+  const [modo, setModo] = useState<ModoReparto>("fijo");
+  const [fijo, setFijo] = useState("");
+  const [turno, setTurno] = useState<string[]>([]);
+  const [deptos, setDeptos] = useState<Record<string, string>>({});
+  const [listo, setListo] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => {
+    const d = q.data as { reparto_modo?: ModoReparto; reparto_turno?: string[]; responsable_solicitudes?: string | null } | null;
+    const r = reglas.data as { departamento: string; perfil_id: string }[] | null;
+    if (!d || !r) return;
+    setModo(d.reparto_modo ?? "fijo");
+    setTurno(d.reparto_turno ?? []);
+    setFijo(d.responsable_solicitudes ?? "");
+    setDeptos(Object.fromEntries(r.map((x) => [x.departamento, x.perfil_id])));
+    setListo(true);
+  }, [q.data, reglas.data]);
+  const activos = perfiles.filter((p) => p.activo);
+  const nombre = (id: string) => {
+    const p = perfiles.find((x) => x.id === id);
+    return p ? p.nombre || p.correo : "Alguien que ya no está";
+  };
+  if (!listo) return <Panel titulo="Reparto de solicitudes web" color="adm"><ErrorBox error={q.error || reglas.error} reintentar={() => { q.reload(); reglas.reload(); }} /></Panel>;
+
+  const enTurno = (id: string) => turno.includes(id);
+  const marcar = (id: string, si: boolean) => setTurno(si ? [...turno, id] : turno.filter((x) => x !== id));
+  const mover = (i: number, d: -1 | 1) => {
+    const l = [...turno];
+    [l[i], l[i + d]] = [l[i + d], l[i]];
+    setTurno(l);
+  };
+  const guardar = async () => {
+    setMsg("");
+    setError("");
+    if (modo !== "fijo" && !turno.length) return setError("Marque al menos una persona para el turno.");
+    setOcupado(true);
+    const { error: e1 } = await supabase
+      .from("configuracion")
+      .update({ reparto_modo: modo, reparto_turno: turno, responsable_solicitudes: fijo || null, actualizado_en: new Date().toISOString() })
+      .eq("id", 1);
+    let e2 = null;
+    if (!e1) {
+      const filas = Object.entries(deptos).filter(([, p]) => p).map(([departamento, perfil_id]) => ({ departamento, perfil_id }));
+      const quitar = Object.entries(deptos).filter(([, p]) => !p).map(([d]) => d);
+      if (quitar.length) e2 = (await supabase.from("reparto_departamentos").delete().in("departamento", quitar)).error;
+      if (!e2 && filas.length) e2 = (await supabase.from("reparto_departamentos").upsert(filas)).error;
+    }
+    setOcupado(false);
+    if (e1 || e2) return setError(errorText(e1 || e2));
+    setMsg("Reparto guardado. Aplica a las próximas solicitudes.");
+    q.reload();
+    reglas.reload();
+  };
+
+  return (
+    <Panel titulo="Reparto de solicitudes web" color="adm">
+      <p className="note" style={{ marginTop: 0 }}>
+        A quién le llega una solicitud del formulario de la web cuando la entidad no tiene dueño. Si ya tiene una oportunidad abierta o un
+        responsable, sigue con esa persona.
+      </p>
+      <fieldset className="avisos-tipos" disabled={!puedeAprobar}>
+        <legend>Cómo repartir</legend>
+        {MODOS_REPARTO.map(([k, t, d]) => (
+          <label key={k} className="check">
+            <input type="radio" name="reparto_modo" checked={modo === k} onChange={() => setModo(k)} />
+            <span><b>{t}</b>. {d}</span>
+          </label>
+        ))}
+      </fieldset>
+      {modo === "fijo" ? (
+        <label style={{ maxWidth: 420 }}>
+          Persona que recibe
+          <select value={fijo} disabled={!puedeAprobar} onChange={(e) => setFijo(e.target.value)}>
+            <option value="">El primer administrador</option>
+            {activos.map((p) => <option key={p.id} value={p.id}>{p.nombre || p.correo}</option>)}
+          </select>
+        </label>
+      ) : (
+        <fieldset className="avisos-tipos" disabled={!puedeAprobar}>
+          <legend>Quiénes entran al turno{modo === "departamento" ? " (para departamentos sin persona asignada)" : ""}</legend>
+          {turno.map((id, i) => (
+            <div key={id} className="row" style={{ alignItems: "center", gap: 6 }}>
+              <label className="check grow">
+                <input type="checkbox" checked onChange={() => marcar(id, false)} />
+                <span>{i + 1}. {nombre(id)}</span>
+              </label>
+              <button type="button" aria-label="Subir" disabled={i === 0} onClick={() => mover(i, -1)}>↑</button>
+              <button type="button" aria-label="Bajar" disabled={i === turno.length - 1} onClick={() => mover(i, 1)}>↓</button>
+            </div>
+          ))}
+          {activos.filter((p) => !enTurno(p.id)).map((p) => (
+            <label key={p.id} className="check">
+              <input type="checkbox" checked={false} onChange={() => marcar(p.id, true)} />
+              <span>{p.nombre || p.correo}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {modo === "departamento" && (
+        <fieldset className="avisos-tipos" disabled={!puedeAprobar}>
+          <legend>Persona por departamento</legend>
+          {DEPARTAMENTOS.filter((d) => deptos[d.codigo]).map((d) => (
+            <div key={d.codigo} className="row" style={{ alignItems: "flex-end", gap: 6 }}>
+              <label className="grow">
+                {d.nombre}
+                <select value={deptos[d.codigo]} onChange={(e) => setDeptos({ ...deptos, [d.codigo]: e.target.value })}>
+                  {activos.map((p) => <option key={p.id} value={p.id}>{p.nombre || p.correo}</option>)}
+                  {!activos.some((p) => p.id === deptos[d.codigo]) && <option value={deptos[d.codigo]}>{nombre(deptos[d.codigo])} (inactivo)</option>}
+                </select>
+              </label>
+              <button type="button" aria-label={`Quitar ${d.nombre}`} onClick={() => setDeptos({ ...deptos, [d.codigo]: "" })}>×</button>
+            </div>
+          ))}
+          {activos.length > 0 && (
+            <label>
+              Agregar un departamento
+              <select value="" onChange={(e) => e.target.value && setDeptos({ ...deptos, [e.target.value]: activos[0].id })}>
+                <option value="">Elija el departamento…</option>
+                {DEPARTAMENTOS.filter((d) => !deptos[d.codigo]).map((d) => <option key={d.codigo} value={d.codigo}>{d.nombre}</option>)}
+              </select>
+            </label>
+          )}
+          <p className="note" style={{ marginBottom: 0 }}>
+            Los departamentos que no estén aquí van por turnos. El departamento sale de la ciudad que la persona escribe en el formulario, o
+            del municipio de la entidad si ya está en el CRM.
+          </p>
+        </fieldset>
+      )}
+      <ErrorBox error={error} />
+      {msg && <div className="okbox" role="status">{msg}</div>}
+      {puedeAprobar ? (
+        <div className="actions">
+          <button type="button" className="primary" onClick={guardar} disabled={ocupado}>{ocupado ? "Guardando…" : "Guardar reparto"}</button>
+        </div>
+      ) : (
+        <p className="note">Solo el gerente comercial cambia el reparto.</p>
+      )}
+    </Panel>
+  );
+}
+
+function Avisos() {
+  const { puedeAprobar } = useSession();
   const q = useQuery(() => supabase.from("configuracion").select("*").eq("id", 1).single(), []);
   const cola = useQuery(() => supabase.from("avisos").select("*").order("creado_en", { ascending: false }).limit(8), []);
   const diag = useQuery(() => supabase.rpc("estado_avisos"), []);
@@ -307,7 +462,6 @@ function Avisos() {
       .from("configuracion")
       .update({
         avisos_activos: c.avisos_activos,
-        responsable_solicitudes: c.responsable_solicitudes,
         remitente_avisos: c.remitente_avisos.trim(),
         url_crm: url,
         aviso_resumen: c.aviso_resumen,
@@ -341,7 +495,6 @@ function Avisos() {
     setTimeout(() => { cola.reload(); diag.reload(); }, 4000);
   };
   const avisos = (cola.data ?? []) as Aviso[];
-  const activos = perfiles.filter((p) => p.activo);
   return (
     <Panel titulo="Avisos por correo" color="adm">
       <label className="check">
@@ -387,15 +540,6 @@ function Avisos() {
           </label>
         </div>
       </fieldset>
-      <div className="row">
-        <label className="grow">
-          Quién recibe las solicitudes de entidades nuevas
-          <select value={c.responsable_solicitudes ?? ""} onChange={(e) => setC({ ...c, responsable_solicitudes: e.target.value || null })}>
-            <option value="">El primer administrador</option>
-            {activos.map((p) => <option key={p.id} value={p.id}>{p.nombre || p.correo}</option>)}
-          </select>
-        </label>
-      </div>
       <div className="row">
         <label className="grow">
           Remitente de los correos
@@ -970,7 +1114,7 @@ export default function Configuracion() {
       {esAdmin && <RolesPermisos />}
       <div className="grid2">
         <div className="stack">{(esAdmin || negocio) && <Equipo />}{negocio && <><Reglas /><Guia /><Plantillas /></>}</div>
-        <div className="stack"><MiPerfil />{negocio && <><Probabilidad /><Postventa />{puede("comisiones") && <ComisionesConfig />}<Avisos /><RespuestaContacto /></>}</div>
+        <div className="stack"><MiPerfil />{negocio && <><Probabilidad /><Postventa />{puede("comisiones") && <ComisionesConfig />}<Reparto /><Avisos /><RespuestaContacto /></>}</div>
       </div>
     </>
   );
