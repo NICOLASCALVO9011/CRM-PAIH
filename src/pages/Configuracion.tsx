@@ -5,8 +5,9 @@ import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import type { Aviso, ConversionEtapa, Configuracion as Config, Etapa, GuiaEtapa, PasoCadencia, Rol } from "../lib/types";
 import { NumeroInput } from "../components/NumeroInput";
-import { ETAPAS_ABIERTAS, TIPOS_TAREA, etapa as etapaDe } from "../lib/format";
+import { ETAPAS, ETAPAS_ABIERTAS, TIPOS_TAREA, etapa as etapaDe } from "../lib/format";
 import { LIMITES_POR_DEFECTO } from "../lib/salud";
+import { VARIABLES, type PlantillaCorreo } from "../lib/plantillas";
 import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Panel } from "../components/ui";
 
@@ -559,6 +560,88 @@ function Guia() {
   );
 }
 
+/** Plantillas de correo: el director las crea y edita; el equipo las usa desde la oportunidad. */
+function Plantillas() {
+  const { puedeAprobar } = useSession();
+  const q = useQuery(() => supabase.from("plantillas_correo").select("*").order("orden").order("nombre"), []);
+  const [ed, setEd] = useState<Partial<PlantillaCorreo> | null>(null);
+  const [msg, setMsg] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const lista = (q.data as PlantillaCorreo[] | null) ?? [];
+
+  const guardar = async () => {
+    if (!ed) return;
+    if (!ed.nombre?.trim() || !ed.asunto?.trim() || !ed.cuerpo?.trim()) return setMsg("Escriba el nombre, el asunto y el texto.");
+    setOcupado(true);
+    const fila = { nombre: ed.nombre, etapa: ed.etapa || null, asunto: ed.asunto, cuerpo: ed.cuerpo, activa: ed.activa ?? true, orden: ed.orden ?? (lista.length + 1) * 10 };
+    const { error } = ed.id ? await supabase.from("plantillas_correo").update(fila).eq("id", ed.id) : await supabase.from("plantillas_correo").insert(fila);
+    setOcupado(false);
+    if (error) return setMsg("No se guardó: " + errorText(error));
+    setMsg("Plantilla guardada.");
+    setEd(null);
+    q.reload();
+  };
+
+  return (
+    <Panel titulo={`Plantillas de correo (${lista.length})`} color="adm" accion={puedeAprobar && !ed ? <button type="button" onClick={() => { setMsg(""); setEd({ activa: true }); }}>Nueva plantilla</button> : undefined}>
+      <ErrorBox error={q.error} reintentar={q.reload} />
+      <p className="note" style={{ marginTop: 0 }}>Se usan desde la oportunidad con «Escribir correo». El CRM llena los datos del cliente y el correo sale desde la cuenta de cada comercial.</p>
+      {ed ? (
+        <div className="plantilla-edit">
+          <div className="row">
+            <label className="grow">
+              Nombre
+              <input value={ed.nombre ?? ""} onChange={(e) => setEd({ ...ed, nombre: e.target.value })} maxLength={80} />
+            </label>
+            <label className="grow">
+              Etapa sugerida
+              <select value={ed.etapa ?? ""} onChange={(e) => setEd({ ...ed, etapa: (e.target.value || null) as PlantillaCorreo["etapa"] })}>
+                <option value="">Cualquiera</option>
+                {ETAPAS.map((x) => (
+                  <option key={x.id} value={x.id}>{x.nombre}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label>
+            Asunto
+            <input value={ed.asunto ?? ""} onChange={(e) => setEd({ ...ed, asunto: e.target.value })} maxLength={200} />
+          </label>
+          <label>
+            Texto
+            <textarea value={ed.cuerpo ?? ""} onChange={(e) => setEd({ ...ed, cuerpo: e.target.value })} rows={10} maxLength={5000} />
+          </label>
+          <p className="note">Datos que se llenan solos: {VARIABLES.map(([k, d]) => <code key={k} title={d}>{`{{${k}}}`} </code>)}</p>
+          <label className="check">
+            <input type="checkbox" checked={ed.activa ?? true} onChange={(e) => setEd({ ...ed, activa: e.target.checked })} /> Activa
+          </label>
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => setEd(null)} disabled={ocupado}>Cancelar</button>
+            <button type="button" className="btn primary" onClick={guardar} disabled={ocupado}>{ocupado ? "Guardando…" : "Guardar plantilla"}</button>
+          </div>
+        </div>
+      ) : (
+        <ul className="tasks">
+          {lista.map((p) => (
+            <li key={p.id}>
+              <div className="tt">
+                <b>{p.nombre}</b>
+                <div className="meta">
+                  <span>{p.etapa ? etapaDe(p.etapa).nombre : "Cualquier etapa"}</span>
+                  <span>{p.asunto}</span>
+                  {!p.activa && <span className="pill">Inactiva</span>}
+                </div>
+              </div>
+              {puedeAprobar && <button type="button" className="btn" onClick={() => { setMsg(""); setEd(p); }}>Editar</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {msg && <div className="okbox" role="status">{msg}</div>}
+    </Panel>
+  );
+}
+
 /** Probabilidad por etapa: la fija de siempre o la conversión real del equipo. */
 function Probabilidad() {
   const { puedeAprobar } = useSession();
@@ -635,7 +718,7 @@ export default function Configuracion() {
     <>
       <div className="page-head"><h1>Configuración</h1></div>
       <div className="grid2">
-        <div className="stack"><Equipo /><Reglas /><Guia /></div>
+        <div className="stack"><Equipo /><Reglas /><Guia /><Plantillas /></div>
         <div className="stack"><MiPerfil /><Probabilidad /><Avisos /></div>
       </div>
     </>

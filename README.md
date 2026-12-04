@@ -16,12 +16,12 @@ registro en una base de datos compartida, en lugar del navegador.
 | **Inicio** | Valor mensual en juego y ponderado, ganadas del mes, tareas vencidas y de la semana, propuestas por aprobar. |
 | **Embudo** | Tablero por etapa: Prospecto → Primer contacto → Demo del tablero → Propuesta enviada → Negociación → Ganada / Perdida. Se arrastra o se cambia con el selector. Al marcar perdida pide el motivo, el competidor (si se fue con otro o por precio), qué pasó y una fecha para volver a intentar (sugerida según el motivo); ese día aparece la tarea «Reactivar» con el contexto. Una perdida se puede **Reactivar** como oportunidad nueva en Prospecto. Cada tarjeta muestra los días en la etapa contra el máximo recomendado y el próximo paso; se pone **amarilla** al pasar el máximo o con el próximo paso vencido y **roja** al doblarlo o sin próximo paso. Filtros por responsable, departamento y temperatura (frías, enfriándose, al día, sin próximo paso) y orden por días, valor o nombre. Columnas colapsables con conteo y valor siempre visibles, desplazamiento dentro de cada columna (25 tarjetas y «Ver más»), tarjetas compactas que se abren con «+» y una vista de **Lista** como alternativa. El navegador recuerda la vista, los filtros y las columnas colapsadas. |
 | **Entidades** | Clínicas, hospitales e IPS con NIT, tipo, complejidad, sedes y camas. Contactos con su rol en la compra; uno se marca como **gerente** y la propuesta sale a su nombre y cargo. |
-| **Oportunidad** | Datos, propuestas con sus versiones, tareas y el historial con notas y actividades. **Registrar actividad** guarda una llamada, visita, correo, WhatsApp, reunión o demo con quién se habló y el resultado, y agenda el próximo paso. Botón para abrir el cotizador. **Semáforo de salud** (verde, amarillo o rojo, de 0 a 100) con las razones: sin próximo paso, días de más en la etapa, sin actividad reciente, un solo contacto, propuesta vencida o cierre pasado. Las rojas salen en Inicio como «En riesgo». |
+| **Oportunidad** | Datos, propuestas con sus versiones, tareas y el historial con notas y actividades. **Registrar actividad** guarda una llamada, visita, correo, WhatsApp, reunión o demo con quién se habló y el resultado, y agenda el próximo paso. Botón para abrir el cotizador. **Semáforo de salud** (verde, amarillo o rojo, de 0 a 100) con las razones: sin próximo paso, días de más en la etapa, sin actividad reciente, un solo contacto, propuesta vencida o cierre pasado. Las rojas salen en Inicio como «En riesgo». **Escribir correo**: plantillas con los datos del cliente (gerente, entidad, propuesta, vigencia, firma) que se abren en el correo de cada comercial y luego se registran como actividad. |
 | **Propuestas** | Control de todas las propuestas: pendientes de aprobación, aprobadas sin enviar, enviadas, aceptadas, no aceptadas y rechazadas. Al marcarla enviada se crean dos seguimientos (a los 3 y a los 10 días); si el cliente responde se cierran. Unos días antes de vencer llega un aviso y una tarea para renovarla o cerrarla. Para pasar a Propuesta, Negociación o Ganada la entidad debe tener gerente con correo y número de camas (se puede apagar en Configuración). El cotizador tiene un **descuento especial** (0–50 %). Si el director enciende la **aprobación automática**, la propuesta con tarifas vigentes y descuento dentro del límite queda aprobada al enviarla; las demás van al director. |
 | **Tareas** | Vencidas, de hoy y próximas, por responsable. Al marcar hecha una tarea de una oportunidad se registra el resultado y el próximo paso. Se pueden posponer en un clic. |
 | **Pronóstico** | Por mes y por comercial: meta, ganado, comprometido, mejor caso, embudo y ponderado, con una barra de avance frente a la meta. El director fija las metas. Cada oportunidad se marca Comprometido, Mejor caso, Embudo o Fuera del pronóstico (por defecto según la etapa). Incluye el resumen de por qué se pierde. |
 | **Visitas** | Plan de visitas por municipio: elija departamento y municipio, vea cada entidad con su gerente, oportunidad abierta, último contacto y última visita, marque las que va a visitar y agende la gira en un paso. La agenda muestra las visitas por día (atrasadas primero); al cumplir una se registra el resultado y el próximo paso. En el celular la agenda aparece arriba. |
-| **Configuración** | Equipo y roles, prefijo del consecutivo, días de seguimiento, aprobación automática (límite de descuento y tope mensual), probabilidad por etapa (la fija o la conversión real del equipo en los últimos 24 meses), y paquetes y tarifas del cotizador. |
+| **Configuración** | Equipo y roles, prefijo del consecutivo, días de seguimiento, aprobación automática (límite de descuento y tope mensual), probabilidad por etapa (la fija o la conversión real del equipo en los últimos 24 meses), plantillas de correo, y paquetes y tarifas del cotizador. |
 
 ### Flujo de una propuesta
 
@@ -94,7 +94,8 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20261218000000_aprobacion_automatica.sql`](supabase/migrations/20261218000000_aprobacion_automatica.sql) y
    [`20261219000000_pronostico_metas.sql`](supabase/migrations/20261219000000_pronostico_metas.sql) y
    [`20261220000000_salud_oportunidad.sql`](supabase/migrations/20261220000000_salud_oportunidad.sql) y
-   [`20261221000000_probabilidad_real.sql`](supabase/migrations/20261221000000_probabilidad_real.sql).
+   [`20261221000000_probabilidad_real.sql`](supabase/migrations/20261221000000_probabilidad_real.sql) y
+   [`20261222000000_plantillas_correo.sql`](supabase/migrations/20261222000000_plantillas_correo.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -277,6 +278,7 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20261219000000_pronostico_metas.sql \
                -f supabase/migrations/20261220000000_salud_oportunidad.sql \
                -f supabase/migrations/20261221000000_probabilidad_real.sql \
+               -f supabase/migrations/20261222000000_plantillas_correo.sql \
                -f supabase/tests/flujo.sql \
                -f supabase/tests/seguridad.sql \
                -f supabase/tests/avisos.sql \
@@ -292,10 +294,11 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/tests/aprobacion_automatica.sql \
                -f supabase/tests/pronostico_metas.sql \
                -f supabase/tests/salud_oportunidad.sql \
-               -f supabase/tests/probabilidad_real.sql
+               -f supabase/tests/probabilidad_real.sql \
+               -f supabase/tests/plantillas_correo.sql
 ```
 
-Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK` y `PROBABILIDAD OK`. `avisos.sql` prueba el formulario de contacto
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK` y `PLANTILLAS OK`. `avisos.sql` prueba el formulario de contacto
 (sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
 de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.
