@@ -239,6 +239,11 @@ export interface Configuracion {
   respuesta_contacto: boolean;
   respuesta_asunto: string;
   respuesta_texto: string;
+  whatsapp_activo?: boolean;
+  whatsapp_numero_id?: string;
+  whatsapp_cuenta_id?: string;
+  whatsapp_numero_visible?: string;
+  whatsapp_version?: string;
 }
 
 export interface Aviso {

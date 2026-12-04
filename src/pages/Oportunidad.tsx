@@ -5,6 +5,7 @@ import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import { SemaforoSalud } from "../components/Semaforo";
 import { CorreoForm } from "../components/CorreoForm";
+import { WhatsAppForm } from "../components/WhatsAppForm";
 import { CANALES, MOTIVOS_PERDIDA, RESULTADOS, cop, diasDesde, etapa as etapaDe, etapaFinal, fecha, fechaHora, hoy } from "../lib/format";
 import type { Contacto, Evento, FilaSalud, Oportunidad, Propuesta, Tarea } from "../lib/types";
 import { Cargando, ErrorBox, Panel } from "../components/ui";
@@ -27,7 +28,8 @@ export default function OportunidadPage() {
   const [nuevaTarea, setNuevaTarea] = useState(false);
   const [actividad, setActividad] = useState(false);
   const [correo, setCorreo] = useState(false);
-  const [inicialActividad, setInicialActividad] = useState<{ canal: "correo"; detalle: string; contactoId: string | null } | null>(null);
+  const [whatsapp, setWhatsapp] = useState(false);
+  const [inicialActividad, setInicialActividad] = useState<{ canal: "correo" | "whatsapp"; detalle: string; contactoId: string | null } | null>(null);
   const [nota, setNota] = useState("");
   const [error, setError] = useState("");
 
@@ -90,6 +92,7 @@ export default function OportunidadPage() {
         <div className="actions">
           <button type="button" className="navy" onClick={() => { setInicialActividad(null); setActividad(true); }}>Registrar actividad</button>
           <button type="button" className="btn" onClick={() => setCorreo(true)}>Escribir correo</button>
+          {puede("whatsapp") && <button type="button" className="btn" onClick={() => setWhatsapp(true)}>WhatsApp</button>}
           <button type="button" onClick={() => setEditar(true)}>Editar</button>
           {o.etapa === "perdida" && (
             <button
@@ -317,6 +320,18 @@ export default function OportunidadPage() {
         onEnviado={(r) => {
           setCorreo(false);
           setInicialActividad({ canal: "correo", detalle: `Correo «${r.asunto}»${r.para ? " a " + r.para : ""}.`, contactoId: r.contactoId });
+          setActividad(true);
+        }}
+      />
+      <WhatsAppForm
+        abierto={whatsapp}
+        entidadId={o.entidad_id}
+        oportunidadId={o.id}
+        oportunidadValor={o.valor_mensual}
+        onCerrar={() => setWhatsapp(false)}
+        onEnviado={(r) => {
+          setWhatsapp(false);
+          setInicialActividad({ canal: "whatsapp", detalle: `WhatsApp «${r.plantilla}»: ${r.texto}`, contactoId: r.contactoId });
           setActividad(true);
         }}
       />

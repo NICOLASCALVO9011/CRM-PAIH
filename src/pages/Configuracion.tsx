@@ -51,6 +51,45 @@ function MiPerfil() {
   );
 }
 
+/** Mi WhatsApp: número y si quiero recibir mis avisos por WhatsApp. */
+function MiWhatsApp() {
+  const q = useQuery(() => supabase.rpc("mi_whatsapp"), []);
+  const [numero, setNumero] = useState("");
+  const [avisos, setAvisos] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const d = q.data as { whatsapp: string; avisos_whatsapp: boolean } | null;
+    if (d) {
+      setNumero(d.whatsapp ? (d.whatsapp.startsWith("57") ? d.whatsapp.slice(2) : "+" + d.whatsapp) : "");
+      setAvisos(d.avisos_whatsapp);
+    }
+  }, [q.data]);
+  // Sin la migración de WhatsApp en Supabase, no se muestra.
+  if (q.error && !q.data) return null;
+  const guardar = async () => {
+    setMsg("");
+    setError("");
+    const { error } = await supabase.rpc("actualizar_mi_whatsapp", { p_numero: numero, p_avisos: avisos });
+    if (error) return setError(errorText(error));
+    setMsg(avisos ? "Guardado. Sus avisos también le llegarán por WhatsApp." : "Guardado.");
+    q.reload();
+  };
+  return (
+    <Panel titulo="Mis avisos por WhatsApp" color="teal">
+      <label>Mi celular con WhatsApp<input inputMode="tel" value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="300 123 4567" /></label>
+      <label className="check">
+        <input type="checkbox" checked={avisos} onChange={(e) => setAvisos(e.target.checked)} />
+        Recibir también por WhatsApp los avisos que me llegan por correo
+      </label>
+      <p className="note">Llegan desde el número de WhatsApp de PAIH. Funciona cuando el administrador conecta WhatsApp y la plantilla de avisos está aprobada.</p>
+      <ErrorBox error={error} />
+      {msg && <div className="okbox">{msg}</div>}
+      <div className="actions"><button type="button" className="primary" onClick={guardar}>Guardar</button></div>
+    </Panel>
+  );
+}
+
 function Reglas() {
   const { puedeAprobar } = useSession();
   const q = useQuery(() => supabase.from("configuracion").select("*").eq("id", 1).single(), []);
@@ -964,7 +1003,7 @@ export default function Configuracion() {
         <Pestanas<PestanaConfig> etiqueta="Secciones de configuración" activa={activa} pestanas={pestanas} onCambio={(id) => setParams({ pestana: id }, { replace: true })} />
       )}
       <div role="tabpanel">
-        {activa === "perfil" && <div className="grid2"><MiPerfil /><div /></div>}
+        {activa === "perfil" && <div className="grid2"><MiPerfil /><MiWhatsApp /></div>}
         {activa === "reglas" && <div className="grid2"><div className="stack"><Reglas /></div><div className="stack"><Probabilidad /><Postventa /></div></div>}
         {activa === "guia" && <Guia />}
         {activa === "correos" && <div className="grid2"><div className="stack"><Plantillas /></div><div className="stack"><Reparto /><RespuestaContacto /><Avisos /></div></div>}
