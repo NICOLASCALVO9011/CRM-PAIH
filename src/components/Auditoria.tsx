@@ -36,6 +36,7 @@ export const AREAS: Record<string, string> = {
   tareas: "Tareas",
   solicitudes_contacto: "Solicitudes web",
   liquidaciones: "Liquidaciones de comisiones",
+  asistente_uso: "Asistente IA",
 };
 const OPERACION = { crear: "Creó", cambiar: "Cambió", eliminar: "Eliminó" } as const;
 const CLASE = { crear: "st-ok", cambiar: "st-enviada", eliminar: "st-bad" } as const;
@@ -74,6 +75,10 @@ const finDia = (d: string) => new Date(Date.parse(`${d}T05:00:00Z`) + 864e5).toI
 function enlace(f: Fila): string | null {
   if (f.operacion === "eliminar") return null;
   if (f.tabla === "oportunidades") return `/oportunidades/${f.registro_id}`;
+  if (f.tabla === "asistente_uso") {
+    const op = f.cambios.oportunidad_id?.[1];
+    return typeof op === "string" ? `/oportunidades/${op}` : null;
+  }
   if (f.tabla === "entidades") return `/entidades/${f.registro_id}`;
   if (f.tabla === "configuracion") return "/configuracion";
   if (f.tabla === "permisos_rol" || f.tabla === "perfiles") return "/seguridad?pestana=roles";

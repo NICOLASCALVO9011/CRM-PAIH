@@ -429,3 +429,15 @@ input.switch:disabled:checked { background: var(--m-adm); opacity: .7; }
 .audit-detalle table { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .audit-detalle td.antes { color: var(--bad); text-decoration: line-through; text-decoration-color: rgba(155,44,44,.35); word-break: break-word; }
 .audit-detalle td.despues { color: #1e6b33; font-weight: 600; word-break: break-word; }
+
+/* Asistente con IA (panel de la oportunidad) */
+.asistente { display: flex; flex-direction: column; gap: 8px; }
+.asistente .actions { margin: 0; }
+.asistente-resumen { margin: 0; font-size: .9rem; line-height: 1.45; }
+.asistente-lista { margin: 2px 0 0; padding-left: 18px; font-size: .85rem; }
+.asistente-lista li { margin: 2px 0; }
+.asistente-lista.ok li::marker { color: var(--green); }
+.asistente-lista.riesgo li::marker { color: var(--warn); }
+.asistente-paso, .asistente-correo { border: 1px solid var(--line, #e3e7ee); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.asistente-paso .facts-titulo, .asistente-correo .facts-titulo { margin: 0; }
+.asistente-cuerpo { white-space: pre-wrap; max-height: 9.5em; overflow: auto; }

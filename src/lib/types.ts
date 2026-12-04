@@ -239,6 +239,11 @@ export interface Configuracion {
   respuesta_contacto: boolean;
   respuesta_asunto: string;
   respuesta_texto: string;
+  asistente_activo?: boolean;
+  asistente_modelo?: "claude-opus-5-5" | "claude-sonnet-5-5";
+  asistente_tope_mes?: number;
+  asistente_tope_dia?: number;
+  asistente_instrucciones?: string;
 }
 
 export interface Aviso {

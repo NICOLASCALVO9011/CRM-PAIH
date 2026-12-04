@@ -24,6 +24,7 @@ registro en una base de datos compartida, en lugar del navegador.
 | **Tareas** | Vencidas, de hoy y próximas, por responsable. Al marcar hecha una tarea de una oportunidad se registra el resultado y el próximo paso. Se pueden posponer en un clic. |
 | **Pronóstico** | Por mes y por comercial: meta, ganado, comprometido, mejor caso, embudo y ponderado, con una barra de avance frente a la meta. El director fija las metas. Cada oportunidad se marca Comprometido, Mejor caso, Embudo o Fuera del pronóstico (por defecto según la etapa). Incluye el resumen de por qué se pierde. |
 | **Visitas** | Plan de visitas por municipio: elija departamento y municipio, vea cada entidad con su gerente, oportunidad abierta, último contacto y última visita, marque las que va a visitar y agende la gira en un paso. La agenda muestra las visitas por día (atrasadas primero); al cumplir una se registra el resultado y el próximo paso. En el celular la agenda aparece arriba. |
+| **Asistente con IA** | En cada oportunidad, **Analizar oportunidad** le pide a la IA (Claude, de Anthropic) un resumen de lo que ha pasado, las señales a favor, los riesgos, el **siguiente paso** (se vuelve tarea en un clic) y un **correo** listo para revisar y abrir en el correo del comercial. **Redactar correo** escribe uno con la indicación que se le dé («agradecer la demo y proponer reunión»). El gerente comercial lo enciende, elige el modelo, fija topes de consultas y escribe lo que la IA debe saber de PAIH en **Configuración › Asistente IA**, donde también ve el consumo del mes. Quién lo usa se define con el permiso «Asistente con IA». Cada consulta queda en la Auditoría. |
 | **Configuración** | Equipo y roles, prefijo del consecutivo, días de seguimiento, aprobación automática (límite de descuento y tope mensual), probabilidad por etapa (la fija o la conversión real del equipo en los últimos 24 meses), plantillas de correo, postventa (tareas de implementación y aviso de renovación), y paquetes y tarifas del cotizador. **Respuesta al formulario de contacto**: el prospecto recibe en el momento un correo a nombre del comercial que lo atiende (solo con un remitente de dominio propio verificado en Resend). |
 | **Informes** | Para el periodo y el comercial elegidos: ganadas, tasa de cierre, ciclo de venta, ticket promedio, embudo de conversión por etapa, tiempo en cada etapa frente al máximo, ganadas y actividades por comercial (con % de respuesta) y motivos de pérdida. Se exporta a Excel. **Solicitudes de la web** por campaña y fuente (enlaces con utm_source y utm_campaign), con cuántas siguen en el embudo y cuántas se ganaron. **Exportar actividades** del periodo a Excel. |
 
@@ -120,8 +121,11 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20270101000000_comisiones.sql`](supabase/migrations/20270101000000_comisiones.sql),
    [`20270110000000_permisos_roles.sql`](supabase/migrations/20270110000000_permisos_roles.sql),
    [`20270115000000_reps.sql`](supabase/migrations/20270115000000_reps.sql),
-   [`20270120000000_aceptacion_en_linea.sql`](supabase/migrations/20270120000000_aceptacion_en_linea.sql) y, al final,
-   [`20270125000000_reparto_solicitudes.sql`](supabase/migrations/20270125000000_reparto_solicitudes.sql).
+   [`20270120000000_aceptacion_en_linea.sql`](supabase/migrations/20270120000000_aceptacion_en_linea.sql),
+   [`20270125000000_reparto_solicitudes.sql`](supabase/migrations/20270125000000_reparto_solicitudes.sql),
+   [`20270201000000_seguridad_controles.sql`](supabase/migrations/20270201000000_seguridad_controles.sql),
+   [`20270205000000_auditoria.sql`](supabase/migrations/20270205000000_auditoria.sql) y
+   [`20270210000000_asistente_ia.sql`](supabase/migrations/20270210000000_asistente_ia.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -219,6 +223,29 @@ La vista `v_embudo` resume cada oportunidad con su entidad, etapa, valor mensual
 tablero comercial con la paleta PAIH, conecte Power BI a la base de Supabase con el conector **PostgreSQL**
 (datos en **Project Settings › Database › Connection string**). Use un usuario de solo lectura; los pasos
 están en la documentación de Supabase.
+
+### 6. Asistente con IA (opcional)
+
+El asistente usa la API de Anthropic (los modelos Claude). La clave vive solo en Cloudflare: nunca va en el
+código, en la página ni en Supabase.
+
+1. **Supabase.** En **SQL Editor** ejecute [`20270210000000_asistente_ia.sql`](supabase/migrations/20270210000000_asistente_ia.sql).
+2. **Cuenta y clave de Anthropic.** Entre a [console.anthropic.com](https://console.anthropic.com) (es distinta de claude.ai),
+   cargue saldo en **Settings › Billing** (es prepago; con US$20 alcanza para unas 400 consultas) y, si quiere, ponga un tope
+   mensual en **Settings › Limits**. En **Settings › API Keys › Create Key** cree una clave llamada `crm-paih` y cópiela
+   (empieza por `sk-ant-`; se ve una sola vez).
+3. **Cloudflare.** En su proyecto de Pages, **Settings › Variables and Secrets › Add**, tipo **Secret**, nombre
+   `ANTHROPIC_API_KEY` y como valor la clave. Vuelva a publicar (**Deployments › … › Retry deployment**).
+4. **CRM.** En **Configuración › Asistente IA** debe decir «La clave de Anthropic está puesta en el servidor». Encienda el
+   asistente y guarde. Por defecto lo pueden usar el gerente comercial y el vendedor (se cambia en **Seguridad › Roles y permisos**).
+
+**Costo.** Cada consulta cuesta cerca de US$0,05 con Claude Opus 5.5 (unos $200) y la mitad con Claude Sonnet 5.5.
+Con el tope por defecto de 300 consultas al mes, el máximo es cerca de US$15 (unos $60.000). El consumo real se ve en
+**Configuración › Asistente IA** y la factura en console.anthropic.com.
+
+**Privacidad.** A la IA solo van los datos comerciales de la oportunidad consultada (entidad, etapa, valores, historial,
+tareas, propuestas y nombre y cargo de los contactos). No se envían correos ni teléfonos de los contactos. Anthropic no
+usa para entrenar lo que se envía por su API. El asistente solo funciona en el sitio publicado (no con `npm run dev`).
 
 ## Cotizador
 
@@ -354,10 +381,12 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20270201000000_seguridad_controles.sql \
                -f supabase/tests/seguridad_controles.sql \
                -f supabase/migrations/20270205000000_auditoria.sql \
-               -f supabase/tests/auditoria.sql
+               -f supabase/tests/auditoria.sql \
+               -f supabase/migrations/20270210000000_asistente_ia.sql \
+               -f supabase/tests/asistente_ia.sql
 ```
 
-Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK`, `COMISIONES OK`, `PERMISOS OK`, `REPS OK`, `ACEPTACION OK` y `REPARTO OK`. `avisos.sql` prueba el formulario de contacto
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK`, `COMISIONES OK`, `PERMISOS OK`, `REPS OK`, `ACEPTACION OK`, `REPARTO OK`, `SEGURIDAD CONTROLES OK`, `AUDITORIA OK` y `ASISTENTE OK`. `avisos.sql` prueba el formulario de contacto
 (sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
 de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.
@@ -370,6 +399,6 @@ src/
   components/   formularios, lista de tareas, acciones de propuesta, piezas de interfaz
   lib/          cliente de Supabase, sesión y roles, tipos, formatos y etapas
 public/cotizador/   cotizador PAIH con el puente al CRM
-functions/api/      servidor de Cloudflare: recibe el formulario de contacto
+functions/api/      servidor de Cloudflare: recibe el formulario de contacto y habla con la IA (asistente.ts)
 supabase/           migración SQL y pruebas
 ```

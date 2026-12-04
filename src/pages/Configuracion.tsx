@@ -11,6 +11,7 @@ import { VARIABLES, type PlantillaCorreo } from "../lib/plantillas";
 import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Panel, Pestanas } from "../components/ui";
 import { ComisionesConfig } from "../components/ComisionesConfig";
+import { AsistenteConfig } from "../components/AsistenteConfig";
 import { DEPARTAMENTOS } from "../lib/divipola";
 
 function MiPerfil() {
@@ -930,7 +931,7 @@ function RespuestaContacto() {
   );
 }
 
-type PestanaConfig = "perfil" | "reglas" | "guia" | "correos" | "comisiones";
+type PestanaConfig = "perfil" | "reglas" | "guia" | "correos" | "asistente" | "comisiones";
 
 export default function Configuracion() {
   const { esAdmin, puede } = useSession();
@@ -943,6 +944,7 @@ export default function Configuracion() {
           { id: "reglas", titulo: "Reglas y tarifas" },
           { id: "guia", titulo: "Guía de venta" },
           { id: "correos", titulo: "Correos y solicitudes" },
+          { id: "asistente", titulo: "Asistente IA" },
         ] as const)
       : []),
     ...(negocio && puede("comisiones") ? ([{ id: "comisiones", titulo: "Comisiones" }] as const) : []),
@@ -968,6 +970,7 @@ export default function Configuracion() {
         {activa === "reglas" && <div className="grid2"><div className="stack"><Reglas /></div><div className="stack"><Probabilidad /><Postventa /></div></div>}
         {activa === "guia" && <Guia />}
         {activa === "correos" && <div className="grid2"><div className="stack"><Plantillas /></div><div className="stack"><Reparto /><RespuestaContacto /><Avisos /></div></div>}
+        {activa === "asistente" && <AsistenteConfig />}
         {activa === "comisiones" && <div className="grid2"><ComisionesConfig /><div /></div>}
       </div>
     </>
