@@ -159,43 +159,14 @@ drop policy if exists oportunidades_eliminar on public.oportunidades;
 create policy oportunidades_eliminar on public.oportunidades for delete to authenticated using ((select public.tiene_permiso('eliminar')));
 
 -- ---------------------------------------------------------------------------
--- 6. Comisiones: solo con el permiso «comisiones»
+-- 6. Comisiones: el punto único puede_ver_comisiones() (de 20270101000000_comisiones.sql)
+--    pasa a seguir la casilla «comisiones». Lo usan las reglas de las tablas, calcular_comisiones,
+--    cerrar/reabrir liquidación y el marcado de pago del cliente.
 -- ---------------------------------------------------------------------------
-drop policy if exists liquidaciones_leer on public.liquidaciones;
-create policy liquidaciones_leer on public.liquidaciones for select to authenticated
-  using ((select public.tiene_permiso('comisiones')));
-drop policy if exists comisiones_leer on public.comisiones;
-create policy comisiones_leer on public.comisiones for select to authenticated
-  using ((select public.tiene_permiso('comisiones'))
-         and ((select public.tiene_permiso('ver_todo')) or perfil_id = (select auth.uid())));
-
--- La función de cálculo original pasa al esquema «privado» (fuera de la API) y queda detrás de un guardián.
-create schema if not exists privado;
-revoke all on schema privado from public, anon;
-grant usage on schema privado to authenticated;
-do $$ begin
-  if to_regprocedure('privado.calcular_comisiones_base(date)') is null then
-    alter function public.calcular_comisiones(date) rename to calcular_comisiones_base;
-    alter function public.calcular_comisiones_base(date) set schema privado;
-  end if;
-end $$;
-revoke execute on function privado.calcular_comisiones_base(date) from public, anon, authenticated;
-
-create or replace function public.calcular_comisiones(p_mes date)
-returns table (
-  estado text, oportunidad_id uuid, perfil_id uuid, entidad text, titulo text, tipo text,
-  ganada_en date, pago_recibido date, valor_mensual numeric, valor_implementacion numeric,
-  comision_implementacion numeric, comision_suscripcion numeric, bono numeric, total numeric, detalle text
-) language plpgsql stable security definer set search_path = public as $$
-begin
-  if not public.tiene_permiso('comisiones') then
-    raise exception 'Su rol no tiene acceso a Comisiones.' using errcode = '42501';
-  end if;
-  return query select * from privado.calcular_comisiones_base(p_mes) c
-    where public.tiene_permiso('ver_todo') or c.perfil_id = auth.uid();
-end $$;
-revoke execute on function public.calcular_comisiones(date) from public, anon;
-grant execute on function public.calcular_comisiones(date) to authenticated;
+create or replace function public.puede_ver_comisiones()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.tiene_permiso('comisiones')
+$$;
 
 -- ---------------------------------------------------------------------------
 -- 7. Informes: solo con el permiso «informes»

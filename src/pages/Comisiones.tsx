@@ -4,7 +4,7 @@ import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import { cop, descargarCSV, fecha, fechaHora, hoy, mesMas, nombreMes } from "../lib/format";
-import { ESTADO_COMISION, TIPOS_VENTA, type FilaComision, type Liquidacion } from "../lib/comisiones";
+import { ESTADO_COMISION, TIPOS_VENTA, usePuedeVerComisiones, type FilaComision, type Liquidacion } from "../lib/comisiones";
 import { ErrorBox, Panel } from "../components/ui";
 import { MarcarPago } from "../components/MarcarPago";
 
@@ -12,7 +12,8 @@ const sumaDe = (fs: FilaComision[]) => fs.reduce((a, f) => a + Number(f.total), 
 
 /** Liquidación mensual de comisiones: lo ganado el mes anterior, por comercial, exportable. */
 export default function Comisiones() {
-  const { puedeAprobar, nombre, perfil, puede } = useSession();
+  const { nombre, puede } = useSession();
+  const puedeAprobar = usePuedeVerComisiones();
   const mesHoy = hoy().slice(0, 8) + "01";
   const [mes, setMes] = useState(mesHoy);
   const [msg, setMsg] = useState("");
@@ -84,7 +85,6 @@ export default function Comisiones() {
           <h1>Comisiones</h1>
           <p className="sub">
             Liquidación de {nombreMes(mes)}: lo ganado en {mesVentas}, más lo anterior cuyo cliente pagó en {mesVentas}.
-            {!puedeAprobar && " Usted ve solo sus comisiones."}
           </p>
         </div>
         <div className="actions">
@@ -134,7 +134,6 @@ export default function Comisiones() {
           <div key={c.id ?? "sin"} style={{ marginBottom: 18 }}>
             <h3 style={{ margin: "4px 0 6px" }}>
               {nombre(c.id)} · {cop(c.total)}
-              {c.id === perfil?.id && <span className="note"> (usted)</span>}
             </h3>
             <div className="tabla-scroll">
               <table className="tabla-pronostico">

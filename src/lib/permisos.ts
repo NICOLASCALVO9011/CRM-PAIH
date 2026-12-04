@@ -19,7 +19,7 @@ export const CATALOGO: { grupo: string; items: { id: Permiso; titulo: string; ay
       { id: "tareas", titulo: "Tareas", ayuda: "Pendientes y seguimientos." },
       { id: "pronostico", titulo: "Pronóstico", ayuda: "Pronóstico del mes y metas." },
       { id: "informes", titulo: "Informes", ayuda: "Informes de ventas del periodo." },
-      { id: "comisiones", titulo: "Comisiones", ayuda: "Liquidación mensual de comisiones." },
+      { id: "comisiones", titulo: "Comisiones", ayuda: "Ver la liquidación de todo el equipo, marcar el pago del cliente y cerrar liquidaciones." },
       { id: "configuracion", titulo: "Configuración del negocio", ayuda: "Reglas, guía por etapa, plantillas, avisos y comisiones. «Mi perfil» siempre se ve." },
     ],
   },
@@ -32,7 +32,7 @@ export const CATALOGO: { grupo: string; items: { id: Permiso; titulo: string; ay
   {
     grupo: "Acciones",
     items: [
-      { id: "gerencia", titulo: "Funciones de gerencia", ayuda: "Aprobar propuestas, editar tarifas, metas, plantillas y reglas, marcar el pago del cliente y cerrar comisiones." },
+      { id: "gerencia", titulo: "Funciones de gerencia", ayuda: "Aprobar propuestas y editar tarifas, metas, plantillas y reglas." },
       { id: "eliminar", titulo: "Eliminar", ayuda: "Borrar entidades y oportunidades." },
       { id: "importar", titulo: "Importar desde Excel", ayuda: "Cargar entidades en bloque." },
       { id: "exportar", titulo: "Exportar a Excel", ayuda: "Descargar listados." },

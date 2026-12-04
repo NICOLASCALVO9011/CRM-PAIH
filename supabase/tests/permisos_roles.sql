@@ -62,8 +62,11 @@ do $$ begin
 end $$;
 do $$ begin perform informe_ventas(current_date - 30, current_date); raise exception 'FALLA: vendedor vio informes';
 exception when insufficient_privilege then raise notice 'OK: el vendedor no ve informes'; end $$;
-do $$ begin perform privado.calcular_comisiones_base(current_date); raise exception 'FALLA: llamó la base de comisiones';
-exception when insufficient_privilege then raise notice 'OK: la base de comisiones no se puede llamar'; end $$;
+do $$ begin
+  if puede_ver_comisiones() then raise exception 'FALLA: puede_ver_comisiones para el vendedor'; end if;
+  update oportunidades set pago_recibido = current_date where titulo = 'Perm del vendedor';
+  raise exception 'FALLA: vendedor marcó pago';
+exception when insufficient_privilege then raise notice 'OK: el vendedor no marca pagos'; end $$;
 
 -- 4. Eliminar: no para el vendedor.
 do $$ begin

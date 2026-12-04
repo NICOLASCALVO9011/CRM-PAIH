@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
-import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import { cop } from "../lib/format";
-import { TIPOS_VENTA, type ConfigComisiones, type TipoVenta } from "../lib/comisiones";
+import { TIPOS_VENTA, usePuedeVerComisiones, type ConfigComisiones, type TipoVenta } from "../lib/comisiones";
 import { NumeroInput } from "./NumeroInput";
 import { ErrorBox, Panel } from "./ui";
 
@@ -19,7 +18,7 @@ export function ejemploComision(c: ConfigComisiones, tipo: TipoVenta) {
 
 /** Configuración › Comisiones: porcentajes, bono por meta y condición de pago del cliente. */
 export function ComisionesConfig() {
-  const { puedeAprobar } = useSession();
+  const puedeAprobar = usePuedeVerComisiones();
   const q = useQuery(() => supabase.from("configuracion").select("comisiones").eq("id", 1).maybeSingle(), []);
   const [c, setC] = useState<ConfigComisiones | null>(null);
   const [msg, setMsg] = useState("");

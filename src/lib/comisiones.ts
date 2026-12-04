@@ -1,4 +1,13 @@
 /** Comisiones de los comerciales: configuración y filas de la liquidación (ver 20270101000000_comisiones.sql). */
+import { useSession } from "./session";
+
+/**
+ * Quién ve y maneja las comisiones: hoy el director comercial y el administrador (los comerciales no).
+ * Es el único punto a cambiar cuando haya permisos por rol (en la base: puede_ver_comisiones()).
+ */
+export function usePuedeVerComisiones() {
+  return useSession().puede("comisiones");
+}
 export type TipoVenta = "nueva" | "ampliacion" | "renovacion";
 
 export interface ConfigComisiones {
