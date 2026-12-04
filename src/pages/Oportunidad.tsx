@@ -5,7 +5,7 @@ import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import { SemaforoSalud } from "../components/Semaforo";
 import { CorreoForm } from "../components/CorreoForm";
-import { CANALES, MOTIVOS_PERDIDA, RESULTADOS, cop, diasDesde, etapa as etapaDe, etapaFinal, fecha, fechaHora } from "../lib/format";
+import { CANALES, MOTIVOS_PERDIDA, RESULTADOS, cop, diasDesde, etapa as etapaDe, etapaFinal, fecha, fechaHora, hoy } from "../lib/format";
 import type { Contacto, Evento, FilaSalud, Oportunidad, Propuesta, Tarea } from "../lib/types";
 import { Cargando, ErrorBox, Panel } from "../components/ui";
 import { CorregirEtapaForm, OportunidadForm, TareaForm } from "../components/forms";
@@ -101,6 +101,21 @@ export default function OportunidadPage() {
               }}
             >
               Reactivar
+            </button>
+          )}
+          {o.etapa === "ganada" && (
+            <button
+              type="button"
+              title="Abre una oportunidad para ofrecer a este cliente los módulos en «Opción de compra»"
+              onClick={async () => {
+                if (!confirm("¿Abrir una oportunidad para ofrecer los módulos opcionales a este cliente?")) return;
+                setError("");
+                const { data, error } = await supabase.rpc("ofrecer_ampliacion", { p_oportunidad: o.id });
+                if (error) return setError(errorText(error));
+                nav(`/oportunidades/${data as string}`);
+              }}
+            >
+              Ofrecer módulos
             </button>
           )}
           {puedeAprobar && (
@@ -220,6 +235,26 @@ export default function OportunidadPage() {
                   </dd>
                 </>
               )}
+              {o.etapa === "ganada" && o.inicio_servicio && (
+                <>
+                  <dt>Inicio del servicio</dt>
+                  <dd>{fecha(o.inicio_servicio)}</dd>
+                  <dt>Renovación anual</dt>
+                  <dd>
+                    {fecha(o.renovacion)}
+                    {o.renovacion && <span className="note"> · {diasHasta(o.renovacion)}</span>}
+                  </dd>
+                </>
+              )}
+              {o.tipo && o.tipo !== "nueva" && (
+                <>
+                  <dt>Tipo</dt>
+                  <dd>
+                    {o.tipo === "renovacion" ? "Renovación anual" : "Módulos opcionales"}
+                    {o.origen_id && <> · <Link to={`/oportunidades/${o.origen_id}`}>ver el contrato original</Link></>}
+                  </dd>
+                </>
+              )}
               <dt>Creada</dt>
               <dd>{fecha(o.creado_en)}</dd>
             </dl>
@@ -273,4 +308,10 @@ export default function OportunidadPage() {
       <TareaForm abierto={nuevaTarea} oportunidadId={o.id} entidadId={o.entidad_id} onCerrar={() => setNuevaTarea(false)} onGuardado={() => { setNuevaTarea(false); tareas.reload(); }} />
     </>
   );
+}
+
+/** «en 45 días», «hoy» o «hace 3 días». */
+function diasHasta(iso: string) {
+  const d = Math.round((new Date(iso + "T12:00:00").getTime() - new Date(hoy() + "T12:00:00").getTime()) / 86400000);
+  return d === 0 ? "hoy" : d > 0 ? `en ${d} días` : `hace ${-d} días`;
 }

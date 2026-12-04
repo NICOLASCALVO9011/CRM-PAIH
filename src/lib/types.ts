@@ -60,6 +60,10 @@ export interface Oportunidad {
   reactivar_en?: string | null;
   reactivada_desde?: string | null;
   categoria_pronostico?: CategoriaPronostico | null;
+  tipo?: "nueva" | "renovacion" | "ampliacion";
+  inicio_servicio?: string | null;
+  renovacion?: string | null;
+  origen_id?: string | null;
   creado_en: string;
   actualizado_en: string;
   entidades?: (Pick<Entidad, "id" | "nombre" | "ciudad"> & Partial<Pick<Entidad, "departamento">>) | null;
