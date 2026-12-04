@@ -47,6 +47,8 @@ export function PropuestaAcciones({ p, onCambio, compacto = false }: { p: Propue
       <div className="actions">
         <Pill estado={p.estado}>{ESTADO_PROPUESTA[p.estado]}</Pill>
         {p.estado === "aprobada" && <Pill estado={p.estado_cliente}>{ESTADO_CLIENTE[p.estado_cliente]}</Pill>}
+        {p.auto_aprobada && p.estado === "aprobada" && <span className="chip" title="Usó las tarifas vigentes y su descuento estaba dentro del límite">Aprobación automática</span>}
+        {!!p.descuento_especial && <span className="chip">Descuento especial {p.descuento_especial} %</span>}
       </div>
       {!compacto && (
         <p className="note">
@@ -54,7 +56,7 @@ export function PropuestaAcciones({ p, onCambio, compacto = false }: { p: Propue
           {p.revisada_en && (
             <>
               <br />
-              {p.estado === "aprobada" ? "Aprobó" : "Revisó"} {nombre(p.revisada_por)} · {fechaHora(p.revisada_en)}
+              {p.auto_aprobada ? "Aprobada automáticamente" : `${p.estado === "aprobada" ? "Aprobó" : "Revisó"} ${nombre(p.revisada_por)}`} · {fechaHora(p.revisada_en)}
             </>
           )}
           {p.comentario && (

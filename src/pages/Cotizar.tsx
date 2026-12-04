@@ -140,7 +140,10 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
           p_resumen: m.summary,
         });
         if (error) return responder({ type: "paih:state", error: "No se pudo enviar: " + errorText(error) });
-        const p = data as Propuesta;
+        // La base de datos puede haberla aprobado sola al guardar la versión: se lee de nuevo.
+        const fresca = await supabase.from("propuestas").select("*").eq("id", (data as Propuesta).id).maybeSingle();
+        const p = (fresca.data as Propuesta | null) ?? (data as Propuesta);
+        if (p.auto_aprobada && p.estado === "aprobada") setAviso(`Propuesta ${p.numero} aprobada automáticamente: usa las tarifas vigentes y su descuento está dentro del límite. Ya puede descargarla y enviarla al gerente.`);
         setDatos((d) => (d ? { ...d, propuesta: p } : d));
         responder({ type: "paih:state", proposal: aPropuestaCotizador(p) });
         if (!propuestaId || propuestaId !== p.id) setSp({ propuesta: p.id }, { replace: true });

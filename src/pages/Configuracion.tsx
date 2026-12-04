@@ -145,6 +145,9 @@ function Reglas() {
         dias_segundo_seguimiento: Math.min(90, Math.max(0, c.dias_segundo_seguimiento ?? 10)),
         exigir_gerente_correo: c.exigir_gerente_correo,
         exigir_camas: c.exigir_camas,
+        aprobacion_automatica: c.aprobacion_automatica,
+        limite_descuento: Math.min(50, Math.max(0, Number(c.limite_descuento) || 0)),
+        tope_auto_mensual: Math.max(0, Math.round(Number(c.tope_auto_mensual) || 0)),
         dias_sin_actividad: c.dias_sin_actividad,
         limites_etapa: Object.fromEntries(
           ETAPAS_ABIERTAS.map((e) => [e.id, Math.min(365, Math.max(1, Math.round(c.limites_etapa?.[e.id] ?? LIMITES_POR_DEFECTO[e.id] ?? 15)))]),
@@ -178,6 +181,28 @@ function Reglas() {
           <input type="checkbox" checked={c.exigir_camas ?? true} onChange={(e) => setC({ ...c, exigir_camas: e.target.checked })} />
           Número de camas (para dimensionar el paquete)
         </label>
+      </fieldset>
+      <fieldset className="avisos-tipos" disabled={!puedeAprobar}>
+        <legend>Aprobación de propuestas</legend>
+        <label className="check">
+          <input type="checkbox" checked={!!c.aprobacion_automatica} onChange={(e) => setC({ ...c, aprobacion_automatica: e.target.checked })} />
+          Aprobar automáticamente las propuestas que usan las tarifas vigentes
+        </label>
+        <div className="row">
+          <label style={{ width: 210 }} title="Descuento especial que el comercial puede dar en el cotizador sin pasar por el director">
+            Descuento especial sin aprobación (%)
+            <NumeroInput tipo="porcentaje" max={50} value={c.limite_descuento ?? 0} onChange={(n) => setC({ ...c, limite_descuento: n ?? 0 })} />
+          </label>
+          <label style={{ width: 230 }} title="0 = sin tope">
+            Tope mensual para aprobar sola (COP)
+            <NumeroInput tipo="pesos" value={c.tope_auto_mensual ?? 0} onChange={(n) => setC({ ...c, tope_auto_mensual: n ?? 0 })} />
+          </label>
+        </div>
+        <p className="note" style={{ margin: 0 }}>
+          {c.aprobacion_automatica
+            ? `Se aprueba sola si no baja ningún precio de la tarifa, su descuento especial es de ${c.limite_descuento ?? 0} % o menos${c.tope_auto_mensual ? ` y su valor mensual no pasa de $ ${Math.round(c.tope_auto_mensual).toLocaleString("es-CO")}` : ""}. Las demás le llegan a usted como hoy.`
+            : "Apagada: toda propuesta pasa por su aprobación, como hoy."}
+        </p>
       </fieldset>
       <p className="note" style={{ marginBottom: 0 }}>
         Días máximos recomendados en cada etapa. En el embudo, la oportunidad se pone amarilla al pasarlos (o si su próximo paso está vencido) y roja
