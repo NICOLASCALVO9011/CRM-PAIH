@@ -10,6 +10,7 @@ import { LIMITES_POR_DEFECTO } from "../lib/salud";
 import { VARIABLES, type PlantillaCorreo } from "../lib/plantillas";
 import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Panel } from "../components/ui";
+import { ComisionesConfig } from "../components/ComisionesConfig";
 
 const ROLES: Record<Rol, string> = { comercial: "Comercial", director: "Director comercial", admin: "Administrador" };
 
@@ -796,7 +797,7 @@ export default function Configuracion() {
       <div className="page-head"><h1>Configuración</h1></div>
       <div className="grid2">
         <div className="stack"><Equipo /><Reglas /><Guia /><Plantillas /></div>
-        <div className="stack"><MiPerfil /><Probabilidad /><Postventa /><Avisos /></div>
+        <div className="stack"><MiPerfil /><Probabilidad /><Postventa /><ComisionesConfig /><Avisos /></div>
       </div>
     </>
   );

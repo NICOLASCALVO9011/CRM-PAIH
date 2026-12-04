@@ -64,6 +64,8 @@ export interface Oportunidad {
   inicio_servicio?: string | null;
   renovacion?: string | null;
   origen_id?: string | null;
+  /** Fecha en que el cliente pagó el primer mes (habilita la comisión). */
+  pago_recibido?: string | null;
   creado_en: string;
   actualizado_en: string;
   entidades?: (Pick<Entidad, "id" | "nombre" | "ciudad"> & Partial<Pick<Entidad, "departamento">>) | null;

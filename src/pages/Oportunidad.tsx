@@ -14,6 +14,7 @@ import { PropuestaAcciones } from "../components/PropuestaAcciones";
 import { ActividadForm } from "../components/ActividadForm";
 import { GuiaPanel } from "../components/GuiaPanel";
 import { ComitePanel } from "../components/ComitePanel";
+import { MarcarPago } from "../components/MarcarPago";
 
 export default function OportunidadPage() {
   const { id = "" } = useParams();
@@ -243,6 +244,19 @@ export default function OportunidadPage() {
                   <dd>
                     {fecha(o.renovacion)}
                     {o.renovacion && <span className="note"> · {diasHasta(o.renovacion)}</span>}
+                  </dd>
+                  <dt>Pago del cliente</dt>
+                  <dd>
+                    {o.pago_recibido ? fecha(o.pago_recibido) : <span className="note">Sin marcar · la comisión espera el pago</span>}
+                    {puedeAprobar && !o.pago_recibido && (
+                      <div style={{ marginTop: 4 }}>
+                        <MarcarPago entidad={o.entidades?.nombre ?? o.titulo} onMarcar={async (dia) => {
+                          const { error } = await supabase.from("oportunidades").update({ pago_recibido: dia }).eq("id", o.id);
+                          if (error) alert("No se marcó el pago: " + errorText(error));
+                          op.reload();
+                        }} />
+                      </div>
+                    )}
                   </dd>
                 </>
               )}
