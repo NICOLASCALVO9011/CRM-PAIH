@@ -355,3 +355,20 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wr
 .pasos-postventa .paso .grow { flex: 1; min-width: 0; }
 .pasos-postventa .quitar { padding: 4px 10px; }
 @media (max-width: 600px) { .pasos-postventa .paso { flex-wrap: wrap; } .pasos-postventa .paso .grow { flex-basis: 100%; order: -1; } }
+
+/* Mi día (Inicio) */
+.mi-dia-fecha { font-weight: 400; text-transform: none; opacity: .9; }
+.panel > .head select.mi-dia-quien { width: auto; min-width: 140px; padding: 3px 8px; font-size: .82rem; background: rgba(255,255,255,.95); color: var(--ink, #1b2a3a); }
+.mi-dia-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mi-dia-chip { display: inline-flex; align-items: baseline; gap: 5px; padding: 5px 11px; border-radius: 999px; background: #eef5f6; color: var(--navy); font-size: .84rem; text-decoration: none; border: 1px solid transparent; }
+.mi-dia-chip b { font-size: 1rem; }
+a.mi-dia-chip:hover { border-color: var(--teal); }
+.mi-dia-chip.alerta { background: #fbebeb; color: var(--m-glo); }
+.mi-dia-chip.cero { opacity: .6; }
+.mi-dia-meta { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.mi-dia-meta-txt { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: .88rem; }
+.mi-dia-listas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.mi-dia-listas h4 { margin: 0 0 4px; font-family: var(--display); font-size: .9rem; color: var(--navy); }
+.mi-dia-listas .empty { padding: 8px 0; text-align: left; }
+.txt-alerta { color: var(--m-glo); font-weight: 600; }
+@media (max-width: 900px) { .mi-dia-listas { grid-template-columns: minmax(0, 1fr); } }
