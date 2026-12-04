@@ -30,6 +30,8 @@ export interface Entidad {
   informes_vencen: string | null;
   mes_presupuesto: number | null;
   ultimo_contacto: string | null;
+  reps_codigo?: string | null;
+  reps_revisado?: string | null;
   creado_en: string;
   actualizado_en: string;
 }

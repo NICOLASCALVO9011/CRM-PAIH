@@ -69,6 +69,7 @@ export default function Entidades() {
         </div>
         <div className="actions">
           {puedeAprobar && <button type="button" onClick={() => setVerDup(!verDup)}>{verDup ? "Ocultar duplicados" : "Buscar duplicados"}</button>}
+          <Link className="btn" to="/entidades/reps">REPS: completar y prospectar</Link>
           {puede("importar") && <Link className="btn" to="/entidades/importar">Importar desde Excel</Link>}
           {puede("exportar") && <button type="button" onClick={exportar}>Exportar a Excel (CSV)</button>}
           <button type="button" className="primary" onClick={() => setNueva(true)}>Nueva entidad</button>
