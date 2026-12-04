@@ -353,6 +353,7 @@ export function OportunidadForm({
     probabilidad: oportunidad?.probabilidad ?? 10,
     cierre_estimado: oportunidad?.cierre_estimado ?? "",
     categoria_pronostico: (oportunidad?.categoria_pronostico ?? "") as CategoriaPronostico | "",
+    inicio_servicio: oportunidad?.inicio_servicio ?? "",
     motivo_perdida: oportunidad?.motivo_perdida ?? "",
     responsable_id: oportunidad?.responsable_id ?? session?.user.id ?? null,
     paso_titulo: "Primer contacto con el gerente",
@@ -417,6 +418,7 @@ export function OportunidadForm({
       probabilidad: Math.min(100, Math.max(0, Number(f.v.probabilidad) || 0)),
       cierre_estimado: f.v.cierre_estimado || null,
       categoria_pronostico: etapaFinal(f.v.etapa) ? null : f.v.categoria_pronostico || null,
+      ...(f.v.etapa === "ganada" && f.v.inicio_servicio ? { inicio_servicio: f.v.inicio_servicio } : {}),
       motivo_perdida: "",
       responsable_id: f.v.responsable_id,
       ...(perd && "cols" in perd ? perd.cols : {}),
@@ -520,6 +522,15 @@ export function OportunidadForm({
           )}
         </label>
       </div>
+      {f.v.etapa === "ganada" && (
+        <label>
+          Inicio del servicio
+          <input type="date" value={f.v.inicio_servicio} onChange={(e) => f.set("inicio_servicio", e.target.value)} />
+          <span className="note">
+            Vacío = hoy. Con la fecha se calcula la renovación anual. Si es un cliente antiguo (inicio hace más de 30 días), no se agendan tareas de implementación.
+          </span>
+        </label>
+      )}
       {!etapaFinal(f.v.etapa) && (
         <label>
           Pronóstico

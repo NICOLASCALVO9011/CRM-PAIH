@@ -642,6 +642,83 @@ function Plantillas() {
   );
 }
 
+interface PasoImplementacion {
+  dias: number;
+  titulo: string;
+  tipo: string;
+}
+
+/** Postventa: tareas de implementación al ganar y aviso de renovación anual. */
+function Postventa() {
+  const { puedeAprobar } = useSession();
+  const q = useQuery(() => supabase.from("configuracion").select("tareas_implementacion,dias_aviso_renovacion").eq("id", 1).maybeSingle(), []);
+  const [pasos, setPasos] = useState<PasoImplementacion[] | null>(null);
+  const [dias, setDias] = useState(60);
+  const [msg, setMsg] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => {
+    const d = q.data as { tareas_implementacion?: PasoImplementacion[]; dias_aviso_renovacion?: number } | null;
+    if (!d) return;
+    setPasos(d.tareas_implementacion ?? []);
+    setDias(d.dias_aviso_renovacion ?? 60);
+  }, [q.data]);
+  if (!pasos) return <Panel titulo="Postventa" color="rad"><ErrorBox error={q.error} reintentar={q.reload} /></Panel>;
+
+  const cambiar = (i: number, c: Partial<PasoImplementacion>) => setPasos(pasos.map((p, j) => (j === i ? { ...p, ...c } : p)));
+  const guardar = async () => {
+    const limpios = pasos.filter((p) => p.titulo.trim()).map((p) => ({ dias: Math.max(0, Math.min(365, Math.round(p.dias))), titulo: p.titulo.trim(), tipo: p.tipo }));
+    setOcupado(true);
+    const { error } = await supabase.from("configuracion").update({ tareas_implementacion: limpios, dias_aviso_renovacion: Math.max(15, Math.min(180, Math.round(dias))) }).eq("id", 1);
+    setOcupado(false);
+    setMsg(error ? "No se guardó: " + errorText(error) : "Postventa guardada.");
+    if (!error) q.reload();
+  };
+
+  return (
+    <Panel titulo="Postventa" color="rad">
+      <p className="note" style={{ marginTop: 0 }}>Al ganar una oportunidad se agendan estas tareas, contadas desde el inicio del servicio, para el responsable.</p>
+      <fieldset className="pasos-postventa" disabled={!puedeAprobar}>
+        {pasos.map((p, i) => (
+          <div key={i} className="paso">
+            <label className="dia">
+              Día
+              <NumeroInput tipo="entero" max={365} value={p.dias} onChange={(n) => cambiar(i, { dias: n ?? 0 })} />
+            </label>
+            <label className="grow">
+              Tarea
+              <input value={p.titulo} onChange={(e) => cambiar(i, { titulo: e.target.value })} maxLength={300} />
+            </label>
+            <label>
+              Tipo
+              <select value={p.tipo} onChange={(e) => cambiar(i, { tipo: e.target.value })}>
+                {Object.entries(TIPOS_TAREA).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="quitar" aria-label="Quitar tarea" onClick={() => setPasos(pasos.filter((_, j) => j !== i))}>×</button>
+          </div>
+        ))}
+        {pasos.length < 20 && (
+          <button type="button" className="btn" onClick={() => setPasos([...pasos, { dias: (pasos.at(-1)?.dias ?? 0) + 7, titulo: "", tipo: "llamada" }])}>Agregar tarea</button>
+        )}
+        <label style={{ marginTop: 10, maxWidth: 320 }}>
+          Abrir la oportunidad de renovación con estos días de anticipación
+          <NumeroInput tipo="entero" max={180} value={dias} onChange={(n) => setDias(n ?? 60)} />
+        </label>
+      </fieldset>
+      {puedeAprobar ? (
+        <div className="actions">
+          <button type="button" className="btn primary" onClick={guardar} disabled={ocupado}>{ocupado ? "Guardando…" : "Guardar postventa"}</button>
+        </div>
+      ) : (
+        <p className="note">Solo el director comercial la cambia.</p>
+      )}
+      {msg && <div className="okbox" role="status">{msg}</div>}
+    </Panel>
+  );
+}
+
 /** Probabilidad por etapa: la fija de siempre o la conversión real del equipo. */
 function Probabilidad() {
   const { puedeAprobar } = useSession();
@@ -719,7 +796,7 @@ export default function Configuracion() {
       <div className="page-head"><h1>Configuración</h1></div>
       <div className="grid2">
         <div className="stack"><Equipo /><Reglas /><Guia /><Plantillas /></div>
-        <div className="stack"><MiPerfil /><Probabilidad /><Avisos /></div>
+        <div className="stack"><MiPerfil /><Probabilidad /><Postventa /><Avisos /></div>
       </div>
     </>
   );

@@ -274,6 +274,7 @@ export default function Embudo() {
         <Link className="t" to={`/oportunidades/${o.id}`}>
           {o.titulo}
         </Link>
+        {o.tipo && o.tipo !== "nueva" && <span className={"chip-tipo " + o.tipo}>{o.tipo === "renovacion" ? "Renovación" : "Módulos opcionales"}</span>}
         {abierta ? (
           <>
             <span className="m">
