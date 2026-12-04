@@ -9,11 +9,13 @@ import { Cargando, ErrorBox, Panel, Pill } from "../components/ui";
 import { TaskList } from "../components/TaskList";
 import { PuntoSalud } from "../components/Semaforo";
 import { TareaForm } from "../components/forms";
+import { MiDia } from "../components/MiDia";
 
 export default function Inicio() {
   const { perfil, puedeAprobar, nombre } = useSession();
   const [soloMias, setSoloMias] = useState(true);
   const [nueva, setNueva] = useState(false);
+  const [version, setVersion] = useState(0);
 
   // Crea tareas automáticas para oportunidades sin actividad (una vez por sesión).
   useEffect(() => {
@@ -87,12 +89,14 @@ export default function Inicio() {
       <div className="page-head">
         <div>
           <h1>Hola{perfil?.nombre ? ", " + perfil.nombre.split(" ")[0] : ""}</h1>
-          <p className="sub">Así va el embudo comercial hoy.</p>
+          <p className="sub">Esto es lo que tiene para hoy y así va el embudo comercial.</p>
         </div>
         <div className="actions">
           <Link className="btn navy" to="/embudo">Ver embudo</Link>
         </div>
       </div>
+
+      <MiDia version={version} />
 
       <ErrorBox error={opps.error} reintentar={opps.reload} />
       <div className="kpis">
@@ -140,7 +144,7 @@ export default function Inicio() {
           }
         >
           <ErrorBox error={tareas.error} reintentar={tareas.reload} />
-          {tareas.loading && !tareas.data ? <Cargando /> : <TaskList tareas={ts} onCambio={() => { tareas.reload(); sinPaso.reload(); }} vacio="No hay tareas vencidas ni para los próximos 7 días." />}
+          {tareas.loading && !tareas.data ? <Cargando /> : <TaskList tareas={ts} onCambio={() => { tareas.reload(); sinPaso.reload(); setVersion((v) => v + 1); }} vacio="No hay tareas vencidas ni para los próximos 7 días." />}
           <Link to="/tareas" className="note">Ver todas las tareas</Link>
         </Panel>
 
@@ -196,7 +200,7 @@ export default function Inicio() {
           </Panel>
         </div>
       </div>
-      <TareaForm abierto={nueva} onCerrar={() => setNueva(false)} onGuardado={() => { setNueva(false); tareas.reload(); }} />
+      <TareaForm abierto={nueva} onCerrar={() => setNueva(false)} onGuardado={() => { setNueva(false); tareas.reload(); setVersion((v) => v + 1); }} />
     </>
   );
 }
