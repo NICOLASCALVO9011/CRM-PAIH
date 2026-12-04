@@ -15,6 +15,7 @@ import Visitas from "./pages/Visitas";
 import Pronostico from "./pages/Pronostico";
 import Informes from "./pages/Informes";
 import Comisiones from "./pages/Comisiones";
+import { usePuedeVerComisiones } from "./lib/comisiones";
 import Cotizar from "./pages/Cotizar";
 import Configuracion from "./pages/Configuracion";
 import Contacto from "./pages/Contacto";
@@ -39,6 +40,7 @@ function SinConfigurar() {
 
 function Layout() {
   const { perfil, puedeAprobar, salir } = useSession();
+  const verComisiones = usePuedeVerComisiones();
   const [pendientes, setPendientes] = useState(0);
   const loc = useLocation();
   useEffect(() => {
@@ -84,7 +86,7 @@ function Layout() {
           <NavLink to="/tareas">Tareas</NavLink>
           <NavLink to="/pronostico">Pronóstico</NavLink>
           <NavLink to="/informes">Informes</NavLink>
-          <NavLink to="/comisiones">Comisiones</NavLink>
+          {verComisiones && <NavLink to="/comisiones">Comisiones</NavLink>}
           <NavLink to="/configuracion">Configuración</NavLink>
         </div>
       </nav>
@@ -103,7 +105,7 @@ function Layout() {
           <Route path="/visitas" element={<Visitas />} />
           <Route path="/pronostico" element={<Pronostico />} />
           <Route path="/informes" element={<Informes />} />
-          <Route path="/comisiones" element={<Comisiones />} />
+          <Route path="/comisiones" element={verComisiones ? <Comisiones /> : <Navigate to="/" replace />} />
           <Route path="/configuracion" element={<Configuracion />} />
           <Route path="/tarifas" element={<Cotizar modo="tarifas" />} />
           <Route path="*" element={<Navigate to="/" replace />} />

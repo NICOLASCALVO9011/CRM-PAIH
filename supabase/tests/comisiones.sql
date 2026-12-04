@@ -61,14 +61,10 @@ do $$ declare r record; v_mes date := (select mes from fechas); begin
   raise notice 'OK: cálculo 5%% del primer año, renovación 2,5%%, pago al mes siguiente';
 end $$;
 
--- 3. El comercial solo ve lo suyo.
+-- 3. El comercial no ve comisiones: ni el cálculo, ni las liquidaciones, ni las guardadas.
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
-do $$ begin
-  if exists (select 1 from calcular_comisiones((select mes from fechas)) where titulo = 'Com 3') then
-    raise exception 'FALLA: comercial ve comisiones de otro';
-  end if;
-  raise notice 'OK: el comercial ve solo sus comisiones';
-end $$;
+do $$ begin perform * from calcular_comisiones((select mes from fechas)); raise exception 'FALLA: comercial ve comisiones';
+exception when insufficient_privilege then raise notice 'OK: el comercial no ve comisiones'; end $$;
 do $$ begin perform cerrar_liquidacion((select mes from fechas)); raise exception 'FALLA: comercial cerró';
 exception when insufficient_privilege then raise notice 'OK: el comercial no cierra la liquidación'; end $$;
 do $$ begin insert into comisiones (mes, tipo, ganada_en) values ((select mes from fechas), 'nueva', current_date); raise exception 'FALLA';
@@ -119,6 +115,15 @@ do $$ begin
   end if;
   raise notice 'OK: reabrir';
 end $$;
+-- El comercial no lee liquidaciones ni comisiones guardadas.
+select cerrar_liquidacion((select mes from fechas)) as n2 \gset
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+do $$ begin
+  if exists (select 1 from comisiones) or exists (select 1 from liquidaciones) then raise exception 'FALLA: comercial lee liquidaciones'; end if;
+  raise notice 'OK: el comercial no lee liquidaciones';
+end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select reabrir_liquidacion((select mes from fechas));
 reset role;
 set request.jwt.claim.sub = '';
 update configuracion set comisiones = comisiones || '{"pct_anio_nueva": 5}' where id = 1;

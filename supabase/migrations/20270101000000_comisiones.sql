@@ -9,7 +9,8 @@
 --     y entra solo en la liquidación que corresponda.
 --  4. cerrar_liquidacion(mes) guarda la liquidación tal como quedó (no cambia si después se editan los
 --     porcentajes o la oportunidad) y cada oportunidad se paga una sola vez. reabrir_liquidacion(mes) la deshace.
---  Cada comercial ve solo sus comisiones; el director y el administrador ven las de todos.
+--  Las comisiones las ven solo el director comercial y el administrador (no los comerciales).
+--  Todo pasa por puede_ver_comisiones(): es el único punto que hay que cambiar para conectarlo a permisos por rol.
 -- Ejecutar una sola vez en el SQL Editor de Supabase, después de las migraciones anteriores.
 
 -- ---------------------------------------------------------------------------
@@ -47,6 +48,14 @@ end $$;
 alter table public.configuracion drop constraint if exists configuracion_comisiones;
 alter table public.configuracion add constraint configuracion_comisiones check (public.comisiones_validas(comisiones));
 
+-- Quién ve y maneja las comisiones. Hoy: director comercial y administrador.
+create or replace function public.puede_ver_comisiones()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.puede_aprobar()
+$$;
+revoke execute on function public.puede_ver_comisiones() from public, anon;
+grant execute on function public.puede_ver_comisiones() to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- 2. Pago recibido del cliente
 -- ---------------------------------------------------------------------------
@@ -58,7 +67,7 @@ create or replace function public.proteger_pago_recibido()
 returns trigger language plpgsql set search_path = public as $$
 begin
   if new.pago_recibido is distinct from (case when tg_op = 'UPDATE' then old.pago_recibido end)
-     and auth.uid() is not null and not public.puede_aprobar() then
+     and auth.uid() is not null and not public.puede_ver_comisiones() then
     raise exception 'Solo el director comercial o el administrador marcan el pago del cliente.' using errcode = '42501';
   end if;
   if new.pago_recibido is not null and new.pago_recibido > (now() at time zone 'America/Bogota')::date then
@@ -104,10 +113,10 @@ create index if not exists comisiones_perfil_idx on public.comisiones (perfil_id
 alter table public.liquidaciones enable row level security;
 alter table public.comisiones enable row level security;
 drop policy if exists liquidaciones_leer on public.liquidaciones;
-create policy liquidaciones_leer on public.liquidaciones for select to authenticated using ((select public.es_miembro()));
+create policy liquidaciones_leer on public.liquidaciones for select to authenticated using ((select public.puede_ver_comisiones()));
 drop policy if exists comisiones_leer on public.comisiones;
 create policy comisiones_leer on public.comisiones for select to authenticated
-  using ((select public.puede_aprobar()) or perfil_id = (select auth.uid()));
+  using ((select public.puede_ver_comisiones()));
 -- Solo se escriben con cerrar_liquidacion / reabrir_liquidacion.
 revoke all on public.liquidaciones, public.comisiones from anon;
 revoke insert, update, delete, truncate on public.liquidaciones, public.comisiones from authenticated;
@@ -124,11 +133,11 @@ returns table (
 ) language plpgsql stable security definer set search_path = public as $$
 declare
   v_mes date := date_trunc('month', p_mes)::date;
-  v_todos boolean := public.puede_aprobar();
-  v_yo uuid := auth.uid();
   c jsonb;
 begin
-  if not public.es_miembro() then raise exception 'No autorizado.' using errcode = '42501'; end if;
+  if not public.puede_ver_comisiones() then
+    raise exception 'Solo el director comercial o el administrador ven las comisiones.' using errcode = '42501';
+  end if;
 
   if exists (select 1 from public.liquidaciones l where l.mes = v_mes) then
     return query
@@ -136,7 +145,7 @@ begin
              k.valor_mensual::numeric, k.valor_implementacion::numeric, k.comision_implementacion::numeric,
              k.comision_suscripcion::numeric, k.bono::numeric, k.total::numeric, k.detalle
       from public.comisiones k
-      where k.mes = v_mes and (v_todos or k.perfil_id = v_yo)
+      where k.mes = v_mes
       order by k.perfil_id, k.ganada_en;
     return;
   end if;
@@ -156,7 +165,6 @@ begin
       and (o.etapa_desde at time zone 'America/Bogota')::date >= (c ->> 'desde')::date
       and (o.etapa_desde at time zone 'America/Bogota')::date < v_mes
       and not exists (select 1 from public.comisiones k where k.oportunidad_id = o.id)
-      and (v_todos or o.responsable_id = v_yo)
   ),
   conpago as (
     select ops.*,
@@ -216,7 +224,7 @@ declare
   v_mes date := date_trunc('month', p_mes)::date;
   v_n integer;
 begin
-  if not public.puede_aprobar() then
+  if not public.puede_ver_comisiones() then
     raise exception 'Solo el director comercial o el administrador cierran la liquidación.' using errcode = '42501';
   end if;
   if v_mes > date_trunc('month', now() at time zone 'America/Bogota')::date then
@@ -245,7 +253,7 @@ grant execute on function public.cerrar_liquidacion(date) to authenticated;
 create or replace function public.reabrir_liquidacion(p_mes date)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if not public.puede_aprobar() then
+  if not public.puede_ver_comisiones() then
     raise exception 'Solo el director comercial o el administrador reabren la liquidación.' using errcode = '42501';
   end if;
   delete from public.liquidaciones where mes = date_trunc('month', p_mes)::date;

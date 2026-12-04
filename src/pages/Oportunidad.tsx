@@ -15,11 +15,13 @@ import { ActividadForm } from "../components/ActividadForm";
 import { GuiaPanel } from "../components/GuiaPanel";
 import { ComitePanel } from "../components/ComitePanel";
 import { MarcarPago } from "../components/MarcarPago";
+import { usePuedeVerComisiones } from "../lib/comisiones";
 
 export default function OportunidadPage() {
   const { id = "" } = useParams();
   const nav = useNavigate();
   const { nombre, puedeAprobar } = useSession();
+  const verComisiones = usePuedeVerComisiones();
   const [editar, setEditar] = useState(false);
   const [corregir, setCorregir] = useState(false);
   const [nuevaTarea, setNuevaTarea] = useState(false);
@@ -247,8 +249,8 @@ export default function OportunidadPage() {
                   </dd>
                   <dt>Pago del cliente</dt>
                   <dd>
-                    {o.pago_recibido ? fecha(o.pago_recibido) : <span className="note">Sin marcar · la comisión espera el pago</span>}
-                    {puedeAprobar && !o.pago_recibido && (
+                    {o.pago_recibido ? fecha(o.pago_recibido) : <span className="note">{verComisiones ? "Sin marcar · la comisión espera el pago" : "Sin marcar"}</span>}
+                    {verComisiones && !o.pago_recibido && (
                       <div style={{ marginTop: 4 }}>
                         <MarcarPago entidad={o.entidades?.nombre ?? o.titulo} onMarcar={async (dia) => {
                           const { error } = await supabase.from("oportunidades").update({ pago_recibido: dia }).eq("id", o.id);

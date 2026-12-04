@@ -68,7 +68,8 @@ ampliaciones (sobre el valor que se agrega), y 2,5 % del año en renovaciones. S
 marca que el cliente pagó el primer mes; si paga tarde, la comisión pasa al mes siguiente al pago.
 Los porcentajes, un bono opcional por cumplir la meta y la fecha desde la que se comisiona se cambian en
 **Configuración › Comisiones**. Al **cerrar la liquidación** queda guardada tal como está: no cambia si después se
-editan los porcentajes y ninguna oportunidad se paga dos veces. Cada comercial ve solo sus comisiones.
+editan los porcentajes y ninguna oportunidad se paga dos veces. Las comisiones las ven solo el director comercial
+y el administrador; los comerciales no ven la pestaña ni pueden consultarlas en la base.
 
 ### Roles
 
