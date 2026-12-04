@@ -422,3 +422,10 @@ input.switch:disabled:checked { background: var(--m-adm); opacity: .7; }
 .chequeo { display: grid; grid-template-columns: 30px 1fr; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 8px; background: var(--surface); }
 .chequeo .estado { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: .8rem; background: var(--c); }
 .chequeo.ok { --c: var(--m-rad); } .chequeo.aviso { --c: #c98a12; } .chequeo.riesgo { --c: var(--m-glo); } .chequeo.manual { --c: var(--m-inv); }
+.filtros-auditoria label { min-width: 150px; }
+.audit-fila { cursor: pointer; }
+.audit-fila:hover td, .audit-fila.abierta td { background: #f6f9fc; }
+.audit-detalle > td { background: #f6f9fc; padding: 4px 12px 12px 28px; }
+.audit-detalle table { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.audit-detalle td.antes { color: var(--bad); text-decoration: line-through; text-decoration-color: rgba(155,44,44,.35); word-break: break-word; }
+.audit-detalle td.despues { color: #1e6b33; font-weight: 600; word-break: break-word; }

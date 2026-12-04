@@ -7,8 +7,9 @@ import type { Perfil, Rol } from "../lib/types";
 import { CATALOGO, PERMISOS_POR_DEFECTO, ROLES, ROLES_AYUDA, type Permiso } from "../lib/permisos";
 import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Interruptor, Panel, Pestanas } from "../components/ui";
+import { Auditoria } from "../components/Auditoria";
 
-type PestanaId = "usuarios" | "roles" | "bitacora" | "revision";
+type PestanaId = "usuarios" | "roles" | "auditoria" | "bitacora" | "revision";
 type FilaPermiso = { rol: Rol; permiso: Permiso; permitido: boolean };
 type Chequeo = { id: string; titulo: string; estado: "ok" | "aviso" | "riesgo"; detalle: string };
 type Registro = { id: number; creado_en: string; actor_id: string | null; accion: string; objetivo: string; detalle: Record<string, unknown> };
@@ -387,7 +388,7 @@ export default function Seguridad() {
   const { perfiles } = useSession();
   const [params, setParams] = useSearchParams();
   const [avisos, setAvisos] = useState(0);
-  const activa = (["usuarios", "roles", "bitacora", "revision"].includes(params.get("pestana") ?? "") ? params.get("pestana") : "usuarios") as PestanaId;
+  const activa = (["usuarios", "roles", "auditoria", "bitacora", "revision"].includes(params.get("pestana") ?? "") ? params.get("pestana") : "usuarios") as PestanaId;
   const revision = useQuery(() => supabase.rpc("revision_seguridad"), []);
   useEffect(() => {
     if (revision.data) setAvisos((revision.data as Chequeo[]).filter((c) => c.estado !== "ok").length);
@@ -408,7 +409,7 @@ export default function Seguridad() {
       <div className="page-head">
         <div>
           <h1>Seguridad</h1>
-          <p className="sub">Usuarios, roles y permisos, bitácora de cambios y revisión. Solo la ve el administrador.</p>
+          <p className="sub">Usuarios, roles y permisos, auditoría de cambios y revisión. Solo la ve el administrador.</p>
         </div>
       </div>
       <div className="seg-kpis">
@@ -426,13 +427,15 @@ export default function Seguridad() {
         pestanas={[
           { id: "usuarios", titulo: "Usuarios" },
           { id: "roles", titulo: "Roles y permisos" },
-          { id: "bitacora", titulo: "Bitácora" },
+          { id: "auditoria", titulo: "Auditoría" },
+          { id: "bitacora", titulo: "Bitácora de seguridad" },
           { id: "revision", titulo: "Revisión", aviso: avisos },
         ]}
       />
       <div role="tabpanel">
         {activa === "usuarios" && <Usuarios />}
         {activa === "roles" && <RolesPermisos />}
+        {activa === "auditoria" && <Auditoria />}
         {activa === "bitacora" && <Bitacora />}
         {activa === "revision" && <Revision onAvisos={setAvisos} />}
       </div>
