@@ -89,6 +89,8 @@ export interface Propuesta {
   enviada_cliente_en: string | null;
   vigente_hasta: string | null;
   actualizado_en: string;
+  descuento_especial?: number;
+  auto_aprobada?: boolean;
   oportunidades?: { id: string; titulo: string; entidad_id: string; entidades: { nombre: string } | null } | null;
 }
 
@@ -165,6 +167,9 @@ export interface Configuracion {
   dias_aviso_vigencia: number;
   exigir_gerente_correo: boolean;
   exigir_camas: boolean;
+  aprobacion_automatica: boolean;
+  limite_descuento: number;
+  tope_auto_mensual: number;
   limites_etapa: Partial<Record<Etapa, number>>;
 }
 
