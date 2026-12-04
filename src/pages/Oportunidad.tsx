@@ -16,6 +16,8 @@ import { GuiaPanel } from "../components/GuiaPanel";
 import { ComitePanel } from "../components/ComitePanel";
 import { MarcarPago } from "../components/MarcarPago";
 import { usePuedeVerComisiones } from "../lib/comisiones";
+import { AsistentePanel } from "../components/AsistentePanel";
+import type { CorreoIA } from "../lib/asistente";
 
 export default function OportunidadPage() {
   const { id = "" } = useParams();
@@ -29,6 +31,8 @@ export default function OportunidadPage() {
   const [correo, setCorreo] = useState(false);
   const [inicialActividad, setInicialActividad] = useState<{ canal: "correo"; detalle: string; contactoId: string | null } | null>(null);
   const [nota, setNota] = useState("");
+  const [tareaSugerida, setTareaSugerida] = useState<Pick<Tarea, "titulo" | "tipo" | "vence"> | null>(null);
+  const [borradorIA, setBorradorIA] = useState<CorreoIA | null>(null);
   const [error, setError] = useState("");
 
   const op = useQuery(() => supabase.from("oportunidades").select("*, entidades(id,nombre,ciudad)").eq("id", id).maybeSingle(), [id]);
@@ -89,7 +93,7 @@ export default function OportunidadPage() {
         </div>
         <div className="actions">
           <button type="button" className="navy" onClick={() => { setInicialActividad(null); setActividad(true); }}>Registrar actividad</button>
-          <button type="button" className="btn" onClick={() => setCorreo(true)}>Escribir correo</button>
+          <button type="button" className="btn" onClick={() => { setBorradorIA(null); setCorreo(true); }}>Escribir correo</button>
           <button type="button" onClick={() => setEditar(true)}>Editar</button>
           {o.etapa === "perdida" && (
             <button
@@ -133,7 +137,7 @@ export default function OportunidadPage() {
       {sinProximoPaso && (
         <div className="warnbox" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 12 }}>
           <span style={{ flex: 1 }}>Esta oportunidad no tiene próximo paso. Agende una tarea para que no se enfríe.</span>
-          <button type="button" onClick={() => setNuevaTarea(true)}>Agendar próximo paso</button>
+          <button type="button" onClick={() => { setTareaSugerida(null); setNuevaTarea(true); }}>Agendar próximo paso</button>
         </div>
       )}
 
@@ -185,13 +189,19 @@ export default function OportunidadPage() {
             )}
           </Panel>
 
-          <Panel titulo="Tareas de seguimiento" color="teal" accion={<button type="button" onClick={() => setNuevaTarea(true)}>Nueva tarea</button>}>
+          <Panel titulo="Tareas de seguimiento" color="teal" accion={<button type="button" onClick={() => { setTareaSugerida(null); setNuevaTarea(true); }}>Nueva tarea</button>}>
             <TaskList tareas={ts} onCambio={() => { tareas.reload(); eventos.reload(); }} mostrarContexto={false} vacio="Sin tareas. Agende la próxima acción para no perder el hilo." />
           </Panel>
         </div>
 
         <div className="stack">
           <SemaforoSalud s={salud.data as FilaSalud | null} />
+          <AsistentePanel
+            key={o.id}
+            oportunidadId={o.id}
+            onCrearTarea={(p) => { setTareaSugerida({ titulo: p.titulo.slice(0, 200), tipo: p.tipo, vence: p.vence }); setNuevaTarea(true); }}
+            onUsarCorreo={(c) => { setBorradorIA(c); setCorreo(true); }}
+          />
           <GuiaPanel oportunidad={o} onCambio={(criterios_ok) => (op.setData as (v: unknown) => void)({ ...o, criterios_ok })} />
           <ComitePanel key={o.id + (eventos.data ? String((eventos.data as Evento[]).length) : "")} oportunidad={o} />
           <Panel titulo="Datos">
@@ -313,6 +323,7 @@ export default function OportunidadPage() {
       <CorreoForm
         abierto={correo}
         oportunidad={o}
+        borrador={borradorIA}
         onCerrar={() => setCorreo(false)}
         onEnviado={(r) => {
           setCorreo(false);
@@ -321,7 +332,7 @@ export default function OportunidadPage() {
         }}
       />
       <ActividadForm abierto={actividad} oportunidadId={o.id} inicial={inicialActividad} onCerrar={() => setActividad(false)} onGuardado={() => { setActividad(false); tareas.reload(); eventos.reload(); }} />
-      <TareaForm abierto={nuevaTarea} oportunidadId={o.id} entidadId={o.entidad_id} onCerrar={() => setNuevaTarea(false)} onGuardado={() => { setNuevaTarea(false); tareas.reload(); }} />
+      <TareaForm abierto={nuevaTarea} sugerida={tareaSugerida} oportunidadId={o.id} entidadId={o.entidad_id} onCerrar={() => setNuevaTarea(false)} onGuardado={() => { setNuevaTarea(false); tareas.reload(); }} />
     </>
   );
 }

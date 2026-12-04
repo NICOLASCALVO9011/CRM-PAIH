@@ -2,7 +2,7 @@ import type { Rol } from "./types";
 
 export type Permiso =
   | "embudo" | "entidades" | "visitas" | "propuestas" | "tareas" | "pronostico" | "informes" | "comisiones" | "configuracion"
-  | "ver_todo" | "gerencia" | "reasignar" | "eliminar" | "importar" | "exportar";
+  | "ver_todo" | "gerencia" | "reasignar" | "eliminar" | "importar" | "exportar" | "asistente";
 
 /** Descripción corta de cada rol. */
 export const ROLES_AYUDA: Record<Rol, string> = {
@@ -44,11 +44,12 @@ export const CATALOGO: { grupo: string; items: { id: Permiso; titulo: string; ay
       { id: "eliminar", titulo: "Eliminar", ayuda: "Borrar entidades y oportunidades." },
       { id: "importar", titulo: "Importar desde Excel", ayuda: "Cargar entidades en bloque." },
       { id: "exportar", titulo: "Exportar a Excel", ayuda: "Descargar listados." },
+      { id: "asistente", titulo: "Asistente con IA", ayuda: "Pedir a la IA el resumen de una oportunidad, el siguiente paso y borradores de correo. Cada consulta tiene un costo pequeño." },
     ],
   },
 ];
 
-const VENDEDOR: Permiso[] = ["embudo", "entidades", "visitas", "propuestas", "tareas", "pronostico"];
+const VENDEDOR: Permiso[] = ["embudo", "entidades", "visitas", "propuestas", "tareas", "pronostico", "asistente"];
 const TODOS: Permiso[] = CATALOGO.flatMap((g) => g.items.map((i) => i.id));
 
 /** Se usan solo mientras la migración de permisos no se haya ejecutado en Supabase. */
