@@ -35,6 +35,11 @@ CLIENTES = [
     ("Próxima visita", 14, False, "Fecha. Crea una tarea de visita para el responsable."),
     ("Qué hacer en la visita", 32, False, "Ej.: Presentar el tablero de glosas al gerente"),
     ("Notas", 34, False, ""),
+    ("Sistema de información", 24, False, "El sistema que usan hoy (ERP o historia clínica)."),
+    ("Versión", 12, False, ""),
+    ("Informes actuales", 24, False, "Con qué hacen hoy sus informes. Elija de la lista."),
+    ("Contrato vence", 24, False, "Fecha en que vence su contrato actual de informes. El CRM le avisa 90 días antes."),
+    ("Mes de presupuesto", 24, False, "Mes en que aprueban el presupuesto. El CRM le avisa 60 días antes."),
 ]
 CONTACTOS = [
     ("Entidad", 34, True, "Debe ser igual al nombre en la hoja Clientes."),
@@ -114,6 +119,17 @@ for i, (codigo, _) in enumerate(DEPTOS, 2):
     lst.cell(row=i, column=cd, value="M_" + codigo)
 colD = get_column_letter(list(LISTAS).index("Departamento") + 1)
 wb.defined_names["TablaDeptos"] = DefinedName("TablaDeptos", attr_text=f"Listas!${colD}$2:${get_column_letter(cd)}${len(DEPTOS) + 1}")
+# Listas de momento de compra, después de la columna de códigos.
+EXTRA = {
+    "Informes": ["Excel o informes manuales", "Power BI hecho por ellos", "Otro proveedor de tableros", "Informes del propio sistema", "No tienen informes"],
+    "Mes": ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"],
+}
+for j, (nombre, vals) in enumerate(EXTRA.items(), cd + 2):
+    col = get_column_letter(j)
+    lst.cell(row=1, column=j, value=nombre).font = Font(bold=True)
+    for i, v in enumerate(vals, 2):
+        lst.cell(row=i, column=j, value=v)
+    wb.defined_names["Lista" + nombre] = DefinedName("Lista" + nombre, attr_text=f"Listas!${col}$2:${col}${len(vals) + 1}")
 lst.sheet_state = "hidden"
 
 # Municipios (oculta): una columna por departamento, con un rango con nombre M_<código>.
@@ -141,7 +157,9 @@ cli.add_data_validation(mv)
 mv.add(f"{idx['Municipio']}2:{idx['Municipio']}{FILAS}")
 lista(cli, idx["Origen"], "ListaOrigen", FILAS)
 lista(cli, idx["Etapa inicial"], "ListaEtapa", FILAS)
-for col, fmt in ((idx["Sedes"], "0"), (idx["Camas"], "0"), (idx["Valor mensual estimado"], "#,##0"), (idx["Próxima visita"], "DD/MM/YYYY")):
+lista(cli, idx["Informes actuales"], "ListaInformes", FILAS)
+lista(cli, idx["Mes de presupuesto"], "ListaMes", FILAS)
+for col, fmt in ((idx["Sedes"], "0"), (idx["Camas"], "0"), (idx["Valor mensual estimado"], "#,##0"), (idx["Próxima visita"], "DD/MM/YYYY"), (idx["Contrato vence"], "DD/MM/YYYY")):
     for r in range(2, FILAS + 1):
         cli[f"{col}{r}"].number_format = fmt
 fecha = DataValidation(type="date", operator="greaterThan", formula1="DATE(2020,1,1)", allow_blank=True)
@@ -149,6 +167,7 @@ fecha.error = "Escriba una fecha, por ejemplo 15/01/2027."
 fecha.showErrorMessage = True
 cli.add_data_validation(fecha)
 fecha.add(f"{idx['Próxima visita']}2:{idx['Próxima visita']}{FILAS}")
+fecha.add(f"{idx['Contrato vence']}2:{idx['Contrato vence']}{FILAS}")
 num = DataValidation(type="whole", operator="greaterThanOrEqual", formula1="0", allow_blank=True)
 num.error = "Escriba solo números, sin puntos ni signo."
 num.showErrorMessage = True
@@ -204,14 +223,14 @@ filas = [
     ("Una fila por entidad", "En la hoja Clientes va una fila por clínica u hospital, con su gerente. Son obligatorios el nombre de la entidad, el departamento y el municipio (columnas verdes)."),
     ("NIT y dígito de verificación", "Escriba el NIT sin el dígito de verificación. La columna DV lo calcula sola con el algoritmo de la DIAN y el CRM lo guarda como 900123456-8."),
     ("Departamento y municipio", "Elija primero el departamento y después el municipio: la lista muestra solo los municipios de ese departamento, con los nombres oficiales del DANE (por ejemplo Santiago de Cali o San José de Cúcuta)."),
-    ("Listas desplegables", "Tipo, Complejidad, Departamento, Municipio, Origen y Etapa inicial tienen lista: haga clic en la celda y elija."),
+    ("Listas desplegables", "Tipo, Complejidad, Departamento, Municipio, Origen, Etapa inicial, Informes actuales y Mes de presupuesto tienen lista: haga clic en la celda y elija. Con el mes en que aprueban el presupuesto y la fecha en que vence su contrato actual de informes, el CRM le recuerda llamar a tiempo."),
     ("Teléfonos y correos", "Los teléfonos llevan 10 dígitos (celular 3xx o fijo 60x). El CRM avisa si un teléfono o correo no parece válido."),
     ("Más contactos", "Si la entidad tiene más personas (subgerente, jefe de facturación, etc.), agréguelas en la hoja Otros contactos con el mismo nombre de entidad."),
     ("Próxima visita", "Si pone una fecha, el CRM crea una tarea de visita para el responsable, con el texto de «Qué hacer en la visita»."),
     ("Etapa inicial", "Crea una oportunidad en esa etapa. Use Ganada para quien ya es cliente. Si deja Etapa, Valor y Próxima visita vacíos, la entidad entra con una oportunidad en Prospecto."),
     ("Responsable", "Escriba el correo con el que el comercial entra al CRM. Si lo deja vacío, queda quien hace la importación."),
     ("Antes de guardar", "El CRM revisa el archivo y muestra los errores por fila antes de guardar. Nada se guarda hasta que usted confirme."),
-    ("Entidades repetidas", "Si una entidad ya existe en el CRM con el mismo NIT o el mismo nombre, se omite y se avisa, para no duplicarla."),
+    ("Entidades repetidas", "Si una entidad ya existe en el CRM con el mismo NIT o el mismo nombre, no se crea de nuevo: el CRM solo completa los datos que le falten (NIT, camas, gerente, sistema, presupuesto). Si el nombre se parece mucho al de una que ya existe, se la muestra para que usted decida."),
     ("Ejemplo de una fila", None),
 ]
 r = 5
@@ -227,7 +246,7 @@ for a, b in filas:
     r += 1
 ejemplo = ["Clínica San Rafael S.A.S.", "900.123.456", "8 (se calcula solo)", "Privada", "Mediana", "Risaralda", "Pereira", 2, 120, "Referido",
            "laura@paih.co", "Dra. Marta Ruiz", "Gerente general", "gerencia@clinicasanrafael.co", "3001112233",
-           "Primer contacto", 1600000, "15/01/2027", "Presentar el tablero de glosas", ""]
+           "Primer contacto", 1600000, "15/01/2027", "Presentar el tablero de glosas", "", "ERP propio", "2024.1", "Excel o informes manuales", "30/06/2027", "Octubre"]
 for i, (h, *_ ) in enumerate(CLIENTES):
     ins.cell(row=r + i, column=2, value=h).font = Font(color=MUTED)
     ins.cell(row=r + i, column=3, value=ejemplo[i]).alignment = Alignment(horizontal="left")

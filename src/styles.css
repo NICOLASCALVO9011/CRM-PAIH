@@ -376,3 +376,6 @@ fieldset.grupo { border: 1px solid var(--line); border-radius: 8px; padding: 8px
 fieldset.grupo legend { font-size: .82rem; color: var(--muted); padding: 0 4px; font-weight: 600; }
 .facts-titulo { margin: 6px 0 0; font-family: var(--display); font-size: .9rem; color: var(--navy); }
 pre.vista-correo { white-space: pre-wrap; font-family: inherit; font-size: .86rem; background: #f6f8fa; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 8px 0 0; }
+.dup-par { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 6px; }
+.dup-par > div { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+@media (max-width: 700px) { .dup-par { grid-template-columns: minmax(0, 1fr); } }

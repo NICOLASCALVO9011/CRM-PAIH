@@ -5,7 +5,8 @@
 import { baseNit, dvNit } from "./nit";
 import { buscarDepartamento, buscarMunicipio } from "./divipola";
 import { CORREO, limpiar, telefonoNormalizado } from "./validar";
-import type { Etapa } from "./types";
+import type { Etapa, InformesActuales } from "./types";
+import { masParecida } from "./similares";
 
 export type Celda = string | number | boolean | Date | null | undefined;
 export interface Hoja {
@@ -33,9 +34,16 @@ export interface FilaCliente {
   proximaVisita: string | null; // AAAA-MM-DD
   queHacer: string;
   notas: string;
+  sistemaInformacion: string;
+  sistemaVersion: string;
+  informesActuales: InformesActuales;
+  informesVencen: string | null;
+  mesPresupuesto: number | null;
   errores: string[];
   avisos: string[];
-  existente: boolean; // ya está en el CRM: se omite
+  existente: boolean; // ya está en el CRM: no se crea; se pueden completar sus datos vacíos
+  existenteId: string | null;
+  parecida: { id: string; nombre: string } | null; // nombre muy parecido a una del CRM: posible duplicado
 }
 
 export interface FilaContacto {
@@ -60,7 +68,7 @@ export interface Contexto {
   perfiles: { id: string; correo: string }[];
   yo: string; // id de quien importa
   puedeAsignar?: boolean; // director o administrador: puede asignar otro responsable
-  existentes: { nombre: string; nit: string }[];
+  existentes: { id: string; nombre: string; nit: string; municipio_codigo?: string | null; ciudad?: string }[];
 }
 
 const norm = (s: unknown) =>
@@ -99,6 +107,11 @@ const COLS_CLIENTES: Record<string, string[]> = {
   visita: ["proxima visita", "fecha de visita"],
   queHacer: ["que hacer en la visita", "objetivo de la visita"],
   notas: ["notas", "observaciones"],
+  sistema: ["sistema de informacion", "erp", "sistema", "his"],
+  version: ["version", "version del sistema"],
+  informes: ["informes actuales", "con que hacen los informes", "informes hoy"],
+  vence: ["contrato vence", "vence contrato de informes", "vencimiento del contrato"],
+  presupuesto: ["mes de presupuesto", "aprueban presupuesto", "presupuesto"],
 };
 const COLS_CONTACTOS: Record<string, string[]> = {
   entidad: ["entidad", "nombre de la entidad"],
@@ -135,6 +148,14 @@ const ETAPA: Record<string, Etapa> = {
   cliente: "ganada",
   perdida: "perdida",
 };
+const INFORMES: Record<string, InformesActuales> = {
+  excel: "excel", "excel o informes manuales": "excel", manual: "excel",
+  "power bi propio": "power_bi_propio", "power bi hecho por ellos": "power_bi_propio", "power bi": "power_bi_propio",
+  "otro proveedor": "otro_proveedor", "otro proveedor de tableros": "otro_proveedor",
+  "modulo del erp": "modulo_erp", "informes del propio sistema": "modulo_erp", erp: "modulo_erp",
+  ninguno: "ninguno", "no tienen informes": "ninguno",
+};
+const MESES_TXT = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const ROLES: Record<string, FilaContacto["rol"]> = { decisor: "decisor", influenciador: "influenciador", "usuario tecnico": "tecnico", tecnico: "tecnico", otro: "otro" };
 
 
@@ -188,8 +209,8 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
   const txt = (fila: Celda[], campo: string) => texto(val(fila, campo));
 
   const correos = new Map(ctx.perfiles.map((p) => [p.correo.toLowerCase(), p.id]));
-  const existNombre = new Set(ctx.existentes.map((e) => norm(e.nombre)));
-  const existNit = new Set(ctx.existentes.map((e) => baseNit(e.nit)).filter(Boolean));
+  const existNombre = new Map(ctx.existentes.map((e) => [norm(e.nombre), e.id]));
+  const existNit = new Map(ctx.existentes.filter((e) => baseNit(e.nit)).map((e) => [baseNit(e.nit), e.id]));
   const vistosNombre = new Map<string, number>();
   const vistosNit = new Map<string, number>();
 
@@ -259,6 +280,18 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
     if (camas === "invalido" || (typeof camas === "number" && camas < 0)) errores.push("Camas debe ser un número.");
     const valor = numero(val(fila, "valor"));
     if (valor === "invalido" || (typeof valor === "number" && valor < 0)) errores.push("El valor mensual debe ser un número en pesos, sin signo.");
+    const infTxt = norm(txt(fila, "informes"));
+    const informesActuales = infTxt ? INFORMES[infTxt] : "";
+    if (informesActuales === undefined) errores.push(`«${txt(fila, "informes")}» no es una opción de Informes actuales.`);
+    const vence = fecha(val(fila, "vence"));
+    if (vence === "invalida") errores.push(`La fecha de vencimiento del contrato «${txt(fila, "vence")}» no es válida (use DD/MM/AAAA).`);
+    const presTxt = norm(txt(fila, "presupuesto"));
+    let mesPresupuesto: number | null = null;
+    if (presTxt) {
+      const nMes = Number(presTxt);
+      mesPresupuesto = Number.isInteger(nMes) && nMes >= 1 && nMes <= 12 ? nMes : MESES_TXT.indexOf(presTxt) + 1 || null;
+      if (!mesPresupuesto) errores.push(`El mes de presupuesto «${txt(fila, "presupuesto")}» no es válido (escriba el mes, por ejemplo «octubre»).`);
+    }
     const visita = fecha(val(fila, "visita"));
     if (visita === "invalida") errores.push(`La próxima visita «${txt(fila, "visita")}» no es una fecha válida (use DD/MM/AAAA).`);
 
@@ -285,9 +318,18 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
     // Duplicados en el CRM (se omiten) y en el archivo
     const clave = norm(nombre);
     const b = baseNit(nit);
-    const existente = !!clave && (existNombre.has(clave) || (!!b && existNit.has(b)));
-    if (existente) avisos.push("Ya existe en el CRM (mismo nombre o NIT): se omite.");
+    const existenteId = (b ? existNit.get(b) : undefined) ?? (clave ? existNombre.get(clave) : undefined) ?? null;
+    const existente = !!existenteId;
+    let parecida: FilaCliente["parecida"] = null;
+    if (existente) avisos.push("Ya existe en el CRM (mismo nombre o NIT): no se crea de nuevo.");
     else {
+      if (nombre) {
+        const p = masParecida(nombre, muni?.codigo, ctx.existentes, undefined, muni?.nombre ?? ciudadTxt);
+        if (p) {
+          parecida = { id: p.id, nombre: p.nombre };
+          avisos.push(`Se parece a «${p.nombre}», que ya está en el CRM.`);
+        }
+      }
       if (clave) {
         if (vistosNombre.has(clave)) errores.push(`La entidad está repetida en la fila ${vistosNombre.get(clave)}.`);
         else vistosNombre.set(clave, n);
@@ -318,9 +360,16 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
       proximaVisita: visita === "invalida" ? null : visita,
       queHacer: txt(fila, "queHacer"),
       notas: txt(fila, "notas"),
+      sistemaInformacion: txt(fila, "sistema").slice(0, 80),
+      sistemaVersion: txt(fila, "version").slice(0, 40),
+      informesActuales: informesActuales ?? "",
+      informesVencen: vence === "invalida" ? null : vence,
+      mesPresupuesto,
       errores,
       avisos,
       existente,
+      existenteId,
+      parecida,
     });
   });
 
