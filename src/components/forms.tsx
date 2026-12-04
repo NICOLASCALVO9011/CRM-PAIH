@@ -3,7 +3,7 @@ import { Modal } from "./ui";
 import { NumeroInput } from "./NumeroInput";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
-import { CATEGORIAS_PRONOSTICO, ETAPAS, MOTIVOS_PERDIDA, categoriaEfectiva, etapaFinal, etapasPermitidas, ORIGENES, ROLES_COMPRA, TIPOS_TAREA, hoy, sugerirReactivacion, sumarDias } from "../lib/format";
+import { CATEGORIAS_PRONOSTICO, ETAPAS, MOTIVOS_PERDIDA, categoriaEfectiva, etapaFinal, etapasPermitidas, INFORMES_ACTUALES, MESES, ORIGENES, ROLES_COMPRA, TIPOS_TAREA, hoy, sugerirReactivacion, sumarDias } from "../lib/format";
 import type { CategoriaPronostico, Contacto, Entidad, Oportunidad, Tarea } from "../lib/types";
 import { baseNit, dvNit, nitCompleto } from "../lib/nit";
 import { DEPARTAMENTOS, buscarDepartamento, buscarMunicipio, municipioPorCodigo, municipiosDe, normalizar } from "../lib/divipola";
@@ -76,6 +76,11 @@ export function EntidadForm({
     origen: entidad?.origen ?? "",
     responsable_id: entidad?.responsable_id ?? session?.user.id ?? null,
     notas: entidad?.notas ?? "",
+    sistema_informacion: entidad?.sistema_informacion ?? "",
+    sistema_version: entidad?.sistema_version ?? "",
+    informes_actuales: entidad?.informes_actuales ?? "",
+    informes_vencen: entidad?.informes_vencen ?? null,
+    mes_presupuesto: entidad?.mes_presupuesto ?? null,
   };
   const f = useForm(base, abierto);
   const enviar = async () => {
@@ -117,6 +122,10 @@ export function EntidadForm({
       departamento: muni.departamento,
       municipio_codigo: muni.codigo,
       sedes: Math.max(1, Number(f.v.sedes) || 1),
+      sistema_informacion: limpiar(f.v.sistema_informacion),
+      sistema_version: limpiar(f.v.sistema_version),
+      informes_vencen: f.v.informes_vencen || null,
+      mes_presupuesto: f.v.mes_presupuesto || null,
     };
     const q = entidad
       ? supabase.from("entidades").update(datos).eq("id", entidad.id).select().single()
@@ -211,6 +220,43 @@ export function EntidadForm({
           <ResponsableSelect value={f.v.responsable_id} onChange={(id) => f.set("responsable_id", id)} />
         </label>
       </div>
+      <fieldset className="grupo">
+        <legend>Momento de compra</legend>
+        <div className="row">
+          <label className="grow">
+            Sistema de información (ERP / historia clínica)
+            <input value={f.v.sistema_informacion} maxLength={80} onChange={(e) => f.set("sistema_informacion", e.target.value)} />
+          </label>
+          <label style={{ width: 110 }}>
+            Versión
+            <input value={f.v.sistema_version} maxLength={40} onChange={(e) => f.set("sistema_version", e.target.value)} />
+          </label>
+        </div>
+        <div className="row">
+          <label className="grow">
+            Con qué hacen hoy sus informes
+            <select value={f.v.informes_actuales} onChange={(e) => f.set("informes_actuales", e.target.value as Entidad["informes_actuales"])}>
+              {Object.entries(INFORMES_ACTUALES).map(([k, t]) => (
+                <option key={k} value={k}>{t}</option>
+              ))}
+            </select>
+          </label>
+          <label style={{ width: 170 }}>
+            Ese contrato vence
+            <input type="date" value={f.v.informes_vencen ?? ""} onChange={(e) => f.set("informes_vencen", e.target.value || null)} />
+          </label>
+          <label style={{ width: 160 }}>
+            Aprueban presupuesto en
+            <select value={f.v.mes_presupuesto ?? ""} onChange={(e) => f.set("mes_presupuesto", e.target.value ? Number(e.target.value) : null)}>
+              <option value="">Sin dato</option>
+              {MESES.map((m, i) => (
+                <option key={m} value={i + 1}>{m[0].toUpperCase() + m.slice(1)}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p className="note" style={{ margin: 0 }}>Con estas fechas el CRM crea una tarea 60 días antes del presupuesto y 90 días antes de que venza el contrato actual.</p>
+      </fieldset>
       <label>
         Notas
         <textarea value={f.v.notas} onChange={(e) => f.set("notas", e.target.value)} />

@@ -24,9 +24,17 @@ export interface Entidad {
   estado: "prospecto" | "negociacion" | "cliente" | "perdido";
   responsable_id: string | null;
   notas: string;
+  sistema_informacion: string;
+  sistema_version: string;
+  informes_actuales: InformesActuales;
+  informes_vencen: string | null;
+  mes_presupuesto: number | null;
+  ultimo_contacto: string | null;
   creado_en: string;
   actualizado_en: string;
 }
+
+export type InformesActuales = "" | "excel" | "power_bi_propio" | "otro_proveedor" | "modulo_erp" | "ninguno";
 
 export interface Contacto {
   id: string;
