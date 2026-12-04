@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import { cop, copCorto, diasDesde, etapa as etapaDe, fechaHora, hoy, sumarDias } from "../lib/format";
-import type { Oportunidad, Propuesta, Tarea } from "../lib/types";
+import type { FilaPronostico, Oportunidad, Propuesta, Tarea } from "../lib/types";
 import { Cargando, ErrorBox, Panel, Pill } from "../components/ui";
 import { TaskList } from "../components/TaskList";
 import { TareaForm } from "../components/forms";
@@ -49,6 +49,7 @@ export default function Inicio() {
     if (soloMias && perfil) q = q.eq("responsable_id", perfil.id);
     return q;
   }, [soloMias, perfil?.id]);
+  const metaMes = useQuery(() => supabase.from("pronostico_mensual").select("meta_valor,ganado,comprometido").eq("mes", hoy().slice(0, 8) + "01"), []);
   const pend = useQuery(
     () =>
       supabase
@@ -66,6 +67,10 @@ export default function Inicio() {
   const ponderado = abiertas.reduce((s, o) => s + (Number(o.valor_mensual) * o.probabilidad) / 100, 0);
   const mes = hoy().slice(0, 7);
   const ganadasMes = lista.filter((o) => o.etapa === "ganada" && o.etapa_desde.slice(0, 7) === mes);
+  const pronMes = ((metaMes.data as Pick<FilaPronostico, "meta_valor" | "ganado" | "comprometido">[] | null) ?? []).reduce(
+    (a, f) => ({ meta: a.meta + Number(f.meta_valor), ganado: a.ganado + Number(f.ganado), comprometido: a.comprometido + Number(f.comprometido) }),
+    { meta: 0, ganado: 0, comprometido: 0 },
+  );
   const props = (pend.data as Propuesta[] | null) ?? [];
   const porAprobar = props.filter((p) => p.estado === "pendiente");
   const ts = (tareas.data as Tarea[] | null) ?? [];
@@ -98,7 +103,15 @@ export default function Inicio() {
         <div className="kpi" style={{ borderTopColor: "var(--m-rad)" }}>
           <span>Ganadas este mes</span>
           <b>{ganadasMes.length}</b>
-          <small>{cop(ganadasMes.reduce((s, o) => s + Number(o.valor_mensual), 0))} al mes</small>
+          <small>
+            {cop(ganadasMes.reduce((s, o) => s + Number(o.valor_mensual), 0))} al mes
+            {pronMes.meta > 0 && (
+              <>
+                {" · "}
+                <Link to="/pronostico">{Math.round((pronMes.ganado / pronMes.meta) * 100)} % de la meta</Link>
+              </>
+            )}
+          </small>
         </div>
         <div className="kpi" style={{ borderTopColor: vencidas ? "var(--m-glo)" : "var(--teal)" }}>
           <span>Tareas vencidas</span>

@@ -3,8 +3,8 @@ import { Modal } from "./ui";
 import { NumeroInput } from "./NumeroInput";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
-import { ETAPAS, MOTIVOS_PERDIDA, etapaFinal, etapasPermitidas, ORIGENES, ROLES_COMPRA, TIPOS_TAREA, hoy, sugerirReactivacion, sumarDias } from "../lib/format";
-import type { Contacto, Entidad, Oportunidad, Tarea } from "../lib/types";
+import { CATEGORIAS_PRONOSTICO, ETAPAS, MOTIVOS_PERDIDA, categoriaEfectiva, etapaFinal, etapasPermitidas, ORIGENES, ROLES_COMPRA, TIPOS_TAREA, hoy, sugerirReactivacion, sumarDias } from "../lib/format";
+import type { CategoriaPronostico, Contacto, Entidad, Oportunidad, Tarea } from "../lib/types";
 import { baseNit, dvNit, nitCompleto } from "../lib/nit";
 import { DEPARTAMENTOS, buscarDepartamento, buscarMunicipio, municipioPorCodigo, municipiosDe, normalizar } from "../lib/divipola";
 import { correoValido, limpiar, telefonoNormalizado } from "../lib/validar";
@@ -352,6 +352,7 @@ export function OportunidadForm({
     valor_mensual: oportunidad?.valor_mensual ?? 0,
     probabilidad: oportunidad?.probabilidad ?? 10,
     cierre_estimado: oportunidad?.cierre_estimado ?? "",
+    categoria_pronostico: (oportunidad?.categoria_pronostico ?? "") as CategoriaPronostico | "",
     motivo_perdida: oportunidad?.motivo_perdida ?? "",
     responsable_id: oportunidad?.responsable_id ?? session?.user.id ?? null,
     paso_titulo: "Primer contacto con el gerente",
@@ -405,6 +406,7 @@ export function OportunidadForm({
       valor_mensual: Math.max(0, Number(f.v.valor_mensual) || 0),
       probabilidad: Math.min(100, Math.max(0, Number(f.v.probabilidad) || 0)),
       cierre_estimado: f.v.cierre_estimado || null,
+      categoria_pronostico: etapaFinal(f.v.etapa) ? null : f.v.categoria_pronostico || null,
       motivo_perdida: "",
       responsable_id: f.v.responsable_id,
       ...(perd && "cols" in perd ? perd.cols : {}),
@@ -508,6 +510,19 @@ export function OportunidadForm({
           )}
         </label>
       </div>
+      {!etapaFinal(f.v.etapa) && (
+        <label>
+          Pronóstico
+          <select value={f.v.categoria_pronostico} onChange={(e) => f.set("categoria_pronostico", e.target.value as CategoriaPronostico | "")}>
+            <option value="">Automático según la etapa ({CATEGORIAS_PRONOSTICO[categoriaEfectiva(f.v.etapa, null) as CategoriaPronostico].nombre})</option>
+            {(Object.keys(CATEGORIAS_PRONOSTICO) as CategoriaPronostico[]).map((c) => (
+              <option key={c} value={c}>
+                {CATEGORIAS_PRONOSTICO[c].nombre}: {CATEGORIAS_PRONOSTICO[c].ayuda}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {pidePrimerPaso && (
         <div className="proximo">
           <div className="proximo-head">
