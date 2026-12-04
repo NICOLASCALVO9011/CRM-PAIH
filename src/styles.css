@@ -314,3 +314,19 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wr
 .meta-edit small { color: var(--muted); }
 .tasks li .cat-select { width: auto; min-width: 130px; font-size: .82rem; padding: 4px 6px; align-self: center; }
 .linklike { background: none; border: 0; padding: 0; color: var(--teal); cursor: pointer; display: inline-block; font: inherit; white-space: nowrap; text-decoration: underline; }
+
+/* Semáforo de salud */
+.punto-salud { display: inline-flex; align-items: center; gap: 4px; font-size: .78rem; font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.punto-salud i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.punto-salud.rojo { color: var(--bad); } .punto-salud.amarillo { color: var(--warn); }
+.tasks li > .punto-salud { margin-top: 3px; min-width: 38px; }
+.semaforo { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--m-rad); border-radius: 10px; padding: 12px 14px; }
+.semaforo.amarillo { border-left-color: var(--warn); } .semaforo.rojo { border-left-color: var(--bad); }
+.semaforo-head { display: flex; gap: 12px; align-items: center; }
+.semaforo-head b { color: var(--navy); font-size: 1.05rem; }
+.semaforo .note { margin: 0; }
+.semaforo .luces { display: flex; flex-direction: column; gap: 3px; background: var(--navy); padding: 5px; border-radius: 8px; }
+.semaforo .luces i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.18); }
+.semaforo .luces i.on.verde { background: #3fbf6a; } .semaforo .luces i.on.amarillo { background: #f2b33d; } .semaforo .luces i.on.rojo { background: #e5534b; }
+.semaforo ul { margin: 10px 0 0; padding-left: 18px; font-size: .88rem; }
+.semaforo li { margin: 2px 0; }

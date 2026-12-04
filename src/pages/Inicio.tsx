@@ -4,9 +4,10 @@ import { supabase } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import { cop, copCorto, diasDesde, etapa as etapaDe, fechaHora, hoy, sumarDias } from "../lib/format";
-import type { FilaPronostico, Oportunidad, Propuesta, Tarea } from "../lib/types";
+import type { FilaPronostico, FilaSalud, Oportunidad, Propuesta, Tarea } from "../lib/types";
 import { Cargando, ErrorBox, Panel, Pill } from "../components/ui";
 import { TaskList } from "../components/TaskList";
+import { PuntoSalud } from "../components/Semaforo";
 import { TareaForm } from "../components/forms";
 
 export default function Inicio() {
@@ -46,6 +47,11 @@ export default function Inicio() {
       .select("id,titulo,etapa,responsable_id,actualizado_en,entidades(nombre)")
       .order("actualizado_en")
       .limit(30);
+    if (soloMias && perfil) q = q.eq("responsable_id", perfil.id);
+    return q;
+  }, [soloMias, perfil?.id]);
+  const riesgo = useQuery(() => {
+    let q = supabase.from("salud_oportunidades").select("*, entidades(nombre)").eq("nivel", "rojo").order("valor_mensual", { ascending: false }).limit(8);
     if (soloMias && perfil) q = q.eq("responsable_id", perfil.id);
     return q;
   }, [soloMias, perfil?.id]);
@@ -139,6 +145,7 @@ export default function Inicio() {
         </Panel>
 
         <div className="stack">
+          <EnRiesgo filas={(riesgo.data as (FilaSalud & { entidades: { nombre: string } | null })[] | null) ?? []} soloMias={soloMias} nombre={nombre} />
           <SinProximoPaso filas={(sinPaso.data as SinPaso[] | null) ?? []} cargando={sinPaso.loading && !sinPaso.data} error={sinPaso.error} soloMias={soloMias} nombre={nombre} />
           {puedeAprobar && (
             <Panel titulo={`Por aprobar (${porAprobar.length})`} color="fact">
@@ -228,6 +235,41 @@ function SinProximoPaso({
                 <span>{etapaDe(o.etapa).nombre}</span>
                 <span>Sin movimiento hace {diasDesde(o.actualizado_en)} días</span>
                 {!soloMias && <span>{nombre(o.responsable_id)}</span>}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+/** Oportunidades con semáforo rojo, de mayor a menor valor. */
+function EnRiesgo({
+  filas,
+  soloMias,
+  nombre,
+}: {
+  filas: (FilaSalud & { entidades: { nombre: string } | null })[];
+  soloMias: boolean;
+  nombre: (id: string | null) => string;
+}) {
+  if (!filas.length) return null;
+  return (
+    <Panel titulo="En riesgo" color="fact">
+      <p className="note" style={{ marginTop: 0 }}>Oportunidades con el semáforo en rojo. La primera razón es la que más pesa.</p>
+      <ul className="tasks">
+        {filas.map((f) => (
+          <li key={f.oportunidad_id}>
+            <PuntoSalud s={f} />
+            <div className="tt">
+              <b>
+                <Link to={`/oportunidades/${f.oportunidad_id}`}>{f.entidades?.nombre ?? f.titulo}</Link>
+              </b>
+              <div className="meta">
+                <span>{f.razones[0]}</span>
+                <span className="money">{cop(f.valor_mensual)}/mes</span>
+                {!soloMias && <span>{nombre(f.responsable_id)}</span>}
               </div>
             </div>
           </li>

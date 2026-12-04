@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
+import { SemaforoSalud } from "../components/Semaforo";
 import { CANALES, MOTIVOS_PERDIDA, RESULTADOS, cop, diasDesde, etapa as etapaDe, etapaFinal, fecha, fechaHora } from "../lib/format";
-import type { Contacto, Evento, Oportunidad, Propuesta, Tarea } from "../lib/types";
+import type { Contacto, Evento, FilaSalud, Oportunidad, Propuesta, Tarea } from "../lib/types";
 import { Cargando, ErrorBox, Panel } from "../components/ui";
 import { CorregirEtapaForm, OportunidadForm, TareaForm } from "../components/forms";
 import { TaskList } from "../components/TaskList";
@@ -29,6 +30,8 @@ export default function OportunidadPage() {
   const props = useQuery(() => supabase.from("propuestas").select("*").eq("oportunidad_id", id).order("creado_en", { ascending: false }), [id]);
   const tareas = useQuery(() => supabase.from("tareas").select("*").eq("oportunidad_id", id).order("hecha").order("vence"), [id]);
   const eventos = useQuery(() => supabase.from("eventos").select("*, contactos(nombre,cargo)").eq("oportunidad_id", id).order("creado_en", { ascending: false }).limit(50), [id]);
+  // El semáforo se recalcula cuando cambian las tareas o el historial.
+  const salud = useQuery(() => supabase.from("salud_oportunidades").select("*").eq("oportunidad_id", id).maybeSingle(), [id, tareas.data, eventos.data, op.data]);
   const contactos = useQuery(
     () => supabase.from("contactos").select("*").eq("entidad_id", o?.entidad_id ?? "00000000-0000-0000-0000-000000000000").order("es_gerente", { ascending: false }),
     [o?.entidad_id],
@@ -166,6 +169,7 @@ export default function OportunidadPage() {
         </div>
 
         <div className="stack">
+          <SemaforoSalud s={salud.data as FilaSalud | null} />
           <GuiaPanel oportunidad={o} onCambio={(criterios_ok) => (op.setData as (v: unknown) => void)({ ...o, criterios_ok })} />
           <ComitePanel key={o.id + (eventos.data ? String((eventos.data as Evento[]).length) : "")} oportunidad={o} />
           <Panel titulo="Datos">
