@@ -452,6 +452,10 @@ $("rates").addEventListener("focusout",e=>{const k=e.target.dataset&&e.target.da
 $("reset-rates").onclick=()=>{rates=Object.assign({},DEFAULT_RATES);store.set("paih-rates-v3",rates);renderRates();calc();};
 
 const today=new Date();
+// Fecha y vigencia de una propuesta ya aprobada (las fija el CRM al mostrarla al cliente).
+let DOC_DATE=null, DOC_VALID=null;
+const docDate=()=>DOC_DATE||today;
+const docValid=()=>{if(DOC_VALID)return DOC_VALID;const v=new Date(docDate());v.setDate(v.getDate()+(+rates.vigencia_dias||30));return v;};
 const fmtDate=d=>d.toLocaleDateString("es-CO",{day:"numeric",month:"long",year:"numeric"});
 // ---- Configuración, consecutivos y aprobaciones (fase 1: en este navegador) ----
 const CFG_DEFAULT={director:"Director comercial PAIH",directorRole:"Director comercial",pin:"",prefix:"PAIH-"+today.getFullYear()+"-",next:1};
@@ -661,7 +665,7 @@ function renderDoc(q){
   const pie=(rot,v)=>q.iva?R("Subtotal antes de IVA",fmt(v))+R(`IVA ${IVA_PCT} %`,fmt(ivaDe(v)))+R(rot+" con IVA",fmt(conIva(v))):R(rot,fmt(v));
   const opc=v=>"+ "+fmt(v)+(q.iva?`<br><small>${fmt(conIva(v))} con IVA</small>`:"");
   const name=$("ent-name").value||"la entidad", type=$("ent-type").value==="ese"?"Empresa Social del Estado":"Institución prestadora de servicios de salud";
-  const valid=new Date(today); valid.setDate(valid.getDate()+(+rates.vigencia_dias||30));
+  const valid=docValid();
   const R=(c,v,cls="")=>`<tr><td>${c}</td><td class="r money ${cls}">${v}</td></tr>`;
   const analysts=users.filter(u=>u.access==="Analista").length;
   const ups=upgrades(q);
@@ -671,7 +675,7 @@ function renderDoc(q){
   $("doc").innerHTML=`
   <div class="doc-cover">
     <div><p class="t">Propuesta comercial</p><p class="s">Plataforma de Analítica e Inteligencia Hospitalaria · Paquete ${esc(q.P.name)}</p>${typeof curState==="function"&&curState()!=="aprobada"?`<span class="doc-state draft">Borrador · ${STATE_TXT[curState()]}</span>`:`<span class="doc-state">Aprobada</span>`}</div>
-    <dl><dt>Propuesta</dt><dd>${esc(docNo())}</dd><dt>Fecha</dt><dd>${fmtDate(today)}</dd><dt>Válida hasta</dt><dd>${fmtDate(valid)}</dd></dl>
+    <dl><dt>Propuesta</dt><dd>${esc(docNo())}</dd><dt>Fecha</dt><dd>${fmtDate(docDate())}</dd><dt>Válida hasta</dt><dd>${fmtDate(valid)}</dd></dl>
   </div>
   <div class="stripe"></div>
   <div class="doc-body">
@@ -787,13 +791,13 @@ async function buildWord(){
   const H=(t)=>new Paragraph({children:[T(t,{bold:true,size:26,color:HEX.navy})],spacing:{before:280,after:120},border:{bottom:{style:BorderStyle.SINGLE,size:12,color:HEX.teal,space:2}}});
   const bullet=t=>new Paragraph({children:[T(t)],numbering:{reference:"paih-bullets",level:0},spacing:{after:80}});
   const name=$("ent-name").value||"la entidad";
-  const valid=new Date(today); valid.setDate(valid.getDate()+(+rates.vigencia_dias||30));
+  const valid=docValid();
   const full={size:100,type:WidthType.PERCENTAGE};
 
   // Portada
   const cover=new Table({width:full,borders:noB,rows:[new TableRow({children:[
     cell([P([T("Propuesta comercial",{bold:true,size:36,color:"FFFFFF"})]),P([T("Plataforma de Analítica e Inteligencia Hospitalaria · Paquete "+q.P.name,{size:20,color:"C9D6EA"})])],{shading:fill(HEX.navy),borders:noB,width:{size:62,type:WidthType.PERCENTAGE},margins:{top:240,bottom:240,left:280,right:120}}),
-    cell([["Propuesta",docNo()],["Fecha",fmtDate(today)],["Válida hasta",fmtDate(valid)]].map(([a,b])=>P([T(a+"  ",{color:"C9D6EA",size:18}),T(b,{bold:true,color:"FFFFFF",size:18})],{spacing:{after:20}})),{shading:fill(HEX.navy),borders:noB,margins:{top:240,bottom:240,left:120,right:280}})
+    cell([["Propuesta",docNo()],["Fecha",fmtDate(docDate())],["Válida hasta",fmtDate(valid)]].map(([a,b])=>P([T(a+"  ",{color:"C9D6EA",size:18}),T(b,{bold:true,color:"FFFFFF",size:18})],{spacing:{after:20}})),{shading:fill(HEX.navy),borders:noB,margins:{top:240,bottom:240,left:120,right:280}})
   ]})]});
   const stripe=new Table({width:full,borders:noB,rows:[new TableRow({height:{value:80,rule:"exact"},children:["--m-fact","--m-rad","--m-glo","--m-prod","--m-inv"].map(c=>new TableCell({children:[new Paragraph({children:[T("",{size:2})]})],shading:fill(HEX[c]),borders:noB,width:{size:20,type:WidthType.PERCENTAGE}}))})]});
   const logo=await imgToPng(document.querySelector(".doc-logo img"));
@@ -908,6 +912,12 @@ renderRows(); renderRates(); calc(); renderReg(); route();
   .crm.tarifas .tabs,.crm.tarifas #view-cotizar{display:none!important}
   .crm .lead{display:none}`;
   document.head.appendChild(css);
+  // Modo cliente: solo el documento aprobado, para descargarlo o imprimirlo (página pública de la propuesta).
+  if(MODE==="cliente"){document.documentElement.classList.add("cliente");
+    const c2=document.createElement("style");
+    c2.textContent=`.cliente .tabs,.cliente #view-cotizar>:not(#propuesta),.cliente #propuesta .statusbar,.cliente #copy,.cliente #send,.cliente #new-prop{display:none!important}
+    .cliente main.inner{padding-top:0;max-width:none}.cliente #propuesta>.row{justify-content:center!important}`;
+    document.head.appendChild(c2);}
   if(MODE==="tarifas"){document.documentElement.classList.add("tarifas"); if(location.hash!=="#configuracion") location.hash="configuracion";}
 
   // Dentro del CRM sí se permite descargar Word e imprimir.
@@ -936,7 +946,9 @@ renderRows(); renderRates(); calc(); renderReg(); route();
     if(m.type==="paih:load"){
       cfg.director=m.director||cfg.director; cfg.directorRole=m.directorRole||cfg.directorRole;
       $("cfg-director").value=cfg.director; $("cfg-director-role").value=cfg.directorRole;
-      canEditRates=!!m.canEditRates;
+      canEditRates=!!m.canEditRates&&MODE!=="cliente";
+      const fd=s=>{const d=s?new Date(String(s).length===10?s+"T12:00:00":s):null;return d&&!isNaN(d)?d:null;};
+      DOC_DATE=fd(m.docDate); DOC_VALID=fd(m.validUntil);
       const cr=typeof cur==="function"?cur():null;
       if(m.proposal&&cr&&cr.id===m.proposal.id&&cr.version===m.proposal.version){applyProposal(m.proposal);calc();return;}
       const baseRates=Object.assign({},DEFAULT_RATES,cleanRates(m.rates));

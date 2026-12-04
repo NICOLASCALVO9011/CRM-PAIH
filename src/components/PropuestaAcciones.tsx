@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
@@ -8,7 +8,7 @@ import { Pill } from "./ui";
 
 /** Estado, aprobación del gerente comercial y respuesta del cliente de una propuesta. */
 export function PropuestaAcciones({ p, onCambio, compacto = false }: { p: Propuesta; onCambio: () => void; compacto?: boolean }) {
-  const { puedeAprobar, nombre } = useSession();
+  const { puedeAprobar, nombre, puede } = useSession();
   const [revisando, setRevisando] = useState(false);
   const [comentario, setComentario] = useState("");
   const [error, setError] = useState("");
@@ -136,6 +136,85 @@ export function PropuestaAcciones({ p, onCambio, compacto = false }: { p: Propue
             </li>
           ))}
         </ul>
+      )}
+      {p.estado === "aprobada" && puede("propuestas") && <EnlaceCliente p={p} />}
+      {error && <div className="error">{error}</div>}
+    </div>
+  );
+}
+
+type Enlace = { token: string; vistas: number; primera_vista: string | null; ultima_vista: string | null; aceptada_en: string | null; aceptada_nombre: string; aceptada_cargo: string };
+
+/** Enlace privado para que el gerente vea, descargue y acepte la propuesta en línea. */
+function EnlaceCliente({ p }: { p: Propuesta }) {
+  const [enlace, setEnlace] = useState<Enlace | null>(null);
+  const [abierto, setAbierto] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState("");
+  const [copiado, setCopiado] = useState(false);
+
+  const leer = () =>
+    supabase
+      .from("propuesta_enlaces")
+      .select("token,vistas,primera_vista,ultima_vista,aceptada_en,aceptada_nombre,aceptada_cargo")
+      .eq("propuesta_id", p.id)
+      .eq("activo", true)
+      .maybeSingle()
+      .then(({ data }) => setEnlace((data as Enlace | null) ?? null));
+  useEffect(() => {
+    leer();
+  }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const crear = async (nuevo: boolean) => {
+    if (nuevo && !confirm("El enlace actual dejará de funcionar. ¿Crear uno nuevo?")) return;
+    setOcupado(true);
+    setError("");
+    const { error } = await supabase.rpc("enlace_propuesta", { p_propuesta: p.id, p_nuevo: nuevo });
+    setOcupado(false);
+    if (error) return setError(/enlace_propuesta|schema cache/.test(error.message) ? "Falta ejecutar en Supabase la migración 20270120000000_aceptacion_en_linea.sql." : errorText(error));
+    setAbierto(true);
+    await leer();
+  };
+  const url = enlace ? `${window.location.origin}/propuesta/${enlace.token}` : "";
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2500);
+    } catch {
+      setError("No se pudo copiar: seleccione el enlace y cópielo.");
+    }
+  };
+
+  return (
+    <div className="enlace-cliente">
+      <div className="actions">
+        {!enlace ? (
+          <button type="button" className="small" disabled={ocupado} onClick={() => crear(false)}>Enlace para que el cliente la acepte en línea</button>
+        ) : (
+          <button type="button" className="small ghost" onClick={() => setAbierto(!abierto)}>{abierto ? "Ocultar enlace" : "Enlace para el cliente"}</button>
+        )}
+        {enlace && (
+          <span className="note">
+            {enlace.aceptada_en
+              ? `Aceptada en línea por ${enlace.aceptada_nombre} (${enlace.aceptada_cargo}) · ${fechaHora(enlace.aceptada_en)}`
+              : enlace.vistas
+                ? `El cliente la abrió ${enlace.vistas} ${enlace.vistas === 1 ? "vez" : "veces"} · última ${fechaHora(enlace.ultima_vista)}`
+                : "El cliente aún no la abre"}
+          </span>
+        )}
+      </div>
+      {abierto && enlace && (
+        <div className="okbox" style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+          <span>Envíele este enlace al gerente. Ahí ve la propuesta, la descarga, la acepta o le deja una pregunta; usted recibe un aviso cuando la abre.</span>
+          <div className="actions">
+            <input readOnly value={url} onFocus={(e) => e.target.select()} style={{ flex: "1 1 260px", fontSize: ".8rem" }} aria-label="Enlace de la propuesta" />
+            <button type="button" className="small primary" onClick={copiar}>{copiado ? "Copiado" : "Copiar"}</button>
+            <a className="btn small" href={url} target="_blank" rel="noreferrer">Ver como el cliente</a>
+            <button type="button" className="small ghost" disabled={ocupado} onClick={() => crear(true)}>Cambiar enlace</button>
+          </div>
+          {p.estado_cliente === "sin_enviar" && <span className="note">Cuando se lo envíe, use «Marcar enviada al cliente» para agendar los seguimientos.</span>}
+        </div>
       )}
       {error && <div className="error">{error}</div>}
     </div>

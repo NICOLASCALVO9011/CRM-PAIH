@@ -23,6 +23,7 @@ export function CorreoForm({
 }) {
   const { perfil } = useSession();
   const [plantillas, setPlantillas] = useState<PlantillaCorreo[]>([]);
+  const [enlace, setEnlace] = useState("");
   const [contactos, setContactos] = useState<Contacto[]>([]);
   const [entidad, setEntidad] = useState<Pick<Entidad, "nombre" | "ciudad"> | null>(null);
   const [propuesta, setPropuesta] = useState<Propuesta | null>(null);
@@ -61,6 +62,10 @@ export function CorreoForm({
       setContactos(cl);
       setEntidad((en.data as Pick<Entidad, "nombre" | "ciudad"> | null) ?? null);
       setPropuesta((pr.data as Propuesta | null) ?? null);
+      if (pr.data) {
+        const { data: en } = await supabase.from("propuesta_enlaces").select("token").eq("propuesta_id", (pr.data as Propuesta).id).eq("activo", true).maybeSingle();
+        if (vivo) setEnlace(en ? `${window.location.origin}/propuesta/${(en as { token: string }).token}` : "");
+      } else setEnlace("");
       const conCorreo = cl.find((c) => c.es_gerente && c.correo) ?? cl.find((c) => c.correo) ?? cl[0];
       setContactoId(conCorreo?.id ?? "");
       // Primero la plantilla de la etapa actual; si no hay, la primera.
@@ -84,8 +89,9 @@ export function CorreoForm({
       propuesta: propuesta ? propuesta.numero + (propuesta.version > 1 ? " v" + propuesta.version : "") : "",
       valor_mensual: propuesta ? cop(propuesta.valor_mensual) : oportunidad.valor_mensual ? cop(oportunidad.valor_mensual) : "",
       vigencia: propuesta?.vigente_hasta ? fecha(propuesta.vigente_hasta) : "",
+      enlace_propuesta: enlace,
     }),
-    [contacto, entidad, perfil, propuesta, oportunidad.valor_mensual],
+    [contacto, entidad, perfil, propuesta, oportunidad.valor_mensual, enlace],
   );
 
   // Al cambiar de plantilla o de destinatario se vuelve a llenar el texto.
