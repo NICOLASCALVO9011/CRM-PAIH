@@ -564,7 +564,7 @@ export function OportunidadForm({
           {puedeAprobar ? (
             <ResponsableSelect value={f.v.responsable_id} onChange={(id) => f.set("responsable_id", id)} />
           ) : (
-            <input value={nombre(f.v.responsable_id)} readOnly title="Solo el director comercial reasigna oportunidades" />
+            <input value={nombre(f.v.responsable_id)} readOnly title="Solo el gerente comercial reasigna oportunidades" />
           )}
         </label>
       </div>
@@ -716,7 +716,7 @@ export function TareaForm({
 }
 
 // ---------------------------------------------------------------------------
-/** Corrección de etapa (retroceder o reabrir), solo para el director o el administrador. */
+/** Corrección de etapa (retroceder o reabrir), solo para el gerente comercial o el administrador. */
 export function CorregirEtapaForm({
   abierto,
   oportunidad,

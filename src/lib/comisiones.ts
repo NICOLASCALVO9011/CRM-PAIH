@@ -6,7 +6,7 @@ import { useSession } from "./session";
  * Es el único punto a cambiar cuando haya permisos por rol (en la base: puede_ver_comisiones()).
  */
 export function usePuedeVerComisiones() {
-  return useSession().puedeAprobar;
+  return useSession().puede("comisiones");
 }
 export type TipoVenta = "nueva" | "ampliacion" | "renovacion";
 

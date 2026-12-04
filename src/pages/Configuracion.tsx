@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
@@ -11,9 +11,7 @@ import { VARIABLES, type PlantillaCorreo } from "../lib/plantillas";
 import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Panel } from "../components/ui";
 import { ComisionesConfig } from "../components/ComisionesConfig";
-import { usePuedeVerComisiones } from "../lib/comisiones";
-
-const ROLES: Record<Rol, string> = { comercial: "Comercial", director: "Director comercial", admin: "Administrador" };
+import { CATALOGO, ROLES, type Permiso } from "../lib/permisos";
 
 function MiPerfil() {
   const { perfil, recargarPerfiles } = useSession();
@@ -119,7 +117,7 @@ function Equipo() {
       <ErrorBox error={error} />
       <p className="note">
         <b>Para invitar a alguien:</b> en Supabase vaya a Authentication › Users › Invite user y escriba su correo. Al entrar queda como
-        Comercial; aquí el administrador le cambia el rol. El <b>Director comercial</b> aprueba propuestas y edita las tarifas. Desactive a
+        Vendedor; aquí el administrador le cambia el rol. Lo que puede ver y hacer cada rol se define en <b>Roles y permisos</b>. Desactive a
         quien ya no trabaje con PAIH: conserva su historial pero no puede entrar.
       </p>
     </Panel>
@@ -192,7 +190,7 @@ function Reglas() {
           Aprobar automáticamente las propuestas que usan las tarifas vigentes
         </label>
         <div className="row">
-          <label style={{ width: 210 }} title="Descuento especial que el comercial puede dar en el cotizador sin pasar por el director">
+          <label style={{ width: 210 }} title="Descuento especial que el comercial puede dar en el cotizador sin pasar por el gerente comercial">
             Descuento especial sin aprobación (%)
             <NumeroInput tipo="porcentaje" max={50} value={c.limite_descuento ?? 0} onChange={(n) => setC({ ...c, limite_descuento: n ?? 0 })} />
           </label>
@@ -231,7 +229,7 @@ function Reglas() {
         {puedeAprobar && <button type="button" className="primary" onClick={guardar}>Guardar reglas</button>}
         <Link className="btn" to="/tarifas">{puedeAprobar ? "Editar tarifas y paquetes" : "Ver tarifas y paquetes"}</Link>
       </div>
-      {!puedeAprobar && <p className="note">Solo el director comercial cambia las reglas y las tarifas.</p>}
+      {!puedeAprobar && <p className="note">Solo el gerente comercial cambia las reglas y las tarifas.</p>}
     </Panel>
   );
 }
@@ -562,7 +560,7 @@ function Guia() {
   );
 }
 
-/** Plantillas de correo: el director las crea y edita; el equipo las usa desde la oportunidad. */
+/** Plantillas de correo: el gerente comercial las crea y edita; el equipo las usa desde la oportunidad. */
 function Plantillas() {
   const { puedeAprobar } = useSession();
   const q = useQuery(() => supabase.from("plantillas_correo").select("*").order("orden").order("nombre"), []);
@@ -714,7 +712,7 @@ function Postventa() {
           <button type="button" className="btn primary" onClick={guardar} disabled={ocupado}>{ocupado ? "Guardando…" : "Guardar postventa"}</button>
         </div>
       ) : (
-        <p className="note">Solo el director comercial la cambia.</p>
+        <p className="note">Solo el gerente comercial la cambia.</p>
       )}
       {msg && <div className="okbox" role="status">{msg}</div>}
     </Panel>
@@ -786,7 +784,7 @@ function Probabilidad() {
           <button type="button" className="btn" onClick={aplicar} disabled={ocupado}>Aplicar a las oportunidades abiertas</button>
         </div>
       )}
-      {!puedeAprobar && <p className="note">Solo el director comercial la cambia.</p>}
+      {!puedeAprobar && <p className="note">Solo el gerente comercial la cambia.</p>}
       {msg && <div className="okbox" role="status">{msg}</div>}
     </Panel>
   );
@@ -862,14 +860,117 @@ function RespuestaContacto() {
   );
 }
 
+type FilaPermiso = { rol: Rol; permiso: Permiso; permitido: boolean };
+const ROLES_EDITABLES: Rol[] = ["comercial", "director"];
+
+/** Matriz rol × permiso. Solo el administrador la edita; el administrador siempre tiene todo. */
+function RolesPermisos() {
+  const { recargarPermisos } = useSession();
+  const q = useQuery(() => supabase.from("permisos_rol").select("rol, permiso, permitido"), []);
+  const [filas, setFilas] = useState<FilaPermiso[]>([]);
+  const [guardando, setGuardando] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (q.data) setFilas(q.data as FilaPermiso[]);
+  }, [q.data]);
+  const valor = (rol: Rol, permiso: Permiso) => filas.find((f) => f.rol === rol && f.permiso === permiso)?.permitido ?? false;
+  const cambiar = async (rol: Rol, permiso: Permiso, permitido: boolean) => {
+    setError("");
+    setGuardando(rol + permiso);
+    setFilas((fs) => fs.map((f) => (f.rol === rol && f.permiso === permiso ? { ...f, permitido } : f)));
+    const { error } = await supabase.from("permisos_rol").update({ permitido }).eq("rol", rol).eq("permiso", permiso);
+    setGuardando("");
+    if (error) {
+      setError(errorText(error));
+      q.reload();
+    }
+    recargarPermisos();
+  };
+  if (q.error) {
+    return (
+      <Panel titulo="Roles y permisos" color="adm">
+        <ErrorBox error={q.error} reintentar={q.reload} />
+        <p className="note">Si dice que la tabla no existe, falta ejecutar en Supabase la migración <code>20270110000000_permisos_roles.sql</code>.</p>
+      </Panel>
+    );
+  }
+  return (
+    <Panel titulo="Roles y permisos" color="adm">
+      <p className="note">
+        Marque qué puede ver y hacer cada rol. Los cambios se guardan solos y aplican la próxima vez que la persona abra el CRM. El
+        <b> Administrador</b> siempre tiene todo, para que nadie quede por fuera. Las reglas se aplican también en la base de datos: quitar
+        una casilla oculta la opción y bloquea sus datos.
+      </p>
+      <div className="tablebox">
+        <table style={{ minWidth: 520 }}>
+          <thead>
+            <tr>
+              <th>Opción</th>
+              {ROLES_EDITABLES.map((r) => <th key={r} style={{ textAlign: "center" }}>{ROLES[r]}</th>)}
+              <th style={{ textAlign: "center" }}>{ROLES.admin}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {CATALOGO.map((g) => (
+              <Fragment key={g.grupo}>
+                <tr><td colSpan={ROLES_EDITABLES.length + 2}><b>{g.grupo}</b></td></tr>
+                {g.items.map((it) => (
+                  <tr key={it.id}>
+                    <td>
+                      {it.titulo}
+                      <div className="note">{it.ayuda}</div>
+                    </td>
+                    {ROLES_EDITABLES.map((r) => (
+                      <td key={r} style={{ textAlign: "center" }}>
+                        <input
+                          type="checkbox"
+                          style={{ width: "auto" }}
+                          checked={valor(r, it.id)}
+                          disabled={guardando === r + it.id}
+                          onChange={(e) => cambiar(r, it.id, e.target.checked)}
+                          aria-label={`${it.titulo}: ${ROLES[r]}`}
+                        />
+                      </td>
+                    ))}
+                    <td style={{ textAlign: "center" }}>
+                      <input type="checkbox" style={{ width: "auto" }} checked disabled aria-label={`${it.titulo}: ${ROLES.admin} (siempre)`} />
+                    </td>
+                  </tr>
+                ))}
+              </Fragment>
+            ))}
+            <tr>
+              <td>
+                Usuarios y permisos
+                <div className="note">Invitar, activar, cambiar el rol de las personas y editar esta tabla.</div>
+              </td>
+              {ROLES_EDITABLES.map((r) => <td key={r} style={{ textAlign: "center" }}>—</td>)}
+              <td style={{ textAlign: "center" }}>
+                <input type="checkbox" style={{ width: "auto" }} checked disabled aria-label="Usuarios y permisos: solo el administrador" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ErrorBox error={error} />
+      <p className="note">
+        <b>Importar</b> y <b>Exportar</b> se controlan en la pantalla; el resto también lo bloquea la base de datos. «Mi perfil» y el Inicio los
+        ve siempre todo el equipo.
+      </p>
+    </Panel>
+  );
+}
+
 export default function Configuracion() {
-  const verComisiones = usePuedeVerComisiones();
+  const { esAdmin, puede } = useSession();
+  const negocio = puede("configuracion");
   return (
     <>
       <div className="page-head"><h1>Configuración</h1></div>
+      {esAdmin && <RolesPermisos />}
       <div className="grid2">
-        <div className="stack"><Equipo /><Reglas /><Guia /><Plantillas /></div>
-        <div className="stack"><MiPerfil /><Probabilidad /><Postventa />{verComisiones && <ComisionesConfig />}<Avisos /><RespuestaContacto /></div>
+        <div className="stack">{(esAdmin || negocio) && <Equipo />}{negocio && <><Reglas /><Guia /><Plantillas /></>}</div>
+        <div className="stack"><MiPerfil />{negocio && <><Probabilidad /><Postventa />{puede("comisiones") && <ComisionesConfig />}<Avisos /><RespuestaContacto /></>}</div>
       </div>
     </>
   );

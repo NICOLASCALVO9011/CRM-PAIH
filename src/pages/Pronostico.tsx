@@ -58,7 +58,7 @@ interface Perdida {
   con_reactivacion: number;
 }
 
-/** Pronóstico del mes por comercial, metas del director y en qué se está perdiendo. */
+/** Pronóstico del mes por comercial, metas del gerente comercial y en qué se está perdiendo. */
 export default function Pronostico() {
   const { perfiles, puedeAprobar, nombre } = useSession();
   const mesHoy = hoy().slice(0, 8) + "01";

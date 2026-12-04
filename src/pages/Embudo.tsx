@@ -54,7 +54,7 @@ const TEMPERATURAS: Record<Exclude<Temperatura, "">, string> = {
 };
 
 export default function Embudo() {
-  const { perfiles, nombre } = useSession();
+  const { perfiles, nombre, puede } = useSession();
   const nav = useNavigate();
   const [resp, setResp] = usePref("responsable", "");
   const [depto, setDepto] = usePref("departamento", "");
@@ -171,7 +171,7 @@ export default function Embudo() {
     if (!puedePasar(o.etapa, et)) {
       setError(
         o.etapa === "ganada" || o.etapa === "perdida"
-          ? `«${o.titulo}» ya está ${etapaDe(o.etapa).nombre.toLowerCase()}: es una etapa final. Solo el director puede reabrirla desde la oportunidad.`
+          ? `«${o.titulo}» ya está ${etapaDe(o.etapa).nombre.toLowerCase()}: es una etapa final. Solo el gerente comercial puede reabrirla desde la oportunidad.`
           : `El embudo solo avanza: «${o.titulo}» no puede volver de ${etapaDe(o.etapa).nombre} a ${etapaDe(et).nombre}.`,
       );
       return;
@@ -339,7 +339,7 @@ export default function Embudo() {
               Lista
             </button>
           </div>
-          <button type="button" onClick={exportar}>Exportar a Excel (CSV)</button>
+          {puede("exportar") && <button type="button" onClick={exportar}>Exportar a Excel (CSV)</button>}
           <button type="button" className="primary" onClick={() => setNueva(true)}>Nueva oportunidad</button>
         </div>
       </div>

@@ -1,0 +1,47 @@
+import type { Rol } from "./types";
+
+export type Permiso =
+  | "embudo" | "entidades" | "visitas" | "propuestas" | "tareas" | "pronostico" | "informes" | "comisiones" | "configuracion"
+  | "ver_todo" | "gerencia" | "eliminar" | "importar" | "exportar";
+
+/** Nombre visible de cada rol. */
+export const ROLES: Record<Rol, string> = { comercial: "Vendedor", director: "Gerente comercial", admin: "Administrador" };
+
+/** Catálogo que se muestra en Configuración › Roles y permisos, en este orden. */
+export const CATALOGO: { grupo: string; items: { id: Permiso; titulo: string; ayuda: string }[] }[] = [
+  {
+    grupo: "Pantallas",
+    items: [
+      { id: "embudo", titulo: "Embudo", ayuda: "Tablero y lista de oportunidades." },
+      { id: "entidades", titulo: "Entidades", ayuda: "Clínicas y hospitales, con sus contactos." },
+      { id: "visitas", titulo: "Visitas", ayuda: "Plan de visitas por ciudad." },
+      { id: "propuestas", titulo: "Propuestas", ayuda: "Crear, cotizar y enviar propuestas." },
+      { id: "tareas", titulo: "Tareas", ayuda: "Pendientes y seguimientos." },
+      { id: "pronostico", titulo: "Pronóstico", ayuda: "Pronóstico del mes y metas." },
+      { id: "informes", titulo: "Informes", ayuda: "Informes de ventas del periodo." },
+      { id: "comisiones", titulo: "Comisiones", ayuda: "Ver la liquidación de todo el equipo, marcar el pago del cliente y cerrar liquidaciones." },
+      { id: "configuracion", titulo: "Configuración del negocio", ayuda: "Reglas, guía por etapa, plantillas, avisos y comisiones. «Mi perfil» siempre se ve." },
+    ],
+  },
+  {
+    grupo: "Datos",
+    items: [
+      { id: "ver_todo", titulo: "Ver todo el equipo", ayuda: "Ver oportunidades, propuestas, tareas y metas de todos. Sin esta casilla, solo ve las que tiene a cargo." },
+    ],
+  },
+  {
+    grupo: "Acciones",
+    items: [
+      { id: "gerencia", titulo: "Funciones de gerencia", ayuda: "Aprobar propuestas y editar tarifas, metas, plantillas y reglas." },
+      { id: "eliminar", titulo: "Eliminar", ayuda: "Borrar entidades y oportunidades." },
+      { id: "importar", titulo: "Importar desde Excel", ayuda: "Cargar entidades en bloque." },
+      { id: "exportar", titulo: "Exportar a Excel", ayuda: "Descargar listados." },
+    ],
+  },
+];
+
+const VENDEDOR: Permiso[] = ["embudo", "entidades", "visitas", "propuestas", "tareas", "pronostico"];
+const TODOS: Permiso[] = CATALOGO.flatMap((g) => g.items.map((i) => i.id));
+
+/** Se usan solo mientras la migración de permisos no se haya ejecutado en Supabase. */
+export const PERMISOS_POR_DEFECTO: Record<Rol, Permiso[]> = { comercial: VENDEDOR, director: TODOS, admin: TODOS };

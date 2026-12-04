@@ -130,7 +130,7 @@ export function CorreoForm({
       }
     >
       {!plantillas.length ? (
-        <p className="note">No hay plantillas activas. El director comercial las crea en Configuración.</p>
+        <p className="note">No hay plantillas activas. El gerente comercial las crea en Configuración.</p>
       ) : (
         <>
           <div className="row">

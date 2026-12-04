@@ -113,8 +113,9 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20261225000000_mi_dia.sql`](supabase/migrations/20261225000000_mi_dia.sql) y
    [`20261226000000_entidades_momentos_compra.sql`](supabase/migrations/20261226000000_entidades_momentos_compra.sql) y
    [`20261227000000_formulario_contacto.sql`](supabase/migrations/20261227000000_formulario_contacto.sql) y
-   [`20261228000000_fusionar_entidades.sql`](supabase/migrations/20261228000000_fusionar_entidades.sql) y, al final,
-   [`20270101000000_comisiones.sql`](supabase/migrations/20270101000000_comisiones.sql).
+   [`20261228000000_fusionar_entidades.sql`](supabase/migrations/20261228000000_fusionar_entidades.sql),
+   [`20270101000000_comisiones.sql`](supabase/migrations/20270101000000_comisiones.sql) y, al final,
+   [`20270110000000_permisos_roles.sql`](supabase/migrations/20270110000000_permisos_roles.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -122,6 +123,13 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    Use siempre *Invite user*: una cuenta creada de otra forma queda inactiva hasta que un administrador la active en **Configuración**.
 
 > El plan gratis de Supabase sirve para desarrollar, pero pausa el proyecto tras una semana sin uso. Para trabajar en serio use el plan Pro (US$25 al mes).
+
+### Roles y permisos
+
+Hay tres roles: **Administrador**, **Gerente comercial** y **Vendedor**. El administrador decide qué ve y qué hace cada uno en
+**Configuración › Roles y permisos** (el administrador siempre tiene todo). Por defecto el vendedor ve Inicio, Embudo, Entidades,
+Visitas, Propuestas, Tareas y Pronóstico, solo de sus propias oportunidades; no ve Informes, Comisiones ni la configuración del
+negocio. Las reglas se aplican también en la base de datos.
 
 ### 2. Abrirlo en su computador
 
@@ -328,7 +336,9 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/tests/entidades_momentos_compra.sql \
                -f supabase/tests/formulario_contacto.sql \
                -f supabase/tests/fusionar_entidades.sql \
-               -f supabase/tests/comisiones.sql
+               -f supabase/tests/comisiones.sql \
+               -f supabase/migrations/20270110000000_permisos_roles.sql \
+               -f supabase/tests/permisos_roles.sql
 ```
 
 Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK` y `COMISIONES OK`. `avisos.sql` prueba el formulario de contacto

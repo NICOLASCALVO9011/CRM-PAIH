@@ -9,7 +9,7 @@ import { Cargando, ErrorBox } from "../components/ui";
 import { PropuestaAcciones } from "../components/PropuestaAcciones";
 
 export default function Propuestas() {
-  const { nombre, puedeAprobar } = useSession();
+  const { nombre, puedeAprobar, puede } = useSession();
   const [sp, setSp] = useSearchParams();
   const ver = sp.get("ver");
   const [estado, setEstado] = useState(puedeAprobar ? "pendiente" : "");
@@ -48,7 +48,7 @@ export default function Propuestas() {
           <p className="sub">Cada propuesta recibe su consecutivo al enviarse a aprobación. Solo las aprobadas se descargan en Word o PDF.</p>
         </div>
         <div className="actions">
-          <button type="button" onClick={exportar}>Exportar a Excel (CSV)</button>
+          {puede("exportar") && <button type="button" onClick={exportar}>Exportar a Excel (CSV)</button>}
         </div>
       </div>
       {ver ? (
@@ -70,7 +70,7 @@ export default function Propuestas() {
               <option value="enviada">Enviadas al cliente ({n((p) => p.estado_cliente === "enviada")})</option>
               <option value="aceptada">Aceptadas ({n((p) => p.estado_cliente === "aceptada")})</option>
               <option value="no_aceptada">No aceptadas ({n((p) => p.estado_cliente === "no_aceptada")})</option>
-              <option value="rechazada">Rechazadas por el director ({n((p) => p.estado === "rechazada")})</option>
+              <option value="rechazada">Rechazadas por el gerente comercial ({n((p) => p.estado === "rechazada")})</option>
             </select>
           </label>
         </div>

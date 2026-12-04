@@ -12,7 +12,7 @@ const sumaDe = (fs: FilaComision[]) => fs.reduce((a, f) => a + Number(f.total), 
 
 /** Liquidación mensual de comisiones: lo ganado el mes anterior, por comercial, exportable. */
 export default function Comisiones() {
-  const { nombre } = useSession();
+  const { nombre, puede } = useSession();
   const puedeAprobar = usePuedeVerComisiones();
   const mesHoy = hoy().slice(0, 8) + "01";
   const [mes, setMes] = useState(mesHoy);
@@ -90,7 +90,7 @@ export default function Comisiones() {
         <div className="actions">
           <button type="button" className="btn" onClick={() => setMes(mesMas(mes, -1))}>‹ Mes anterior</button>
           <button type="button" className="btn" onClick={() => setMes(mesMas(mes, 1))} disabled={mes >= mesMas(mesHoy, 1)}>Mes siguiente ›</button>
-          <button type="button" className="btn" onClick={exportar} disabled={!filas.length}>Exportar a Excel (CSV)</button>
+          {puede("exportar") && <button type="button" className="btn" onClick={exportar} disabled={!filas.length}>Exportar a Excel (CSV)</button>}
         </div>
       </div>
 
@@ -182,7 +182,7 @@ export default function Comisiones() {
       {pendientes.length > 0 && (
         <Panel titulo="Ganadas esperando el pago del cliente" color="adm">
           <p className="note" style={{ marginTop: 0 }}>
-            Se liquidan en el mes siguiente a la fecha de pago.{puedeAprobar ? " Marque aquí la fecha en que el cliente pagó el primer mes." : " El director marca el pago cuando llegue."}
+            Se liquidan en el mes siguiente a la fecha de pago.{puedeAprobar ? " Marque aquí la fecha en que el cliente pagó el primer mes." : " El gerente comercial marca el pago cuando llegue."}
           </p>
           <div className="tabla-scroll">
             <table className="tabla-pronostico">
