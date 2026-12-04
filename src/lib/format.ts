@@ -97,6 +97,27 @@ export const ORIGENES: Record<string, string> = {
   web: "Página web",
   otro: "Otro",
 };
+export const INFORMES_ACTUALES: Record<string, string> = {
+  "": "Sin dato",
+  excel: "Excel o informes manuales",
+  power_bi_propio: "Power BI hecho por ellos",
+  otro_proveedor: "Otro proveedor de tableros",
+  modulo_erp: "Informes del propio sistema",
+  ninguno: "No tienen informes",
+};
+
+export const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/** Primer día del próximo mes de presupuesto (este año si no ha pasado, si no el siguiente). */
+export function proximoPresupuesto(mes: number | null | undefined): string | null {
+  if (!mes) return null;
+  const h = hoy();
+  const anio = Number(h.slice(0, 4));
+  const actual = Number(h.slice(5, 7));
+  const a = mes >= actual ? anio : anio + 1;
+  return `${a}-${String(mes).padStart(2, "0")}-01`;
+}
+
 export const ROLES_COMPRA: Record<string, string> = {
   gerente: "Gerente (firma)",
   decisor: "Decisor",

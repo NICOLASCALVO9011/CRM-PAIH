@@ -5,7 +5,7 @@ import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import { nitLegible } from "../lib/nit";
 import { normalizar } from "../lib/divipola";
-import { ESTADO_ENTIDAD, ORIGENES, descargarCSV, fecha } from "../lib/format";
+import { ESTADO_ENTIDAD, INFORMES_ACTUALES, MESES, ORIGENES, descargarCSV, diasDesde, fecha, hoy, proximoPresupuesto, sumarDias } from "../lib/format";
 import type { Contacto, Entidad } from "../lib/types";
 import { Cargando, ErrorBox, Pill } from "../components/ui";
 import { EntidadForm } from "../components/forms";
@@ -18,6 +18,7 @@ export default function Entidades() {
   const [buscar, setBuscar] = useState("");
   const [estado, setEstado] = useState("");
   const [depto, setDepto] = useState("");
+  const [momento, setMomento] = useState("");
   const [nueva, setNueva] = useState(false);
   const q = useQuery(
     () => supabase.from("entidades").select("*, contactos(nombre,cargo,es_gerente,correo,telefono), oportunidades(id,etapa)").order("nombre"),
@@ -26,13 +27,23 @@ export default function Entidades() {
   const filas = useMemo(() => {
     const b = normalizar(buscar);
     const digitos = buscar.replace(/\D/g, "");
+    const en90 = sumarDias(hoy(), 90);
+    const cumpleMomento = (e: Fila) => {
+      if (!momento) return true;
+      if (momento === "presupuesto") { const p = proximoPresupuesto(e.mes_presupuesto); return !!p && p <= en90; }
+      if (momento === "contrato") return !!e.informes_vencen && e.informes_vencen >= hoy() && e.informes_vencen <= en90;
+      if (momento === "sin_contacto") return !e.ultimo_contacto || diasDesde(e.ultimo_contacto) > 30;
+      if (momento === "sin_datos") return !e.mes_presupuesto && !e.informes_actuales;
+      return true;
+    };
     return ((q.data as Fila[] | null) ?? []).filter(
       (e) =>
+        cumpleMomento(e) &&
         (!estado || e.estado === estado) &&
         (!depto || e.departamento === depto) &&
         (!b || [e.nombre, e.ciudad, e.departamento].some((x) => normalizar(x).includes(b)) || (digitos !== "" && e.nit.replace(/\D/g, "").includes(digitos))),
     );
-  }, [q.data, buscar, estado, depto]);
+  }, [q.data, buscar, estado, depto, momento]);
   const departamentos = useMemo(
     () => [...new Set(((q.data as Fila[] | null) ?? []).map((e) => e.departamento).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")),
     [q.data],
@@ -40,10 +51,10 @@ export default function Entidades() {
 
   const exportar = () =>
     descargarCSV(`entidades-paih-${new Date().toISOString().slice(0, 10)}.csv`, [
-      ["Entidad", "NIT", "Tipo", "Complejidad", "Municipio", "Departamento", "Código DANE", "Sedes", "Camas", "Estado", "Origen", "Gerente", "Cargo", "Correo", "Teléfono", "Responsable"],
+      ["Entidad", "NIT", "Tipo", "Complejidad", "Municipio", "Departamento", "Código DANE", "Sedes", "Camas", "Estado", "Origen", "Gerente", "Cargo", "Correo", "Teléfono", "Responsable", "Sistema de información", "Versión", "Informes hoy", "Contrato vence", "Mes de presupuesto", "Último contacto"],
       ...filas.map((e) => {
         const g = e.contactos.find((c) => c.es_gerente);
-        return [e.nombre, e.nit, e.tipo === "ese" ? "ESE" : "Privada", e.complejidad, e.ciudad, e.departamento, e.municipio_codigo ?? "", e.sedes, e.camas ?? "", ESTADO_ENTIDAD[e.estado], ORIGENES[e.origen] ?? "", g?.nombre ?? "", g?.cargo ?? "", g?.correo ?? "", g?.telefono ?? "", nombre(e.responsable_id)];
+        return [e.nombre, e.nit, e.tipo === "ese" ? "ESE" : "Privada", e.complejidad, e.ciudad, e.departamento, e.municipio_codigo ?? "", e.sedes, e.camas ?? "", ESTADO_ENTIDAD[e.estado], ORIGENES[e.origen] ?? "", g?.nombre ?? "", g?.cargo ?? "", g?.correo ?? "", g?.telefono ?? "", nombre(e.responsable_id), e.sistema_informacion, e.sistema_version, INFORMES_ACTUALES[e.informes_actuales] ?? "", e.informes_vencen ?? "", e.mes_presupuesto ? MESES[e.mes_presupuesto - 1] : "", e.ultimo_contacto ? e.ultimo_contacto.slice(0, 10) : ""];
       }),
     ]);
 
@@ -74,6 +85,16 @@ export default function Entidades() {
             ))}
           </select>
         </label>
+        <label style={{ width: 230 }}>
+          Momento de compra
+          <select value={momento} onChange={(e) => setMomento(e.target.value)}>
+            <option value="">Todas</option>
+            <option value="presupuesto">Presupuesto en 90 días</option>
+            <option value="contrato">Contrato de informes vence en 90 días</option>
+            <option value="sin_contacto">Sin contacto hace más de 30 días</option>
+            <option value="sin_datos">Sin presupuesto ni informes registrados</option>
+          </select>
+        </label>
         <label style={{ width: 200 }}>
           Estado
           <select value={estado} onChange={(e) => setEstado(e.target.value)}>
@@ -98,7 +119,7 @@ export default function Entidades() {
                 <th>Estado</th>
                 <th className="r">Oportunidades abiertas</th>
                 <th>Responsable</th>
-                <th>Actualizada</th>
+                <th>Último contacto</th>
               </tr>
             </thead>
             <tbody>
@@ -116,7 +137,10 @@ export default function Entidades() {
                     <td><Pill estado={e.estado}>{ESTADO_ENTIDAD[e.estado]}</Pill></td>
                     <td className="r">{abiertas}</td>
                     <td>{nombre(e.responsable_id)}</td>
-                    <td>{fecha(e.actualizado_en)}</td>
+                    <td>
+                      {e.ultimo_contacto ? fecha(e.ultimo_contacto) : <span className="note">Nunca</span>}
+                      {e.mes_presupuesto && <div className="note">Presupuesto: {MESES[e.mes_presupuesto - 1]}</div>}
+                    </td>
                   </tr>
                 );
               })}
