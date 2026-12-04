@@ -85,7 +85,7 @@ function cambiosDe(e: EntidadCRM, r: Prestador): Cambio[] {
 }
 
 export default function Reps() {
-  const { perfil, perfiles, puede, puedeAprobar } = useSession();
+  const { perfil, perfiles, puede } = useSession();
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [error, setError] = useState("");
 
@@ -120,7 +120,7 @@ export default function Reps() {
         {!!resumen?.prestadores && (
           <>
             <Completar />
-            <Prospectar yo={perfil!.id} perfiles={perfiles.filter((p) => p.activo)} puedeAsignar={puedeAprobar} />
+            <Prospectar yo={perfil!.id} perfiles={perfiles.filter((p) => p.activo)} puedeAsignar={puede("reasignar")} />
           </>
         )}
         {resumen && !resumen.prestadores && !puede("importar") && (

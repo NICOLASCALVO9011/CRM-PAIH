@@ -11,6 +11,7 @@ import Entidades from "./pages/Entidades";
 import EntidadPage from "./pages/Entidad";
 import Importar from "./pages/Importar";
 import Reps from "./pages/Reps";
+import Seguridad from "./pages/Seguridad";
 import Propuestas from "./pages/Propuestas";
 import Tareas from "./pages/Tareas";
 import Visitas from "./pages/Visitas";
@@ -48,14 +49,14 @@ function Con({ permiso, children }: { permiso: Permiso; children: ReactElement }
     <section className="panel" style={{ marginTop: 24 }}>
       <div className="head">Sin acceso</div>
       <div className="body">
-        <p>Su rol no tiene acceso a esta opción. Si la necesita, pídale al administrador que la active en Configuración › Roles y permisos.</p>
+        <p>Su rol no tiene acceso a esta opción. Si la necesita, pídale al administrador que la active en Seguridad › Roles y permisos.</p>
       </div>
     </section>
   );
 }
 
 function Layout() {
-  const { perfil, puedeAprobar, puede, salir } = useSession();
+  const { perfil, puedeAprobar, puede, esAdmin, salir } = useSession();
   const [pendientes, setPendientes] = useState(0);
   const loc = useLocation();
   useEffect(() => {
@@ -105,6 +106,7 @@ function Layout() {
           {puede("informes") && <NavLink to="/informes">Informes</NavLink>}
           {puede("comisiones") && <NavLink to="/comisiones">Comisiones</NavLink>}
           <NavLink to="/configuracion">Configuración</NavLink>
+          {esAdmin && <NavLink to="/seguridad">Seguridad</NavLink>}
         </div>
       </nav>
       <main className="inner">
@@ -125,6 +127,7 @@ function Layout() {
           <Route path="/informes" element={<Con permiso="informes"><Informes /></Con>} />
           <Route path="/comisiones" element={<Con permiso="comisiones"><Comisiones /></Con>} />
           <Route path="/configuracion" element={<Configuracion />} />
+          <Route path="/seguridad" element={esAdmin ? <Seguridad /> : <Navigate to="/" replace />} />
           <Route path="/tarifas" element={<Cotizar modo="tarifas" />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
@@ -155,7 +158,7 @@ export default function App() {
         <section className="panel">
           <div className="head">Cuenta sin acceso</div>
           <div className="body">
-            <p>Su usuario existe pero no está activo en el CRM. Pida a un administrador que lo active en Configuración.</p>
+            <p>Su usuario existe pero no está activo en el CRM. Pida a un administrador que lo active en Seguridad › Usuarios.</p>
             <button type="button" onClick={salir}>Salir</button>
           </div>
         </section>

@@ -105,3 +105,59 @@ export function ErrorBox({ error, reintentar }: { error: string; reintentar?: ()
     </div>
   );
 }
+
+/** Pestañas dentro de una página. La pestaña elegida queda en la dirección (?pestana=…) para volver a ella. */
+export function Pestanas<T extends string>({
+  pestanas,
+  activa,
+  onCambio,
+  etiqueta,
+}: {
+  pestanas: { id: T; titulo: string; aviso?: number }[];
+  activa: T;
+  onCambio: (id: T) => void;
+  etiqueta: string;
+}) {
+  return (
+    <div className="subtabs" role="tablist" aria-label={etiqueta}>
+      {pestanas.map((p) => (
+        <button
+          key={p.id}
+          type="button"
+          role="tab"
+          aria-selected={p.id === activa}
+          className={p.id === activa ? "activa" : ""}
+          onClick={() => onCambio(p.id)}
+        >
+          {p.titulo}
+          {!!p.aviso && <span className="count">{p.aviso}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Interruptor de encendido/apagado accesible (un checkbox con otro aspecto). */
+export function Interruptor({
+  checked,
+  onChange,
+  disabled,
+  etiqueta,
+}: {
+  checked: boolean;
+  onChange?: (v: boolean) => void;
+  disabled?: boolean;
+  etiqueta: string;
+}) {
+  return (
+    <input
+      type="checkbox"
+      role="switch"
+      className="switch"
+      checked={checked}
+      disabled={disabled}
+      aria-label={etiqueta}
+      onChange={(e) => onChange?.(e.target.checked)}
+    />
+  );
+}
