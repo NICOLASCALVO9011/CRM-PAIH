@@ -22,6 +22,7 @@ registro en una base de datos compartida, en lugar del navegador.
 | **Pronóstico** | Por mes y por comercial: meta, ganado, comprometido, mejor caso, embudo y ponderado, con una barra de avance frente a la meta. El director fija las metas. Cada oportunidad se marca Comprometido, Mejor caso, Embudo o Fuera del pronóstico (por defecto según la etapa). Incluye el resumen de por qué se pierde. |
 | **Visitas** | Plan de visitas por municipio: elija departamento y municipio, vea cada entidad con su gerente, oportunidad abierta, último contacto y última visita, marque las que va a visitar y agende la gira en un paso. La agenda muestra las visitas por día (atrasadas primero); al cumplir una se registra el resultado y el próximo paso. En el celular la agenda aparece arriba. |
 | **Configuración** | Equipo y roles, prefijo del consecutivo, días de seguimiento, aprobación automática (límite de descuento y tope mensual), probabilidad por etapa (la fija o la conversión real del equipo en los últimos 24 meses), plantillas de correo, y paquetes y tarifas del cotizador. |
+| **Informes** | Para el periodo y el comercial elegidos: ganadas, tasa de cierre, ciclo de venta, ticket promedio, embudo de conversión por etapa, tiempo en cada etapa frente al máximo, ganadas y actividades por comercial (con % de respuesta) y motivos de pérdida. Se exporta a Excel. |
 
 ### Flujo de una propuesta
 
@@ -95,7 +96,8 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20261219000000_pronostico_metas.sql`](supabase/migrations/20261219000000_pronostico_metas.sql) y
    [`20261220000000_salud_oportunidad.sql`](supabase/migrations/20261220000000_salud_oportunidad.sql) y
    [`20261221000000_probabilidad_real.sql`](supabase/migrations/20261221000000_probabilidad_real.sql) y
-   [`20261222000000_plantillas_correo.sql`](supabase/migrations/20261222000000_plantillas_correo.sql).
+   [`20261222000000_plantillas_correo.sql`](supabase/migrations/20261222000000_plantillas_correo.sql) y
+   [`20261223000000_informes_ventas.sql`](supabase/migrations/20261223000000_informes_ventas.sql).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -279,6 +281,7 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20261220000000_salud_oportunidad.sql \
                -f supabase/migrations/20261221000000_probabilidad_real.sql \
                -f supabase/migrations/20261222000000_plantillas_correo.sql \
+               -f supabase/migrations/20261223000000_informes_ventas.sql \
                -f supabase/tests/flujo.sql \
                -f supabase/tests/seguridad.sql \
                -f supabase/tests/avisos.sql \
@@ -295,10 +298,11 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/tests/pronostico_metas.sql \
                -f supabase/tests/salud_oportunidad.sql \
                -f supabase/tests/probabilidad_real.sql \
-               -f supabase/tests/plantillas_correo.sql
+               -f supabase/tests/plantillas_correo.sql \
+               -f supabase/tests/informes_ventas.sql
 ```
 
-Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK` y `PLANTILLAS OK`. `avisos.sql` prueba el formulario de contacto
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK` y `INFORMES OK`. `avisos.sql` prueba el formulario de contacto
 (sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
 de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.

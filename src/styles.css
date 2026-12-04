@@ -332,3 +332,16 @@ dialog .foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wr
 .semaforo li { margin: 2px 0; }
 .plantilla-edit code { font-size: .78rem; background: #eef2f6; padding: 1px 4px; border-radius: 4px; margin-right: 2px; }
 .plantilla-edit textarea, dialog textarea { width: 100%; font: inherit; }
+
+/* Informes */
+.filtros-informe { margin-bottom: 14px; }
+.conversion { display: flex; flex-direction: column; gap: 10px; }
+.conv-fila { display: grid; grid-template-columns: 140px minmax(0, 1fr) 150px; gap: 10px; align-items: center; }
+.conv-etapa { font-size: .88rem; font-weight: 600; color: var(--navy); }
+.conv-barra { position: relative; height: 22px; background: #eef2f6; border-radius: 6px; overflow: hidden; }
+.conv-barra i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; }
+.conv-barra i.llegaron { opacity: .35; }
+.conv-barra i.avanzaron { background: var(--navy); top: 6px; bottom: 6px; }
+.conv-num { font-size: .85rem; font-variant-numeric: tabular-nums; }
+.conv-num small { color: var(--muted); }
+@media (max-width: 600px) { .conv-fila { grid-template-columns: 1fr; gap: 4px; } }
