@@ -57,7 +57,7 @@ export interface Oportunidad {
   criterios_ok?: Partial<Record<Etapa, string[]>>;
   creado_en: string;
   actualizado_en: string;
-  entidades?: Pick<Entidad, "id" | "nombre" | "ciudad"> | null;
+  entidades?: (Pick<Entidad, "id" | "nombre" | "ciudad"> & Partial<Pick<Entidad, "departamento">>) | null;
 }
 
 export type EstadoPropuesta = "pendiente" | "aprobada" | "rechazada";
