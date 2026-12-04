@@ -361,6 +361,16 @@ export function OportunidadForm({
     perdida: perdidaVacia(oportunidad),
   };
   const f = useForm(base, abierto);
+  // Probabilidad sugerida por etapa: la que calcula la base de datos (real o fija según Configuración).
+  const [probSugerida, setProbSugerida] = useState<Partial<Record<Oportunidad["etapa"], number>>>({});
+  useEffect(() => {
+    if (!abierto) return;
+    Promise.all(
+      ETAPAS.filter((e) => !etapaFinal(e.id)).map((e) =>
+        supabase.rpc("prob_por_etapa", { p_etapa: e.id }).then(({ data }) => [e.id, data as number | null] as const),
+      ),
+    ).then((pares) => setProbSugerida(Object.fromEntries(pares.filter(([, v]) => typeof v === "number"))));
+  }, [abierto]);
   const pidePrimerPaso = !oportunidad && !etapaFinal(f.v.etapa);
   useEffect(() => {
     if (!abierto || entidadId || oportunidad) return;
@@ -475,7 +485,7 @@ export function OportunidadForm({
             onChange={(e) => {
               const et = e.target.value as Oportunidad["etapa"];
               f.set("etapa", et);
-              f.set("probabilidad", ETAPAS.find((x) => x.id === et)?.prob ?? f.v.probabilidad);
+              f.set("probabilidad", probSugerida[et] ?? ETAPAS.find((x) => x.id === et)?.prob ?? f.v.probabilidad);
             }}
             disabled={!!oportunidad && etapaFinal(oportunidad.etapa)}
           >
