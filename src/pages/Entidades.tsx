@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { supabase } from "../lib/supabase";
+import { supabase, errorText } from "../lib/supabase";
+import { parejasDuplicadas } from "../lib/similares";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import { nitLegible } from "../lib/nit";
@@ -14,7 +15,8 @@ type Fila = Entidad & { contactos: Pick<Contacto, "nombre" | "cargo" | "es_geren
 
 export default function Entidades() {
   const nav = useNavigate();
-  const { nombre } = useSession();
+  const { nombre, puedeAprobar } = useSession();
+  const [verDup, setVerDup] = useState(false);
   const [buscar, setBuscar] = useState("");
   const [estado, setEstado] = useState("");
   const [depto, setDepto] = useState("");
@@ -66,6 +68,7 @@ export default function Entidades() {
           <p className="sub">Clínicas, hospitales e IPS con sus contactos y oportunidades.</p>
         </div>
         <div className="actions">
+          {puedeAprobar && <button type="button" onClick={() => setVerDup(!verDup)}>{verDup ? "Ocultar duplicados" : "Buscar duplicados"}</button>}
           <Link className="btn" to="/entidades/importar">Importar desde Excel</Link>
           <button type="button" onClick={exportar}>Exportar a Excel (CSV)</button>
           <button type="button" className="primary" onClick={() => setNueva(true)}>Nueva entidad</button>
@@ -106,6 +109,7 @@ export default function Entidades() {
         </label>
       </div>
       <ErrorBox error={q.error} reintentar={q.reload} />
+      {verDup && q.data && <Duplicados filas={q.data as Fila[]} onFusion={q.reload} />}
       {q.loading && !q.data ? (
         <Cargando />
       ) : (
@@ -153,5 +157,64 @@ export default function Entidades() {
       )}
       <EntidadForm abierto={nueva} onCerrar={() => setNueva(false)} onGuardado={(e) => { setNueva(false); nav(`/entidades/${e.id}`); }} />
     </>
+  );
+}
+
+/** Parejas que parecen la misma entidad, con la opción de fusionarlas (solo la dirección). */
+function Duplicados({ filas, onFusion }: { filas: Fila[]; onFusion: () => void }) {
+  const parejas = useMemo(() => parejasDuplicadas(filas), [filas]);
+  const [ocupado, setOcupado] = useState("");
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  const fusionar = async (conservar: Fila, eliminar: Fila) => {
+    if (!window.confirm(`¿Fusionar «${eliminar.nombre}» dentro de «${conservar.nombre}»?\n\nSus contactos, oportunidades y tareas pasan a «${conservar.nombre}», se completan los datos que le falten y «${eliminar.nombre}» se borra. No se puede deshacer.`)) return;
+    setOcupado(conservar.id + eliminar.id);
+    setError("");
+    setMsg("");
+    const { error } = await supabase.rpc("fusionar_entidades", { p_conservar: conservar.id, p_eliminar: eliminar.id });
+    setOcupado("");
+    if (error) return setError(errorText(error));
+    setMsg(`Listo: «${eliminar.nombre}» quedó dentro de «${conservar.nombre}».`);
+    onFusion();
+  };
+  const resumen = (e: Fila) => {
+    const abiertas = e.oportunidades.filter((o) => o.etapa !== "ganada" && o.etapa !== "perdida").length;
+    return `${e.ciudad || "Sin municipio"} · ${e.contactos.length} contactos · ${abiertas} oportunidades abiertas${e.nit ? ` · NIT ${nitLegible(e.nit)}` : ""}`;
+  };
+  return (
+    <section className="panel" style={{ marginBottom: 16 }}>
+      <div className="head fact">Posibles duplicados ({parejas.length})</div>
+      <div className="body">
+        <ErrorBox error={error} />
+        {msg && <div className="okbox">{msg}</div>}
+        {parejas.length ? (
+          <>
+            <p className="note" style={{ margin: 0 }}>Mismo NIT, o nombre muy parecido en el mismo municipio. Elija cuál se conserva: la otra pasa a ella con todo lo que tiene.</p>
+            <ul className="tasks">
+              {parejas.map(({ a, b, motivo }) => (
+                <li key={a.id + b.id} className="duplicado">
+                  <div className="tt">
+                    <div className="meta"><span className="txt-alerta">{motivo}</span></div>
+                    <div className="dup-par">
+                      {[a, b].map((e) => (
+                        <div key={e.id}>
+                          <b><Link to={`/entidades/${e.id}`}>{e.nombre}</Link></b>
+                          <div className="note">{resumen(e)}</div>
+                          <button type="button" disabled={!!ocupado} onClick={() => fusionar(e, e === a ? b : a)}>
+                            {ocupado === e.id + (e === a ? b : a).id ? "Fusionando…" : "Conservar esta"}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="empty">No encontré entidades duplicadas.</p>
+        )}
+      </div>
+    </section>
   );
 }

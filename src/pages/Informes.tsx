@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
-import { CANALES, ETAPAS_ABIERTAS, MOTIVOS_PERDIDA, cop, copCorto, descargarCSV, etapa as etapaDe, hoy, mesMas, sumarDias } from "../lib/format";
+import { CANALES, ETAPAS_ABIERTAS, MOTIVOS_PERDIDA, RESULTADOS, cop, copCorto, descargarCSV, etapa as etapaDe, hoy, mesMas, sumarDias } from "../lib/format";
 import { LIMITES_POR_DEFECTO, type LimitesEtapa } from "../lib/salud";
 import type { Canal, Etapa } from "../lib/types";
 import { Cargando, ErrorBox, Panel } from "../components/ui";
@@ -84,6 +84,54 @@ export default function Informes() {
       .sort((x, y) => (y.g?.valor ?? 0) - (x.g?.valor ?? 0) || (y.a?.total ?? 0) - (x.a?.total ?? 0));
   }, [inf]);
 
+  const [exportando, setExportando] = useState("");
+  /** Todas las actividades del periodo (llamadas, visitas, correos…) con la entidad, el contacto y el resultado. */
+  const exportarActividades = async () => {
+    setExportando("Preparando…");
+    const filas: (string | number)[][] = [["Fecha", "Comercial", "Entidad", "Oportunidad", "Etapa actual", "Canal", "Resultado", "Contacto", "Cargo", "Detalle"]];
+    type Ev = {
+      creado_en: string;
+      autor_id: string | null;
+      canal: string | null;
+      resultado: string | null;
+      detalle: string;
+      contactos: { nombre: string; cargo: string } | null;
+      oportunidades: { titulo: string; etapa: string; entidades: { nombre: string } | null } | null;
+    };
+    for (let desde = 0; desde < 20000; desde += 1000) {
+      let w = supabase
+        .from("eventos")
+        .select("creado_en,autor_id,canal,resultado,detalle,contactos(nombre,cargo),oportunidades(titulo,etapa,entidades(nombre))")
+        .eq("tipo", "actividad")
+        .gte("creado_en", d0)
+        .lt("creado_en", sumarDias(d1, 1))
+        .order("creado_en")
+        .range(desde, desde + 999);
+      if (resp) w = w.eq("autor_id", resp);
+      const { data, error } = await w;
+      if (error) {
+        setExportando("");
+        return alert("No se pudo exportar: " + error.message);
+      }
+      for (const e of (data ?? []) as unknown as Ev[]) {
+        filas.push([
+          new Date(e.creado_en).toLocaleString("es-CO", { timeZone: "America/Bogota" }),
+          nombre(e.autor_id),
+          e.oportunidades?.entidades?.nombre ?? "",
+          e.oportunidades?.titulo ?? "",
+          e.oportunidades ? etapaDe(e.oportunidades.etapa).nombre : "",
+          e.canal ? CANALES[e.canal as keyof typeof CANALES] ?? e.canal : "",
+          e.resultado ? RESULTADOS[e.resultado as keyof typeof RESULTADOS]?.nombre ?? e.resultado : "",
+          e.contactos?.nombre ?? "",
+          e.contactos?.cargo ?? "",
+          e.detalle,
+        ]);
+      }
+      if (!data || data.length < 1000) break;
+    }
+    descargarCSV(`actividades-${d0}-a-${d1}.csv`, filas);
+    setExportando("");
+  };
   const exportar = () => {
     if (!inf) return;
     const f: (string | number | null)[][] = [["Informe de ventas", `${d0} a ${d1}`], [], ["Embudo", "Llegaron", "Avanzaron", "% avance"]];
@@ -107,6 +155,7 @@ export default function Informes() {
         </div>
         <div className="actions">
           <button type="button" className="btn" onClick={exportar} disabled={!inf}>Exportar a Excel (CSV)</button>
+          <button type="button" className="btn" onClick={exportarActividades} disabled={!!exportando}>{exportando || "Exportar actividades"}</button>
         </div>
       </div>
 

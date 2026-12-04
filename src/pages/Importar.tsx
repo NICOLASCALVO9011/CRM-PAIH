@@ -4,7 +4,7 @@ import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { etapa as etapaDe, cop, fecha } from "../lib/format";
 import { nitLegible } from "../lib/nit";
-import { leerPlantilla, normalizarNombre, type Hoja, type Lectura } from "../lib/importar";
+import { leerPlantilla, normalizarNombre, type FilaCliente, type Hoja, type Lectura } from "../lib/importar";
 import { ubicacion } from "../lib/divipola";
 import { ErrorBox, Panel } from "../components/ui";
 
@@ -23,7 +23,47 @@ async function todas<T>(consulta: (desde: number, hasta: number) => PromiseLike<
   }
 }
 
-type Resultado = { entidades: number; contactos: number; oportunidades: number; tareas: number; error?: string };
+type Resultado = { entidades: number; completadas: number; contactos: number; oportunidades: number; tareas: number; error?: string };
+
+/** Lo que hay en el CRM de una entidad, para completar solo los datos vacíos. */
+type Existente = {
+  id: string;
+  nombre: string;
+  nit: string;
+  municipio_codigo: string | null;
+  ciudad: string;
+  camas: number | null;
+  sistema_informacion: string;
+  sistema_version: string;
+  informes_actuales: string;
+  informes_vencen: string | null;
+  mes_presupuesto: number | null;
+  contactos: { es_gerente: boolean }[];
+};
+
+const ETIQUETAS: Record<string, string> = {
+  nit: "NIT",
+  camas: "camas",
+  sistema_informacion: "sistema",
+  sistema_version: "versión",
+  informes_actuales: "informes actuales",
+  informes_vencen: "vencimiento del contrato",
+  mes_presupuesto: "mes de presupuesto",
+};
+
+/** Campos vacíos en el CRM que el archivo sí trae. Nunca reemplaza un dato que ya existe. */
+function camposPorCompletar(c: FilaCliente, e: Existente | undefined): { patch: Record<string, unknown>; gerente: boolean } {
+  const patch: Record<string, unknown> = {};
+  if (!e) return { patch, gerente: false };
+  if (!e.nit && c.nit) patch.nit = c.nit;
+  if (e.camas === null && c.camas !== null) patch.camas = c.camas;
+  if (!e.sistema_informacion && c.sistemaInformacion) patch.sistema_informacion = c.sistemaInformacion;
+  if (!e.sistema_version && c.sistemaVersion) patch.sistema_version = c.sistemaVersion;
+  if (!e.informes_actuales && c.informesActuales) patch.informes_actuales = c.informesActuales;
+  if (!e.informes_vencen && c.informesVencen) patch.informes_vencen = c.informesVencen;
+  if (!e.mes_presupuesto && c.mesPresupuesto) patch.mes_presupuesto = c.mesPresupuesto;
+  return { patch, gerente: !!c.gerente && !e.contactos.some((x) => x.es_gerente) };
+}
 
 export default function Importar() {
   const { perfil, perfiles, puedeAprobar } = useSession();
@@ -34,6 +74,9 @@ export default function Importar() {
   const [leyendo, setLeyendo] = useState(false);
   const [guardando, setGuardando] = useState("");
   const [resultado, setResultado] = useState<Resultado | null>(null);
+  const [existentes, setExistentes] = useState<Map<string, Existente>>(new Map());
+  const [completar, setCompletar] = useState(true);
+  const [crearIgual, setCrearIgual] = useState<Set<number>>(new Set());
 
   const leer = async (f: File) => {
     setError("");
@@ -48,7 +91,15 @@ export default function Importar() {
       const hojas = (await readXlsxFile(f)) as unknown as Hoja[];
       const filas = hojas.reduce((n, h) => n + (h.data?.length ?? 0), 0);
       if (filas > MAX_FILAS) throw new Error(`El archivo tiene ${filas} filas. Cárguelo en partes de máximo ${MAX_FILAS} filas.`);
-      const ex = await todas<{ nombre: string; nit: string }>((a, b) => supabase.from("entidades").select("nombre,nit").order("id").range(a, b));
+      const ex = await todas<Existente>((a, b) =>
+        supabase
+          .from("entidades")
+          .select("id,nombre,nit,municipio_codigo,ciudad,camas,sistema_informacion,sistema_version,informes_actuales,informes_vencen,mes_presupuesto,contactos(es_gerente)")
+          .order("id")
+          .range(a, b),
+      );
+      setExistentes(new Map(ex.map((e) => [e.id, e])));
+      setCrearIgual(new Set());
       setLectura(
         leerPlantilla(hojas, {
           perfiles: perfiles.map((p) => ({ id: p.id, correo: p.correo })),
@@ -64,15 +115,20 @@ export default function Importar() {
     }
   };
 
-  const validas = lectura?.clientes.filter((c) => !c.errores.length && !c.existente) ?? [];
+  const parecidas = lectura?.clientes.filter((c) => !c.errores.length && !c.existente && c.parecida) ?? [];
+  const validas = lectura?.clientes.filter((c) => !c.errores.length && !c.existente && (!c.parecida || crearIgual.has(c.fila))) ?? [];
+  const porCompletar = (lectura?.clientes ?? [])
+    .filter((c) => c.existente && !c.errores.length)
+    .map((c) => ({ c, ...camposPorCompletar(c, existentes.get(c.existenteId ?? "")) }))
+    .filter((x) => Object.keys(x.patch).length || x.gerente);
   const conError = lectura?.clientes.filter((c) => c.errores.length && !c.existente) ?? [];
   const omitidas = lectura?.clientes.filter((c) => c.existente) ?? [];
   const contactosValidos = lectura?.contactos.filter((c) => !c.errores.length) ?? [];
   const contactosError = lectura?.contactos.filter((c) => c.errores.length) ?? [];
 
   const guardar = async () => {
-    if (!lectura || !validas.length && !contactosValidos.length) return;
-    const r: Resultado = { entidades: 0, contactos: 0, oportunidades: 0, tareas: 0 };
+    if (!lectura || (!validas.length && !contactosValidos.length && !(completar && porCompletar.length))) return;
+    const r: Resultado = { entidades: 0, completadas: 0, contactos: 0, oportunidades: 0, tareas: 0 };
     try {
       // 1. Entidades
       setGuardando("Creando entidades…");
@@ -94,12 +150,28 @@ export default function Importar() {
               origen: c.origen,
               responsable_id: c.responsableId,
               notas: c.notas,
+              sistema_informacion: c.sistemaInformacion,
+              sistema_version: c.sistemaVersion,
+              informes_actuales: c.informesActuales,
+              informes_vencen: c.informesVencen,
+              mes_presupuesto: c.mesPresupuesto,
             })),
           )
           .select("id,nombre");
         if (error) throw error;
         for (const e of data as { id: string; nombre: string }[]) idPorNombre.set(normalizarNombre(e.nombre), e.id);
         r.entidades = data.length;
+      }
+      // Entidades que ya estaban: se completan los datos vacíos (nunca se reemplaza uno que exista).
+      if (completar && porCompletar.length) {
+        setGuardando("Completando las que ya estaban…");
+        for (const x of porCompletar) {
+          if (Object.keys(x.patch).length) {
+            const { error } = await supabase.from("entidades").update(x.patch).eq("id", x.c.existenteId!);
+            if (error) throw error;
+          }
+          r.completadas++;
+        }
       }
       // Entidades que ya estaban, para los contactos adicionales
       const faltan = contactosValidos.filter((c) => !idPorNombre.has(normalizarNombre(c.entidad)));
@@ -114,7 +186,19 @@ export default function Importar() {
 
       // 2. Contactos: gerentes y otros contactos
       setGuardando("Agregando contactos…");
+      const gerentesNuevos = completar
+        ? porCompletar.filter((x) => x.gerente).map((x) => ({
+            entidad_id: x.c.existenteId!,
+            nombre: x.c.gerente!.nombre,
+            cargo: x.c.gerente!.cargo,
+            correo: x.c.gerente!.correo,
+            telefono: x.c.gerente!.telefono,
+            rol_compra: "gerente",
+            es_gerente: true,
+          }))
+        : [];
       const contactos = [
+        ...gerentesNuevos,
         ...validas.filter((c) => c.gerente && id(c.nombre)).map((c) => ({
           entidad_id: id(c.nombre)!,
           nombre: c.gerente!.nombre,
@@ -213,12 +297,12 @@ export default function Importar() {
         <Panel titulo="Resultado" color={resultado.error ? "fact" : "rad"}>
           {resultado.error ? (
             <div className="error">
-              La importación se detuvo: {resultado.error}. Se alcanzaron a crear {resultado.entidades} entidades, {resultado.contactos} contactos,{" "}
+              La importación se detuvo: {resultado.error}. Se alcanzaron a crear {resultado.entidades} entidades, completar {resultado.completadas}, {resultado.contactos} contactos,{" "}
               {resultado.oportunidades} oportunidades y {resultado.tareas} visitas. Si vuelve a importar el mismo archivo, las entidades ya creadas se omiten.
             </div>
           ) : (
             <div className="okbox">
-              Listo: {resultado.entidades} entidades, {resultado.contactos} contactos, {resultado.oportunidades} oportunidades y {resultado.tareas} visitas agendadas.
+              Listo: {resultado.entidades} entidades nuevas{resultado.completadas ? `, ${resultado.completadas} completadas` : ""}, {resultado.contactos} contactos, {resultado.oportunidades} oportunidades y {resultado.tareas} visitas agendadas.
             </div>
           )}
           <div className="actions">
@@ -234,7 +318,7 @@ export default function Importar() {
           <div className="kpis">
             <div className="kpi" style={{ borderTopColor: "var(--m-rad)" }}><span>Entidades por crear</span><b>{validas.length}</b><small>{validas.filter((c) => c.proximaVisita).length} con visita agendada</small></div>
             <div className="kpi" style={{ borderTopColor: conError.length ? "var(--m-glo)" : "var(--line)" }}><span>Filas con errores</span><b>{conError.length}</b><small>No se importan hasta corregirlas</small></div>
-            <div className="kpi" style={{ borderTopColor: "var(--m-fact)" }}><span>Ya estaban en el CRM</span><b>{omitidas.length}</b><small>Se omiten para no duplicarlas</small></div>
+            <div className="kpi" style={{ borderTopColor: "var(--m-fact)" }}><span>Ya estaban en el CRM</span><b>{omitidas.length}</b><small>{porCompletar.length ? `${porCompletar.length} con datos para completar` : "No se duplican"}</small></div>
             <div className="kpi"><span>Otros contactos</span><b>{contactosValidos.length}</b><small>{contactosError.length ? `${contactosError.length} con errores` : "Sin errores"}</small></div>
           </div>
 
@@ -250,6 +334,67 @@ export default function Importar() {
                     ))}
                     {contactosError.map((c) => (
                       <tr key={"o" + c.fila}><td>Otros contactos</td><td>{c.fila}</td><td>{c.entidad || "—"}{c.nombre ? ` · ${c.nombre}` : ""}</td><td>{c.errores.join(" ")}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          )}
+
+          {parecidas.length > 0 && (
+            <Panel titulo={`Posibles duplicados (${parecidas.length})`} color="fact">
+              <p className="note" style={{ marginTop: 0 }}>
+                Estas filas tienen un nombre muy parecido a una entidad que ya está en el CRM. No se crean a menos que lo marque. Si es la misma, corrija el
+                nombre en el Excel para que coincida y así se completan sus datos.
+              </p>
+              <div className="tablebox">
+                <table style={{ minWidth: 560 }}>
+                  <thead><tr><th>Fila</th><th>En el archivo</th><th>Ya en el CRM</th><th>¿Crear de todas formas?</th></tr></thead>
+                  <tbody>
+                    {parecidas.map((c) => (
+                      <tr key={c.fila}>
+                        <td>{c.fila}</td>
+                        <td><b>{c.nombre}</b><div className="note">{ubicacion(c.ciudad, c.departamento)}</div></td>
+                        <td><Link to={`/entidades/${c.parecida!.id}`} target="_blank">{c.parecida!.nombre}</Link></td>
+                        <td>
+                          <label className="check">
+                            <input
+                              type="checkbox"
+                              checked={crearIgual.has(c.fila)}
+                              onChange={(e) => {
+                                const s = new Set(crearIgual);
+                                if (e.target.checked) s.add(c.fila);
+                                else s.delete(c.fila);
+                                setCrearIgual(s);
+                              }}
+                            />
+                            Es otra entidad
+                          </label>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          )}
+
+          {porCompletar.length > 0 && (
+            <Panel titulo={`Completar las que ya estaban (${porCompletar.length})`} color="rad">
+              <label className="check">
+                <input type="checkbox" checked={completar} onChange={(e) => setCompletar(e.target.checked)} />
+                Completar los datos que les faltan en el CRM con los del archivo (no se reemplaza ningún dato que ya tengan)
+              </label>
+              <div className="tablebox">
+                <table style={{ minWidth: 560 }}>
+                  <thead><tr><th>Fila</th><th>Entidad</th><th>Se completa</th></tr></thead>
+                  <tbody>
+                    {porCompletar.map((x) => (
+                      <tr key={x.c.fila}>
+                        <td>{x.c.fila}</td>
+                        <td><Link to={`/entidades/${x.c.existenteId}`} target="_blank">{x.c.nombre}</Link></td>
+                        <td>{[...Object.keys(x.patch).map((k) => ETIQUETAS[k] ?? k), ...(x.gerente ? ["gerente"] : [])].join(", ")}</td>
+                      </tr>
                     ))}
                   </tbody>
                 </table>
@@ -284,10 +429,11 @@ export default function Importar() {
             ) : (
               <p className="empty">No hay entidades nuevas para crear.</p>
             )}
-            {omitidas.length > 0 && <p className="note">Se omiten porque ya existen: {omitidas.map((c) => `${c.nombre} (fila ${c.fila})`).join(", ")}.</p>}
+            {omitidas.length > 0 && <p className="note">No se crean porque ya existen: {omitidas.map((c) => `${c.nombre} (fila ${c.fila})`).join(", ")}.</p>}
             <div className="actions">
-              <button type="button" className="primary" disabled={!!guardando || (!validas.length && !contactosValidos.length)} onClick={guardar}>
-                {guardando || `Importar ${validas.length} ${validas.length === 1 ? "entidad" : "entidades"}${contactosValidos.length ? ` y ${contactosValidos.length} ${contactosValidos.length === 1 ? "contacto adicional" : "contactos adicionales"}` : ""}`}
+              <button type="button" className="primary" disabled={!!guardando || (!validas.length && !contactosValidos.length && !(completar && porCompletar.length))} onClick={guardar}>
+                {guardando ||
+                  `Importar ${validas.length} ${validas.length === 1 ? "entidad" : "entidades"}${completar && porCompletar.length ? `, completar ${porCompletar.length}` : ""}${contactosValidos.length ? ` y ${contactosValidos.length} ${contactosValidos.length === 1 ? "contacto adicional" : "contactos adicionales"}` : ""}`}
               </button>
               <button type="button" disabled={!!guardando} onClick={() => setLectura(null)}>Cancelar</button>
             </div>
