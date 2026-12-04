@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
-import { CANALES, ETAPAS_ABIERTAS, MOTIVOS_PERDIDA, cop, copCorto, descargarCSV, etapa as etapaDe, hoy, mesMas, sumarDias } from "../lib/format";
+import { CANALES, ETAPAS_ABIERTAS, MOTIVOS_PERDIDA, RESULTADOS, cop, copCorto, descargarCSV, etapa as etapaDe, hoy, mesMas, sumarDias } from "../lib/format";
 import { LIMITES_POR_DEFECTO, type LimitesEtapa } from "../lib/salud";
 import type { Canal, Etapa } from "../lib/types";
 import { Cargando, ErrorBox, Panel } from "../components/ui";
@@ -59,6 +59,14 @@ export default function Informes() {
   const [d0, d1] = rango(periodo, desde, hasta);
 
   const q = useQuery(() => supabase.rpc("informe_ventas", { p_desde: d0, p_hasta: d1, p_responsable: resp || null }), [d0, d1, resp]);
+  const web = useQuery(
+    () => {
+      let w = supabase.from("solicitudes_por_origen").select("campania,fuente,etapa,responsable_id").gte("creado_en", d0).lt("creado_en", sumarDias(d1, 1));
+      if (resp) w = w.eq("responsable_id", resp);
+      return w;
+    },
+    [d0, d1, resp],
+  );
   const conf = useQuery(() => supabase.from("configuracion").select("limites_etapa").eq("id", 1).maybeSingle(), []);
   const limites: LimitesEtapa = (conf.data as { limites_etapa?: LimitesEtapa } | null)?.limites_etapa ?? LIMITES_POR_DEFECTO;
   const inf = q.data as Informe | null;
@@ -76,6 +84,54 @@ export default function Informes() {
       .sort((x, y) => (y.g?.valor ?? 0) - (x.g?.valor ?? 0) || (y.a?.total ?? 0) - (x.a?.total ?? 0));
   }, [inf]);
 
+  const [exportando, setExportando] = useState("");
+  /** Todas las actividades del periodo (llamadas, visitas, correos…) con la entidad, el contacto y el resultado. */
+  const exportarActividades = async () => {
+    setExportando("Preparando…");
+    const filas: (string | number)[][] = [["Fecha", "Comercial", "Entidad", "Oportunidad", "Etapa actual", "Canal", "Resultado", "Contacto", "Cargo", "Detalle"]];
+    type Ev = {
+      creado_en: string;
+      autor_id: string | null;
+      canal: string | null;
+      resultado: string | null;
+      detalle: string;
+      contactos: { nombre: string; cargo: string } | null;
+      oportunidades: { titulo: string; etapa: string; entidades: { nombre: string } | null } | null;
+    };
+    for (let desde = 0; desde < 20000; desde += 1000) {
+      let w = supabase
+        .from("eventos")
+        .select("creado_en,autor_id,canal,resultado,detalle,contactos(nombre,cargo),oportunidades(titulo,etapa,entidades(nombre))")
+        .eq("tipo", "actividad")
+        .gte("creado_en", d0)
+        .lt("creado_en", sumarDias(d1, 1))
+        .order("creado_en")
+        .range(desde, desde + 999);
+      if (resp) w = w.eq("autor_id", resp);
+      const { data, error } = await w;
+      if (error) {
+        setExportando("");
+        return alert("No se pudo exportar: " + error.message);
+      }
+      for (const e of (data ?? []) as unknown as Ev[]) {
+        filas.push([
+          new Date(e.creado_en).toLocaleString("es-CO", { timeZone: "America/Bogota" }),
+          nombre(e.autor_id),
+          e.oportunidades?.entidades?.nombre ?? "",
+          e.oportunidades?.titulo ?? "",
+          e.oportunidades ? etapaDe(e.oportunidades.etapa).nombre : "",
+          e.canal ? CANALES[e.canal as keyof typeof CANALES] ?? e.canal : "",
+          e.resultado ? RESULTADOS[e.resultado as keyof typeof RESULTADOS]?.nombre ?? e.resultado : "",
+          e.contactos?.nombre ?? "",
+          e.contactos?.cargo ?? "",
+          e.detalle,
+        ]);
+      }
+      if (!data || data.length < 1000) break;
+    }
+    descargarCSV(`actividades-${d0}-a-${d1}.csv`, filas);
+    setExportando("");
+  };
   const exportar = () => {
     if (!inf) return;
     const f: (string | number | null)[][] = [["Informe de ventas", `${d0} a ${d1}`], [], ["Embudo", "Llegaron", "Avanzaron", "% avance"]];
@@ -99,6 +155,7 @@ export default function Informes() {
         </div>
         <div className="actions">
           <button type="button" className="btn" onClick={exportar} disabled={!inf}>Exportar a Excel (CSV)</button>
+          <button type="button" className="btn" onClick={exportarActividades} disabled={!!exportando}>{exportando || "Exportar actividades"}</button>
         </div>
       </div>
 
@@ -297,10 +354,61 @@ export default function Informes() {
                   <p className="empty">No se perdió ninguna oportunidad en este periodo.</p>
                 )}
               </Panel>
+
+              <SolicitudesWeb filas={(web.data as FilaWeb[] | null) ?? []} />
             </div>
           </div>
         </>
       )}
     </>
+  );
+}
+
+type FilaWeb = { campania: string; fuente: string; etapa: string | null; responsable_id: string | null };
+
+/** Solicitudes del formulario de la web por campaña y fuente, con cuántas siguen vivas y cuántas se ganaron. */
+function SolicitudesWeb({ filas }: { filas: FilaWeb[] }) {
+  const grupos = useMemo(() => {
+    const m = new Map<string, { campania: string; fuente: string; n: number; vivas: number; ganadas: number }>();
+    for (const f of filas) {
+      const k = f.campania + "|" + f.fuente;
+      const g = m.get(k) ?? { campania: f.campania, fuente: f.fuente, n: 0, vivas: 0, ganadas: 0 };
+      g.n++;
+      if (f.etapa === "ganada") g.ganadas++;
+      else if (f.etapa && f.etapa !== "perdida") g.vivas++;
+      m.set(k, g);
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n);
+  }, [filas]);
+  return (
+    <Panel titulo={`Solicitudes de la web (${filas.length})`} color="teal">
+      {grupos.length ? (
+        <table className="tabla-pronostico compacta">
+          <thead>
+            <tr>
+              <th>Campaña</th>
+              <th>Fuente</th>
+              <th>Solicitudes</th>
+              <th>En el embudo</th>
+              <th>Ganadas</th>
+            </tr>
+          </thead>
+          <tbody>
+            {grupos.map((g) => (
+              <tr key={g.campania + g.fuente}>
+                <td>{g.campania}</td>
+                <td>{g.fuente}</td>
+                <td>{g.n}</td>
+                <td>{g.vivas}</td>
+                <td>{g.ganadas}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="empty">No llegaron solicitudes por el formulario de la web en este periodo.</p>
+      )}
+      <p className="note">Para medir una campaña, compártala con un enlace como /contacto?utm_source=linkedin&amp;utm_campaign=nombre.</p>
+    </Panel>
   );
 }

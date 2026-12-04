@@ -791,13 +791,83 @@ function Probabilidad() {
   );
 }
 
+/** Respuesta automática a quien llena el formulario de contacto de la web. */
+function RespuestaContacto() {
+  const { puedeAprobar, perfil } = useSession();
+  const q = useQuery(() => supabase.from("configuracion").select("*").eq("id", 1).single(), []);
+  const [c, setC] = useState<Config | null>(null);
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (q.data) setC(q.data as Config);
+  }, [q.data]);
+  if (!puedeAprobar) return null;
+  if (!c) return <Panel titulo="Respuesta al formulario de contacto" color="teal"><ErrorBox error={q.error} reintentar={q.reload} /></Panel>;
+  const remitente = c.remitente_avisos.trim();
+  const sinDominio = CORREO_PUBLICO.test(remitente) || /@resend\.dev/i.test(remitente) || !/@/.test(remitente);
+  const guardar = async () => {
+    setMsg("");
+    setError("");
+    if (!c.respuesta_asunto.trim() || !c.respuesta_texto.trim()) return setError("Escriba el asunto y el texto de la respuesta.");
+    const { error } = await supabase
+      .from("configuracion")
+      .update({ respuesta_contacto: c.respuesta_contacto, respuesta_asunto: c.respuesta_asunto.trim(), respuesta_texto: c.respuesta_texto.trim(), actualizado_en: new Date().toISOString() })
+      .eq("id", 1);
+    if (error) return setError(errorText(error));
+    setMsg("Guardado.");
+  };
+  const ejemplo = (t: string) =>
+    t
+      .replaceAll("{{nombre}}", "Laura")
+      .replaceAll("{{entidad}}", "Clínica San Rafael")
+      .replaceAll("{{comercial_cargo}}", perfil?.cargo || "asesor comercial")
+      .replaceAll("{{comercial_correo}}", perfil?.correo ?? "")
+      .replaceAll("{{comercial}}", perfil?.nombre || "El equipo comercial");
+  return (
+    <Panel titulo="Respuesta al formulario de contacto" color="teal">
+      <label className="check">
+        <input type="checkbox" checked={c.respuesta_contacto} onChange={(e) => setC({ ...c, respuesta_contacto: e.target.checked })} />
+        Responder en el momento a quien llena el formulario, a nombre del comercial que lo atiende
+      </label>
+      <p className="note" style={{ margin: 0 }}>
+        Las respuestas del prospecto le llegan al comercial. Variables: {"{{nombre}}"}, {"{{entidad}}"}, {"{{comercial}}"}, {"{{comercial_cargo}}"} y {"{{comercial_correo}}"}.
+      </p>
+      {sinDominio && c.respuesta_contacto && (
+        <div className="error">
+          Para escribirle a personas de fuera, el remitente de los avisos debe ser un correo de un dominio propio verificado en Resend (por ejemplo, avisos@paih.co). Mientras tanto la respuesta no sale; el resto de avisos sigue igual.
+        </div>
+      )}
+      <label>
+        Asunto
+        <input value={c.respuesta_asunto} maxLength={200} onChange={(e) => setC({ ...c, respuesta_asunto: e.target.value })} />
+      </label>
+      <label>
+        Texto
+        <textarea rows={12} maxLength={4000} value={c.respuesta_texto} onChange={(e) => setC({ ...c, respuesta_texto: e.target.value })} />
+      </label>
+      <details>
+        <summary>Ver cómo le llega al prospecto</summary>
+        <pre className="vista-correo"><b>{ejemplo(c.respuesta_asunto)}</b>{"\n\n" + ejemplo(c.respuesta_texto)}</pre>
+      </details>
+      <p className="note" style={{ margin: 0 }}>
+        Para saber qué campaña trae clientes, comparta el formulario con enlaces como <code>/contacto?utm_source=linkedin&amp;utm_campaign=lanzamiento</code>. El origen queda en la solicitud y en Informes.
+      </p>
+      <ErrorBox error={error} />
+      {msg && <div className="okbox">{msg}</div>}
+      <div className="actions">
+        <button type="button" className="primary" onClick={guardar}>Guardar respuesta</button>
+      </div>
+    </Panel>
+  );
+}
+
 export default function Configuracion() {
   return (
     <>
       <div className="page-head"><h1>Configuración</h1></div>
       <div className="grid2">
         <div className="stack"><Equipo /><Reglas /><Guia /><Plantillas /></div>
-        <div className="stack"><MiPerfil /><Probabilidad /><Postventa /><ComisionesConfig /><Avisos /></div>
+        <div className="stack"><MiPerfil /><Probabilidad /><Postventa /><ComisionesConfig /><Avisos /><RespuestaContacto /></div>
       </div>
     </>
   );

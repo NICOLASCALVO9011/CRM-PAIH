@@ -11,6 +11,20 @@ export default function Contacto() {
   const [listo, setListo] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const abierto = useRef(Date.now());
+  // De qué campaña o página llegó (parámetros utm_* del enlace y la página anterior).
+  const origen = useRef(
+    (() => {
+      const u = new URLSearchParams(window.location.search);
+      const t = (k: string) => (u.get(k) ?? "").trim().slice(0, 100);
+      let pagina = "";
+      try {
+        pagina = document.referrer ? new URL(document.referrer).href.slice(0, 300) : "";
+      } catch {
+        pagina = "";
+      }
+      return { utm_source: t("utm_source"), utm_medium: t("utm_medium"), utm_campaign: t("utm_campaign"), pagina };
+    })(),
+  );
   const campo = (k: keyof typeof VACIO) => ({
     value: f[k],
     onChange: (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value }),
@@ -26,7 +40,7 @@ export default function Contacto() {
       const r = await fetch("/api/contacto", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...f, autoriza_datos: autoriza, segundos: Math.round((Date.now() - abierto.current) / 1000) }),
+        body: JSON.stringify({ ...f, ...origen.current, autoriza_datos: autoriza, segundos: Math.round((Date.now() - abierto.current) / 1000) }),
       });
       const j = (await r.json().catch(() => ({}))) as { error?: string };
       if (!r.ok) setError(j.error || "No pudimos enviar su solicitud. Intente de nuevo en unos minutos.");
@@ -61,7 +75,7 @@ export default function Contacto() {
         {listo ? (
           <div className="auth-card">
             <h2>¡Gracias!</h2>
-            <div className="okbox" role="status">Recibimos su solicitud. Un asesor de PAIH le contactará pronto.</div>
+            <div className="okbox" role="status">Recibimos su solicitud. Un asesor de PAIH le contactará el próximo día hábil{f.correo.trim() ? " y le enviamos una confirmación a su correo" : ""}.</div>
           </div>
         ) : (
           <form className="auth-card" onSubmit={enviar}>

@@ -4,7 +4,7 @@ import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import { nitLegible } from "../lib/nit";
-import { ESTADO_ENTIDAD, ORIGENES, ROLES_COMPRA, cop, etapa as etapaDe, fecha } from "../lib/format";
+import { ESTADO_ENTIDAD, INFORMES_ACTUALES, MESES, ORIGENES, ROLES_COMPRA, cop, diasDesde, etapa as etapaDe, fecha, hoy, proximoPresupuesto } from "../lib/format";
 import type { Contacto, Entidad, Oportunidad, Tarea } from "../lib/types";
 import { Cargando, ErrorBox, Panel, Pill } from "../components/ui";
 import { ContactoForm, EntidadForm, OportunidadForm, TareaForm } from "../components/forms";
@@ -113,7 +113,15 @@ export default function EntidadPage() {
               <dt>Camas</dt><dd>{e.camas ?? "—"}</dd>
               <dt>Origen</dt><dd>{ORIGENES[e.origen] ?? "—"}</dd>
               <dt>Responsable</dt><dd>{nombre(e.responsable_id)}</dd>
+              <dt>Último contacto</dt><dd>{e.ultimo_contacto ? `${fecha(e.ultimo_contacto)} (hace ${diasDesde(e.ultimo_contacto)} días)` : "Sin actividades registradas"}</dd>
               <dt>Creada</dt><dd>{fecha(e.creado_en)}</dd>
+            </dl>
+            <h4 className="facts-titulo">Momento de compra</h4>
+            <dl className="facts">
+              <dt>Sistema</dt><dd>{[e.sistema_informacion, e.sistema_version].filter(Boolean).join(" · ") || "—"}</dd>
+              <dt>Informes hoy</dt><dd>{INFORMES_ACTUALES[e.informes_actuales] ?? "—"}</dd>
+              <dt>Contrato vence</dt><dd>{e.informes_vencen ? <>{fecha(e.informes_vencen)}<Faltan iso={e.informes_vencen} /></> : "—"}</dd>
+              <dt>Presupuesto</dt><dd>{e.mes_presupuesto ? <>{MESES[e.mes_presupuesto - 1]}<Faltan iso={proximoPresupuesto(e.mes_presupuesto)} /></> : "—"}</dd>
             </dl>
             {e.notas && <p className="note" style={{ whiteSpace: "pre-wrap" }}>{e.notas}</p>}
           </Panel>
@@ -137,4 +145,12 @@ export default function EntidadPage() {
       <TareaForm abierto={nuevaTarea} entidadId={e.id} onCerrar={() => setNuevaTarea(false)} onGuardado={() => { setNuevaTarea(false); tareas.reload(); }} />
     </>
   );
+}
+
+/** «faltan N días» en rojo si quedan 90 días o menos. */
+function Faltan({ iso }: { iso: string | null }) {
+  if (!iso) return null;
+  const d = Math.round((new Date(iso + "T12:00:00").getTime() - new Date(hoy() + "T12:00:00").getTime()) / 86400000);
+  if (d < 0) return <span className="note"> · ya pasó</span>;
+  return <span className={d <= 90 ? "txt-alerta" : "note"}> · faltan {d} días</span>;
 }
