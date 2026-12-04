@@ -184,6 +184,14 @@ export default function Embudo() {
       )
         return;
     }
+    if (["propuesta", "negociacion", "ganada"].includes(et) && ["prospecto", "contacto", "demo"].includes(o.etapa)) {
+      const { data } = await supabase.rpc("faltantes_para_proponer", { p_entidad: o.entidad_id });
+      const faltan = ((data as string[] | null) ?? []).filter(Boolean);
+      if (faltan.length) {
+        setError(`Para pasar «${o.titulo}» a ${etapaDe(et).nombre}, registre primero ${faltan.join(" y ")} en la ficha de ${o.entidades?.nombre ?? "la entidad"}.`);
+        return;
+      }
+    }
     setError("");
     const prob = etapaDe(et).prob;
     q.setData(lista.map((x) => (x.id === o.id ? { ...x, etapa: et, probabilidad: prob, etapa_desde: new Date().toISOString() } : x)));

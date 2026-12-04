@@ -9,8 +9,8 @@ select nombre, rol from perfiles order by correo;
 
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
-insert into entidades (nombre, nit, ciudad, departamento, municipio_codigo) values ('Clínica Prueba','900123456-8','Santiago de Cali','Valle del Cauca','76001');
-insert into contactos (entidad_id, nombre, cargo, es_gerente, rol_compra) select id,'Dra. Gerente','Gerente general',true,'gerente' from entidades;
+insert into entidades (nombre, nit, ciudad, departamento, municipio_codigo, camas) values ('Clínica Prueba','900123456-8','Santiago de Cali','Valle del Cauca','76001', 40);
+insert into contactos (entidad_id, nombre, cargo, correo, es_gerente, rol_compra) select id,'Dra. Gerente','Gerente general','gerente@clinicaprueba.co',true,'gerente' from entidades;
 insert into oportunidades (entidad_id, titulo) select id,'Tableros ciclo de ingreso' from entidades;
 select etapa, probabilidad from oportunidades;
 update oportunidades set etapa='demo';

@@ -142,6 +142,9 @@ function Reglas() {
         prefijo: c.prefijo.trim() || "PAIH",
         cargo_director: c.cargo_director,
         dias_seguimiento: c.dias_seguimiento,
+        dias_segundo_seguimiento: Math.min(90, Math.max(0, c.dias_segundo_seguimiento ?? 10)),
+        exigir_gerente_correo: c.exigir_gerente_correo,
+        exigir_camas: c.exigir_camas,
         dias_sin_actividad: c.dias_sin_actividad,
         limites_etapa: Object.fromEntries(
           ETAPAS_ABIERTAS.map((e) => [e.id, Math.min(365, Math.max(1, Math.round(c.limites_etapa?.[e.id] ?? LIMITES_POR_DEFECTO[e.id] ?? 15)))]),
@@ -162,8 +165,20 @@ function Reglas() {
       <div className="row">
         <label className="grow">Cargo de quien aprueba<input value={c.cargo_director} disabled={!puedeAprobar} onChange={(e) => setC({ ...c, cargo_director: e.target.value })} /></label>
         <label style={{ width: 170 }}>Seguimiento tras enviar (días)<NumeroInput tipo="entero" max={60} disabled={!puedeAprobar} value={c.dias_seguimiento} onChange={(n) => setC({ ...c, dias_seguimiento: n ?? 0 })} /></label>
+        <label style={{ width: 170 }} title="0 = sin segundo seguimiento">Segundo seguimiento (días)<NumeroInput tipo="entero" max={90} disabled={!puedeAprobar} value={c.dias_segundo_seguimiento ?? 10} onChange={(n) => setC({ ...c, dias_segundo_seguimiento: n ?? 0 })} /></label>
         <label style={{ width: 170 }}>Aviso sin actividad (días)<NumeroInput tipo="entero" max={180} disabled={!puedeAprobar} value={c.dias_sin_actividad} onChange={(n) => setC({ ...c, dias_sin_actividad: Math.max(1, n ?? 1) })} /></label>
       </div>
+      <fieldset className="avisos-tipos" disabled={!puedeAprobar}>
+        <legend>Para pasar a Propuesta, Negociación o Ganada, la entidad debe tener</legend>
+        <label className="check">
+          <input type="checkbox" checked={c.exigir_gerente_correo ?? true} onChange={(e) => setC({ ...c, exigir_gerente_correo: e.target.checked })} />
+          Gerente registrado con su correo (la propuesta sale a su nombre)
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={c.exigir_camas ?? true} onChange={(e) => setC({ ...c, exigir_camas: e.target.checked })} />
+          Número de camas (para dimensionar el paquete)
+        </label>
+      </fieldset>
       <p className="note" style={{ marginBottom: 0 }}>
         Días máximos recomendados en cada etapa. En el embudo, la oportunidad se pone amarilla al pasarlos (o si su próximo paso está vencido) y roja
         al doblarlos (o si no tiene próximo paso).
@@ -274,6 +289,8 @@ function Avisos() {
         aviso_quieta: c.aviso_quieta,
         aviso_sin_respuesta: c.aviso_sin_respuesta,
         dias_sin_respuesta: Math.min(60, Math.max(1, c.dias_sin_respuesta || 5)),
+        aviso_vigencia: c.aviso_vigencia,
+        dias_aviso_vigencia: Math.min(30, Math.max(1, c.dias_aviso_vigencia || 5)),
         actualizado_en: new Date().toISOString(),
       })
       .eq("id", 1);
@@ -331,6 +348,16 @@ function Avisos() {
           <label style={{ width: 130 }}>
             Después de (días)
             <NumeroInput tipo="entero" max={60} value={c.dias_sin_respuesta} onChange={(n) => setC({ ...c, dias_sin_respuesta: n ?? 5 })} />
+          </label>
+        </div>
+        <div className="row" style={{ alignItems: "flex-end" }}>
+          <label className="check grow">
+            <input type="checkbox" checked={c.aviso_vigencia ?? true} onChange={(e) => setC({ ...c, aviso_vigencia: e.target.checked })} />
+            Propuesta enviada por vencer: aviso al responsable y tarea para renovarla o cerrarla
+          </label>
+          <label style={{ width: 130 }}>
+            Días antes
+            <NumeroInput tipo="entero" max={30} value={c.dias_aviso_vigencia ?? 5} onChange={(n) => setC({ ...c, dias_aviso_vigencia: n ?? 5 })} />
           </label>
         </div>
       </fieldset>
