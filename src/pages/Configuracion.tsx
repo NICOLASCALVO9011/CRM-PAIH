@@ -1,17 +1,16 @@
-import { Fragment, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
-import type { Aviso, ConversionEtapa, Configuracion as Config, Etapa, GuiaEtapa, PasoCadencia, Rol } from "../lib/types";
+import type { Aviso, ConversionEtapa, Configuracion as Config, Etapa, GuiaEtapa, PasoCadencia } from "../lib/types";
 import { NumeroInput } from "../components/NumeroInput";
 import { ETAPAS, ETAPAS_ABIERTAS, TIPOS_TAREA, etapa as etapaDe } from "../lib/format";
 import { LIMITES_POR_DEFECTO } from "../lib/salud";
 import { VARIABLES, type PlantillaCorreo } from "../lib/plantillas";
 import { nombreCompletoValido } from "../components/CompletarPerfil";
-import { ErrorBox, Panel } from "../components/ui";
+import { ErrorBox, Panel, Pestanas } from "../components/ui";
 import { ComisionesConfig } from "../components/ComisionesConfig";
-import { CATALOGO, ROLES, type Permiso } from "../lib/permisos";
 import { DEPARTAMENTOS } from "../lib/divipola";
 
 function MiPerfil() {
@@ -44,83 +43,10 @@ function MiPerfil() {
         <label className="grow">Cargo<input value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Ejecutivo comercial" /></label>
       </div>
       <label>Nueva contraseña (opcional)<input type="password" autoComplete="new-password" value={clave} onChange={(e) => setClave(e.target.value)} placeholder="Déjela vacía para no cambiarla" /></label>
-      <p className="note">Su nombre completo y su cargo aparecen en las propuestas que elabora, en el Word, en el historial y, si es director, en la aprobación.</p>
+      <p className="note">Su nombre completo y su cargo aparecen en las propuestas que elabora, en el Word, en el historial y, si es gerente comercial, en la aprobación.</p>
       <ErrorBox error={error} />
       {msg && <div className="okbox">{msg}</div>}
       <div className="actions"><button type="button" className="primary" onClick={guardar}>Guardar</button></div>
-    </Panel>
-  );
-}
-
-function Equipo() {
-  const { perfiles, esAdmin, perfil, recargarPerfiles } = useSession();
-  const [error, setError] = useState("");
-  const [editando, setEditando] = useState<{ id: string; nombre: string; cargo: string } | null>(null);
-  const guardarDatos = async () => {
-    if (!editando) return;
-    const p = perfiles.find((x) => x.id === editando.id);
-    if (!nombreCompletoValido(editando.nombre, p?.correo)) return setError("Escriba el nombre completo: nombre y apellido.");
-    if (!editando.cargo.trim()) return setError("Escriba el cargo.");
-    await cambiar(editando.id, { nombre: editando.nombre.trim().replace(/\s+/g, " "), cargo: editando.cargo.trim() });
-    setEditando(null);
-  };
-  const cambiar = async (id: string, datos: { rol?: Rol; activo?: boolean; nombre?: string; cargo?: string }) => {
-    setError("");
-    const { error } = await supabase.from("perfiles").update(datos).eq("id", id);
-    if (error) setError(errorText(error));
-    recargarPerfiles();
-  };
-  return (
-    <Panel titulo={`Equipo (${perfiles.length})`} color="rad">
-      <div className="tablebox">
-        <table style={{ minWidth: 520 }}>
-          <thead><tr><th>Persona</th><th>Rol</th><th>Activo</th></tr></thead>
-          <tbody>
-            {perfiles.map((p) => (
-              <tr key={p.id}>
-                <td>
-                  {editando?.id === p.id ? (
-                    <div className="row" style={{ alignItems: "end" }}>
-                      <label className="grow">Nombre completo<input value={editando.nombre} onChange={(e) => setEditando({ ...editando, nombre: e.target.value })} /></label>
-                      <label className="grow">Cargo<input value={editando.cargo} onChange={(e) => setEditando({ ...editando, cargo: e.target.value })} /></label>
-                      <button type="button" className="primary small" onClick={guardarDatos}>Guardar</button>
-                      <button type="button" className="small" onClick={() => setEditando(null)}>Cancelar</button>
-                    </div>
-                  ) : (
-                    <>
-                      <b>{p.nombre || "(sin nombre)"}</b>
-                      {esAdmin && (
-                        <button type="button" className="small" style={{ marginLeft: 8 }} onClick={() => setEditando({ id: p.id, nombre: p.nombre, cargo: p.cargo })}>
-                          Editar
-                        </button>
-                      )}
-                      <div className="note">{p.correo}{p.cargo ? " · " + p.cargo : " · sin cargo"}</div>
-                    </>
-                  )}
-                </td>
-                <td>
-                  {esAdmin ? (
-                    <select value={p.rol} onChange={(e) => cambiar(p.id, { rol: e.target.value as Rol })} aria-label={"Rol de " + p.nombre}>
-                      {Object.entries(ROLES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
-                    </select>
-                  ) : ROLES[p.rol]}
-                </td>
-                <td>
-                  {esAdmin && p.id !== perfil?.id ? (
-                    <input type="checkbox" style={{ width: "auto" }} checked={p.activo} onChange={(e) => cambiar(p.id, { activo: e.target.checked })} aria-label={"Activo: " + p.nombre} />
-                  ) : p.activo ? "Sí" : "No"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ErrorBox error={error} />
-      <p className="note">
-        <b>Para invitar a alguien:</b> en Supabase vaya a Authentication › Users › Invite user y escriba su correo. Al entrar queda como
-        Vendedor; aquí el administrador le cambia el rol. Lo que puede ver y hacer cada rol se define en <b>Roles y permisos</b>. Desactive a
-        quien ya no trabaje con PAIH: conserva su historial pero no puede entrar.
-      </p>
     </Panel>
   );
 }
@@ -1004,117 +930,45 @@ function RespuestaContacto() {
   );
 }
 
-type FilaPermiso = { rol: Rol; permiso: Permiso; permitido: boolean };
-const ROLES_EDITABLES: Rol[] = ["comercial", "director"];
-
-/** Matriz rol × permiso. Solo el administrador la edita; el administrador siempre tiene todo. */
-function RolesPermisos() {
-  const { recargarPermisos } = useSession();
-  const q = useQuery(() => supabase.from("permisos_rol").select("rol, permiso, permitido"), []);
-  const [filas, setFilas] = useState<FilaPermiso[]>([]);
-  const [guardando, setGuardando] = useState("");
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (q.data) setFilas(q.data as FilaPermiso[]);
-  }, [q.data]);
-  const valor = (rol: Rol, permiso: Permiso) => filas.find((f) => f.rol === rol && f.permiso === permiso)?.permitido ?? false;
-  const cambiar = async (rol: Rol, permiso: Permiso, permitido: boolean) => {
-    setError("");
-    setGuardando(rol + permiso);
-    setFilas((fs) => fs.map((f) => (f.rol === rol && f.permiso === permiso ? { ...f, permitido } : f)));
-    const { error } = await supabase.from("permisos_rol").update({ permitido }).eq("rol", rol).eq("permiso", permiso);
-    setGuardando("");
-    if (error) {
-      setError(errorText(error));
-      q.reload();
-    }
-    recargarPermisos();
-  };
-  if (q.error) {
-    return (
-      <Panel titulo="Roles y permisos" color="adm">
-        <ErrorBox error={q.error} reintentar={q.reload} />
-        <p className="note">Si dice que la tabla no existe, falta ejecutar en Supabase la migración <code>20270110000000_permisos_roles.sql</code>.</p>
-      </Panel>
-    );
-  }
-  return (
-    <Panel titulo="Roles y permisos" color="adm">
-      <p className="note">
-        Marque qué puede ver y hacer cada rol. Los cambios se guardan solos y aplican la próxima vez que la persona abra el CRM. El
-        <b> Administrador</b> siempre tiene todo, para que nadie quede por fuera. Las reglas se aplican también en la base de datos: quitar
-        una casilla oculta la opción y bloquea sus datos.
-      </p>
-      <div className="tablebox">
-        <table style={{ minWidth: 520 }}>
-          <thead>
-            <tr>
-              <th>Opción</th>
-              {ROLES_EDITABLES.map((r) => <th key={r} style={{ textAlign: "center" }}>{ROLES[r]}</th>)}
-              <th style={{ textAlign: "center" }}>{ROLES.admin}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {CATALOGO.map((g) => (
-              <Fragment key={g.grupo}>
-                <tr><td colSpan={ROLES_EDITABLES.length + 2}><b>{g.grupo}</b></td></tr>
-                {g.items.map((it) => (
-                  <tr key={it.id}>
-                    <td>
-                      {it.titulo}
-                      <div className="note">{it.ayuda}</div>
-                    </td>
-                    {ROLES_EDITABLES.map((r) => (
-                      <td key={r} style={{ textAlign: "center" }}>
-                        <input
-                          type="checkbox"
-                          style={{ width: "auto" }}
-                          checked={valor(r, it.id)}
-                          disabled={guardando === r + it.id}
-                          onChange={(e) => cambiar(r, it.id, e.target.checked)}
-                          aria-label={`${it.titulo}: ${ROLES[r]}`}
-                        />
-                      </td>
-                    ))}
-                    <td style={{ textAlign: "center" }}>
-                      <input type="checkbox" style={{ width: "auto" }} checked disabled aria-label={`${it.titulo}: ${ROLES.admin} (siempre)`} />
-                    </td>
-                  </tr>
-                ))}
-              </Fragment>
-            ))}
-            <tr>
-              <td>
-                Usuarios y permisos
-                <div className="note">Invitar, activar, cambiar el rol de las personas y editar esta tabla.</div>
-              </td>
-              {ROLES_EDITABLES.map((r) => <td key={r} style={{ textAlign: "center" }}>—</td>)}
-              <td style={{ textAlign: "center" }}>
-                <input type="checkbox" style={{ width: "auto" }} checked disabled aria-label="Usuarios y permisos: solo el administrador" />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <ErrorBox error={error} />
-      <p className="note">
-        <b>Importar</b> y <b>Exportar</b> se controlan en la pantalla; el resto también lo bloquea la base de datos. «Mi perfil» y el Inicio los
-        ve siempre todo el equipo.
-      </p>
-    </Panel>
-  );
-}
+type PestanaConfig = "perfil" | "reglas" | "guia" | "correos" | "comisiones";
 
 export default function Configuracion() {
   const { esAdmin, puede } = useSession();
+  const [params, setParams] = useSearchParams();
   const negocio = puede("configuracion");
+  const pestanas: { id: PestanaConfig; titulo: string }[] = [
+    { id: "perfil", titulo: "Mi perfil" },
+    ...(negocio
+      ? ([
+          { id: "reglas", titulo: "Reglas y tarifas" },
+          { id: "guia", titulo: "Guía de venta" },
+          { id: "correos", titulo: "Correos y solicitudes" },
+        ] as const)
+      : []),
+    ...(negocio && puede("comisiones") ? ([{ id: "comisiones", titulo: "Comisiones" }] as const) : []),
+  ];
+  const pedida = params.get("pestana") as PestanaConfig | null;
+  const activa = pestanas.some((p) => p.id === pedida) ? pedida! : negocio ? "reglas" : "perfil";
   return (
     <>
-      <div className="page-head"><h1>Configuración</h1></div>
-      {esAdmin && <RolesPermisos />}
-      <div className="grid2">
-        <div className="stack">{(esAdmin || negocio) && <Equipo />}{negocio && <><Reglas /><Guia /><Plantillas /></>}</div>
-        <div className="stack"><MiPerfil />{negocio && <><Probabilidad /><Postventa />{puede("comisiones") && <ComisionesConfig />}<Reparto /><Avisos /><RespuestaContacto /></>}</div>
+      <div className="page-head">
+        <div>
+          <h1>Configuración</h1>
+          <p className="sub">
+            {negocio ? "Reglas del negocio y su perfil." : "Sus datos y su contraseña."}
+            {esAdmin && <> Usuarios, roles y permisos están en <Link to="/seguridad">Seguridad</Link>.</>}
+          </p>
+        </div>
+      </div>
+      {pestanas.length > 1 && (
+        <Pestanas<PestanaConfig> etiqueta="Secciones de configuración" activa={activa} pestanas={pestanas} onCambio={(id) => setParams({ pestana: id }, { replace: true })} />
+      )}
+      <div role="tabpanel">
+        {activa === "perfil" && <div className="grid2"><MiPerfil /><div /></div>}
+        {activa === "reglas" && <div className="grid2"><div className="stack"><Reglas /></div><div className="stack"><Probabilidad /><Postventa /></div></div>}
+        {activa === "guia" && <Guia />}
+        {activa === "correos" && <div className="grid2"><div className="stack"><Plantillas /></div><div className="stack"><Reparto /><RespuestaContacto /><Avisos /></div></div>}
+        {activa === "comisiones" && <div className="grid2"><ComisionesConfig /><div /></div>}
       </div>
     </>
   );

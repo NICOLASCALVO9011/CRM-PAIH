@@ -11,7 +11,7 @@ interface Ctx {
   cargando: boolean;
   puedeAprobar: boolean;
   esAdmin: boolean;
-  /** ¿El rol del usuario tiene este permiso? (Configuración › Roles y permisos) */
+  /** ¿El rol del usuario tiene este permiso? (Seguridad › Roles y permisos) */
   puede: (permiso: Permiso) => boolean;
   recargarPermisos: () => Promise<void>;
   nombre: (id: string | null | undefined) => string;

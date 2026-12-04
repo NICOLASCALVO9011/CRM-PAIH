@@ -388,7 +388,7 @@ export function OportunidadForm({
   onCerrar: () => void;
   onGuardado: Guardado<Oportunidad>;
 }) {
-  const { session, puedeAprobar, nombre } = useSession();
+  const { session, puede, nombre } = useSession();
   const [entidades, setEntidades] = useState<Pick<Entidad, "id" | "nombre">[]>([]);
   const base = {
     entidad_id: oportunidad?.entidad_id ?? entidadId ?? "",
@@ -561,10 +561,10 @@ export function OportunidadForm({
         </label>
         <label className="grow">
           Responsable
-          {puedeAprobar ? (
+          {puede("reasignar") ? (
             <ResponsableSelect value={f.v.responsable_id} onChange={(id) => f.set("responsable_id", id)} />
           ) : (
-            <input value={nombre(f.v.responsable_id)} readOnly title="Solo el gerente comercial reasigna oportunidades" />
+            <input value={nombre(f.v.responsable_id)} readOnly title="Su rol no reasigna oportunidades" />
           )}
         </label>
       </div>

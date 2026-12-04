@@ -2,12 +2,19 @@ import type { Rol } from "./types";
 
 export type Permiso =
   | "embudo" | "entidades" | "visitas" | "propuestas" | "tareas" | "pronostico" | "informes" | "comisiones" | "configuracion"
-  | "ver_todo" | "gerencia" | "eliminar" | "importar" | "exportar";
+  | "ver_todo" | "gerencia" | "reasignar" | "eliminar" | "importar" | "exportar";
+
+/** Descripción corta de cada rol. */
+export const ROLES_AYUDA: Record<Rol, string> = {
+  comercial: "Trabaja sus oportunidades, visitas y propuestas.",
+  director: "Dirige al equipo: aprueba propuestas, metas y comisiones.",
+  admin: "Administra el software: usuarios, roles y seguridad. Siempre tiene todo.",
+};
 
 /** Nombre visible de cada rol. */
 export const ROLES: Record<Rol, string> = { comercial: "Vendedor", director: "Gerente comercial", admin: "Administrador" };
 
-/** Catálogo que se muestra en Configuración › Roles y permisos, en este orden. */
+/** Catálogo que se muestra en Seguridad › Roles y permisos, en este orden. */
 export const CATALOGO: { grupo: string; items: { id: Permiso; titulo: string; ayuda: string }[] }[] = [
   {
     grupo: "Pantallas",
@@ -33,6 +40,7 @@ export const CATALOGO: { grupo: string; items: { id: Permiso; titulo: string; ay
     grupo: "Acciones",
     items: [
       { id: "gerencia", titulo: "Funciones de gerencia", ayuda: "Aprobar propuestas y editar tarifas, metas, plantillas y reglas." },
+      { id: "reasignar", titulo: "Reasignar oportunidades", ayuda: "Cambiar el responsable de una oportunidad a otra persona." },
       { id: "eliminar", titulo: "Eliminar", ayuda: "Borrar entidades y oportunidades." },
       { id: "importar", titulo: "Importar desde Excel", ayuda: "Cargar entidades en bloque." },
       { id: "exportar", titulo: "Exportar a Excel", ayuda: "Descargar listados." },

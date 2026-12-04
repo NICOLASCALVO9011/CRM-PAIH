@@ -133,7 +133,7 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
 ### Roles y permisos
 
 Hay tres roles: **Administrador**, **Gerente comercial** y **Vendedor**. El administrador decide qué ve y qué hace cada uno en
-**Configuración › Roles y permisos** (el administrador siempre tiene todo). Por defecto el vendedor ve Inicio, Embudo, Entidades,
+**Seguridad › Roles y permisos** (el administrador siempre tiene todo). Por defecto el vendedor ve Inicio, Embudo, Entidades,
 Visitas, Propuestas, Tareas y Pronóstico, solo de sus propias oportunidades; no ve Informes, Comisiones ni la configuración del
 negocio. Las reglas se aplican también en la base de datos.
 
@@ -350,7 +350,9 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20270120000000_aceptacion_en_linea.sql \
                -f supabase/tests/aceptacion_en_linea.sql \
                -f supabase/migrations/20270125000000_reparto_solicitudes.sql \
-               -f supabase/tests/reparto_solicitudes.sql
+               -f supabase/tests/reparto_solicitudes.sql \
+               -f supabase/migrations/20270201000000_seguridad_controles.sql \
+               -f supabase/tests/seguridad_controles.sql
 ```
 
 Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK`, `COMISIONES OK`, `PERMISOS OK`, `REPS OK`, `ACEPTACION OK` y `REPARTO OK`. `avisos.sql` prueba el formulario de contacto
