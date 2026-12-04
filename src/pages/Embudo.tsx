@@ -4,8 +4,9 @@ import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import { ETAPAS, MOTIVOS_PERDIDA, etapasPermitidas, puedePasar, copCorto, diasDesde, etapa as etapaDe, descargarCSV, cop, fecha, hoy } from "../lib/format";
-import type { Etapa, GuiaEtapa, Oportunidad } from "../lib/types";
+import type { Etapa, FilaSalud, GuiaEtapa, Oportunidad } from "../lib/types";
 import { Cargando, ErrorBox, Modal } from "../components/ui";
+import { PuntoSalud } from "../components/Semaforo";
 import { LIMITES_POR_DEFECTO, SALUD, saludDe, type LimitesEtapa, type ProximoPaso, type Salud } from "../lib/salud";
 import { OportunidadForm } from "../components/forms";
 import { criteriosFaltantes } from "../components/GuiaPanel";
@@ -95,6 +96,8 @@ export default function Embudo() {
     return m;
   }, [comite.data]);
   const guias = useQuery(() => supabase.from("guia_etapas").select("*"), []);
+  const semaforo = useQuery(() => supabase.from("salud_oportunidades").select("oportunidad_id,puntaje,nivel,razones"), [lista.length]);
+  const saludDB = useMemo(() => new Map(((semaforo.data as FilaSalud[] | null) ?? []).map((f) => [f.oportunidad_id, f])), [semaforo.data]);
   const guiaDe = (et: Etapa) => ((guias.data as GuiaEtapa[] | null) ?? []).find((g) => g.etapa === et);
 
   const saludes = useMemo(() => {
@@ -276,6 +279,7 @@ export default function Embudo() {
             <span className="m">
               <span className="money">{cop(o.valor_mensual)}/mes</span>
               <span>{o.probabilidad} %</span>
+              {sa.salud !== "cerrada" && <PuntoSalud s={saludDB.get(o.id)} />}
             </span>
             <span className="m">
               <span>{nombre(o.responsable_id)}</span>
@@ -422,6 +426,7 @@ export default function Embudo() {
           filas={filtradas.filter((o) => columnas.some((c) => c.id === o.etapa))}
           limite={cuantas.lista ?? 50}
           verMas={verMas}
+          semaforo={saludDB}
           nombre={nombre}
           salud={salud}
           proximos={proximos}
@@ -541,7 +546,9 @@ function ListaEmbudo({
   proximos,
   diasTxt,
   selectorEtapa,
+  semaforo,
 }: {
+  semaforo: Map<string, FilaSalud>;
   filas: Oportunidad[];
   limite: number;
   verMas: (k: "lista", total: number) => React.ReactNode;
@@ -563,6 +570,7 @@ function ListaEmbudo({
               <th>Etapa</th>
               <th className="r">Valor/mes</th>
               <th>Días</th>
+              <th title="Semáforo de salud: puntaje de 0 a 100. Pase el mouse para ver las razones.">Salud</th>
               <th>Próximo paso</th>
               <th>Responsable</th>
             </tr>
@@ -586,6 +594,7 @@ function ListaEmbudo({
                   </td>
                   <td className="r money">{o.valor_mensual ? copCorto(o.valor_mensual) : "—"}</td>
                   <td className="card-dias">{diasTxt(o)}</td>
+                  <td>{sa.salud === "cerrada" ? "" : <PuntoSalud s={semaforo.get(o.id)} />}</td>
                   <td className={"px" + (sa.salud === "cerrada" ? "" : !px ? " falta" : px.vence < hoy() ? " vencido" : "")}>
                     {sa.salud === "cerrada" ? "—" : px ? <>{px.titulo} · {px.vence === hoy() ? "hoy" : fecha(px.vence)}</> : "Sin próximo paso"}
                   </td>

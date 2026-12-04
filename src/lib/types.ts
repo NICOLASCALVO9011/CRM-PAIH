@@ -65,6 +65,22 @@ export interface Oportunidad {
   entidades?: (Pick<Entidad, "id" | "nombre" | "ciudad"> & Partial<Pick<Entidad, "departamento">>) | null;
 }
 
+/** Una fila de la vista salud_oportunidades (semáforo de cada oportunidad abierta). */
+export interface FilaSalud {
+  oportunidad_id: string;
+  entidad_id: string;
+  titulo: string;
+  etapa: Etapa;
+  valor_mensual: number;
+  responsable_id: string | null;
+  puntaje: number;
+  nivel: "verde" | "amarillo" | "rojo";
+  razones: string[];
+  dias_etapa: number;
+  ultima_actividad: string | null;
+  comite: number;
+}
+
 export type CategoriaPronostico = "comprometido" | "mejor_caso" | "embudo" | "omitir";
 
 /** Una fila de la vista pronostico_mensual (por comercial y mes). */
