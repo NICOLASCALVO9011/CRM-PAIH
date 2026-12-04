@@ -9,6 +9,7 @@ import { Cargando, ErrorBox, Modal } from "../components/ui";
 import { LIMITES_POR_DEFECTO, SALUD, saludDe, type LimitesEtapa, type ProximoPaso, type Salud } from "../lib/salud";
 import { OportunidadForm } from "../components/forms";
 import { criteriosFaltantes } from "../components/GuiaPanel";
+import { PerdidaCampos, columnasPerdida, perdidaVacia, type DatosPerdida } from "../components/forms";
 
 /** Preferencias de vista que se recuerdan en este navegador (si el navegador lo permite). */
 function leer<T>(k: string, def: T): T {
@@ -67,7 +68,7 @@ export default function Embudo() {
   const [cuantas, setCuantas] = useState<Partial<Record<Etapa | "lista", number>>>({});
   const [nueva, setNueva] = useState(false);
   const [sobre, setSobre] = useState<Etapa | null>(null);
-  const [perder, setPerder] = useState<{ o: Oportunidad; motivo: string } | null>(null);
+  const [perder, setPerder] = useState<{ o: Oportunidad; d: DatosPerdida; error: string } | null>(null);
   const [error, setError] = useState("");
 
   const q = useQuery(() => supabase.from("oportunidades").select("*, entidades(id,nombre,ciudad,departamento)").order("actualizado_en", { ascending: false }), []);
@@ -162,7 +163,7 @@ export default function Embudo() {
     setBuscar("");
   };
 
-  const mover = async (o: Oportunidad, et: Etapa, motivo = "") => {
+  const mover = async (o: Oportunidad, et: Etapa, extra: Partial<Oportunidad> | null = null) => {
     if (o.etapa === et) return;
     if (!puedePasar(o.etapa, et)) {
       setError(
@@ -172,8 +173,8 @@ export default function Embudo() {
       );
       return;
     }
-    if (et === "perdida" && !motivo) {
-      setPerder({ o, motivo: "" });
+    if (et === "perdida" && !extra) {
+      setPerder({ o, d: perdidaVacia(), error: "" });
       return;
     }
     if (et !== "perdida") {
@@ -195,7 +196,7 @@ export default function Embudo() {
     setError("");
     const prob = etapaDe(et).prob;
     q.setData(lista.map((x) => (x.id === o.id ? { ...x, etapa: et, probabilidad: prob, etapa_desde: new Date().toISOString() } : x)));
-    const { error } = await supabase.from("oportunidades").update({ etapa: et, probabilidad: prob, motivo_perdida: motivo }).eq("id", o.id);
+    const { error } = await supabase.from("oportunidades").update({ etapa: et, probabilidad: prob, ...(extra ?? {}) }).eq("id", o.id);
     if (error) setError(errorText(error));
     q.reload();
     pend.reload();
@@ -511,27 +512,20 @@ export default function Embudo() {
         abierto={!!perder}
         onCerrar={() => setPerder(null)}
         textoEnviar="Marcar perdida"
+        error={perder?.error}
         onEnviar={() => {
-          if (!perder?.motivo) return;
+          if (!perder) return;
+          const r = columnasPerdida(perder.d);
+          if ("error" in r) return setPerder({ ...perder, error: r.error });
           const p = perder;
           setPerder(null);
-          mover(p.o, "perdida", p.motivo);
+          mover(p.o, "perdida", r.cols);
         }}
       >
         <p style={{ margin: 0 }}>
           {perder?.o.entidades?.nombre} · {perder?.o.titulo}
         </p>
-        <label>
-          ¿Por qué se perdió?
-          <select value={perder?.motivo ?? ""} onChange={(e) => perder && setPerder({ ...perder, motivo: e.target.value })} required>
-            <option value="">Elija el motivo…</option>
-            {Object.entries(MOTIVOS_PERDIDA).map(([k, t]) => (
-              <option key={k} value={k}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
+        {perder && <PerdidaCampos v={perder.d} onChange={(d) => setPerder({ ...perder, d, error: "" })} />}
       </Modal>
     </>
   );

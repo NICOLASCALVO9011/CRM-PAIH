@@ -55,6 +55,10 @@ export interface Oportunidad {
   responsable_id: string | null;
   etapa_desde: string;
   criterios_ok?: Partial<Record<Etapa, string[]>>;
+  comentario_perdida?: string;
+  competidor?: string;
+  reactivar_en?: string | null;
+  reactivada_desde?: string | null;
   creado_en: string;
   actualizado_en: string;
   entidades?: (Pick<Entidad, "id" | "nombre" | "ciudad"> & Partial<Pick<Entidad, "departamento">>) | null;
