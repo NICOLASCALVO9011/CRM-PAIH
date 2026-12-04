@@ -20,6 +20,7 @@ import Comisiones from "./pages/Comisiones";
 import Cotizar from "./pages/Cotizar";
 import Configuracion from "./pages/Configuracion";
 import Contacto from "./pages/Contacto";
+import PropuestaCliente from "./pages/PropuestaCliente";
 import { Cargando } from "./components/ui";
 import { CompletarPerfil, perfilIncompleto } from "./components/CompletarPerfil";
 
@@ -138,6 +139,13 @@ export default function App() {
   const { pathname } = useLocation();
   // Formulario público para clientes: no pide inicio de sesión.
   if (pathname === "/contacto") return <Contacto />;
+  // Propuesta para el cliente, con su enlace privado: tampoco pide inicio de sesión.
+  if (pathname.startsWith("/propuesta/"))
+    return (
+      <Routes>
+        <Route path="/propuesta/:token" element={<PropuestaCliente />} />
+      </Routes>
+    );
   if (!configured) return <SinConfigurar />;
   if (!session) return <Login />;
   if (cargando && !perfil) return <Cargando texto="Cargando su perfil…" />;

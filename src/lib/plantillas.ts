@@ -21,6 +21,7 @@ export const VARIABLES: [string, string][] = [
   ["propuesta", "Número de la última propuesta"],
   ["valor_mensual", "Valor mensual de la propuesta"],
   ["vigencia", "Fecha hasta la que está vigente"],
+  ["enlace_propuesta", "Enlace para ver y aceptar la propuesta en línea (créelo en la propuesta)"],
 ];
 
 /** Reemplaza {{variable}} por su valor; las que no tienen dato quedan como [variable] para completarlas a mano. */
