@@ -217,7 +217,9 @@ Para cambiar la clave de Resend: `select vault.update_secret((select id from vau
 
 ### 5. WhatsApp (avisos y conversaciones con clientes)
 
-El CRM usa la **WhatsApp Cloud API de Meta** directamente (sin intermediarios). Con ella:
+El CRM se conecta a WhatsApp de dos maneras (se elige en **WhatsApp › Conexión › Proveedor**): por
+**[Zernio](https://zernio.com)**, que conecta la cuenta de WhatsApp Business de Meta sin crear una app de desarrollador,
+o por la **WhatsApp Cloud API de Meta** directamente. Todo lo demás funciona igual con las dos:
 
 - **Avisos al equipo:** cada aviso que llega por correo (solicitud web nueva, propuesta por aprobar, cliente que
   escribió…) también llega por WhatsApp a quien lo active en **Configuración › Mi perfil**.
@@ -243,7 +245,25 @@ de 30.000 pesos al mes. Supabase y Cloudflare no cobran nada adicional. Tarifas 
 **Límite al empezar:** una cuenta nueva puede escribir primero a 250 números distintos al día; al verificar el negocio
 sube a 2.000. Las respuestas dentro de las 24 horas no cuentan.
 
-#### Pasos (una sola vez, unos 60 minutos más la espera de aprobaciones)
+#### Con Zernio (unos 15 minutos si ya tiene la cuenta y el número)
+
+Zernio no le suma nada a lo que cobra Meta por mensaje e incluye 10.000 mensajes salientes al mes (luego US$1 por cada
+10.000); revise en su cuenta el valor del complemento *Inbox*, que es el que habilita WhatsApp.
+
+1. **Cuenta de WhatsApp en Zernio.** Conecte o compre el número en Zernio (sirve el número de prueba). Copie el
+   **accountId** de esa cuenta de WhatsApp.
+2. **Clave de API.** En Zernio › **Settings › API Keys** cree una clave y cópiela.
+3. **En el CRM, WhatsApp › Conexión** (administrador): Proveedor **Zernio**, pegue el accountId y **Guardar**; pegue la
+   clave de API y **Guardar** (queda cifrada en el Vault). Pulse **Mostrar secreto de firma** y cópielo.
+4. **Webhook en Zernio.** En Zernio › **Webhooks** › crear: URL `https://<su-crm>/api/zernio` (en el CRM está con su
+   botón Copiar), eventos `message.received`, `message.delivered`, `message.read` y `message.failed`, y como
+   *secret* el del paso 3. Puede usar **Send test** para ver en el CRM «Zernio ya entregó eventos».
+5. **Plantillas.** Créelas en Zernio (WhatsApp › Templates) con el mismo nombre, idioma y texto que muestra el CRM en
+   **WhatsApp › Plantillas**, y actívelas en el CRM cuando Meta las apruebe.
+6. **Encender y probar.** Igual que el paso 12 de abajo. Con un **número de prueba**, Meta solo deja escribir a los
+   números que agregó como destinatarios de prueba (hasta 5) y solo con plantillas aprobadas.
+
+#### Con Meta directo (unos 60 minutos más la espera de aprobaciones)
 
 1. **Número.** Consiga un celular para el CRM que **no** tenga WhatsApp instalado (una SIM prepago sirve). Debe
    poder recibir un SMS o una llamada para el código. Ese será el número de WhatsApp de PAIH.
@@ -281,8 +301,8 @@ sube a 2.000. Las respuestas dentro de las 24 horas no cuentan.
     WhatsApp…». En **WhatsApp › Conexión con Meta** encienda WhatsApp y pulse **Enviarme un mensaje de prueba**.
     Escríbale algo al número de PAIH desde su celular: debe aparecer en **Conversaciones**.
 
-Nada de esto pide variables nuevas en Cloudflare: `/api/whatsapp` usa las que ya tiene y la base comprueba la firma
-de Meta con el secreto de la app. Los mensajes salen cada minuto con la tarea `paih-whatsapp` (Integrations › Cron),
+Nada de esto pide variables nuevas en Cloudflare: `/api/whatsapp` (Meta) y `/api/zernio` usan las que ya tiene y la base
+comprueba la firma con el secreto guardado en el Vault. Los mensajes salen cada minuto con la tarea `paih-whatsapp` (Integrations › Cron),
 igual que los correos.
 
 ### 6. Conectar Power BI (opcional)
@@ -444,6 +464,6 @@ src/
   components/   formularios, lista de tareas, acciones de propuesta, piezas de interfaz
   lib/          cliente de Supabase, sesión y roles, tipos, formatos y etapas
 public/cotizador/   cotizador PAIH con el puente al CRM
-functions/api/      servidor de Cloudflare: recibe el formulario de contacto y el webhook de WhatsApp
+functions/api/      servidor de Cloudflare: recibe el formulario de contacto y los webhooks de WhatsApp (Meta y Zernio)
 supabase/           migración SQL y pruebas
 ```

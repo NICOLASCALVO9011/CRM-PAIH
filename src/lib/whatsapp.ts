@@ -54,6 +54,10 @@ export interface Conversacion {
 
 export interface EstadoWhatsApp {
   activo: boolean;
+  proveedor?: "meta" | "zernio";
+  zernio_cuenta?: boolean;
+  zernio_api_key?: boolean;
+  zernio_secreto?: boolean;
   numero_id: boolean;
   token: boolean;
   app_secret: boolean;

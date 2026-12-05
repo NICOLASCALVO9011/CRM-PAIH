@@ -226,5 +226,74 @@ do $$ begin
   if not exists (select 1 from auditoria where tabla = 'contactos' and cambios ? 'whatsapp_autoriza') then raise exception 'FALLA: autorización sin auditoría'; end if;
   raise notice 'OK: auditoría sin claves';
 end $$;
+
+-- 9. Zernio como proveedor
+create or replace function pg_temp.zevento(p_evento text, p_msg jsonb) returns text language sql as $$
+  select jsonb_build_object('id', 'evt_' || md5(p_msg::text || p_evento), 'event', p_evento, 'message', p_msg,
+    'conversation', jsonb_build_object('id', p_msg ->> 'conversationId'), 'account', jsonb_build_object('accountId', 'acc1'),
+    'timestamp', now())::text $$;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select whatsapp_guardar_clave('zernio_api_key', 'sk_zernio_clave_de_prueba_1234567890');
+create temp table t_zs as select zernio_secreto_webhook() as tok;
+grant all on t_zs to anon, authenticated;
+create or replace function pg_temp.zfirma(p text) returns text language sql as $$
+  select encode(extensions.hmac(convert_to(p, 'UTF8'), convert_to((select tok from t_zs), 'UTF8'), 'sha256'), 'hex') $$;
+grant execute on all functions in schema pg_temp to anon, authenticated;
+update configuracion set whatsapp_proveedor = 'zernio', zernio_cuenta_id = '66b2e19d8c3f5a7e9d0b1c2d', whatsapp_activo = true where id = 1;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+select whatsapp_enviar_plantilla((select id from whatsapp_plantillas where nombre = 'seguimiento_propuesta'),
+  array['Wendy', 'Juan', 'PAIH-2026-0001', 'Clínica WhatsApp'], (select ct from t_ids), (select op from t_ids));
+reset role;
+do $$
+declare e record;
+begin
+  select * into e from net.enviados order by id desc limit 1;
+  if e.url <> 'https://zernio.com/api/v1/inbox/conversations' or e.headers ->> 'Authorization' <> 'Bearer sk_zernio_clave_de_prueba_1234567890'
+     or e.body ->> 'participantId' <> '573157770001' or e.body ->> 'templateName' <> 'seguimiento_propuesta'
+     or e.body ->> 'accountId' <> '66b2e19d8c3f5a7e9d0b1c2d' or e.body -> 'templateParams' ->> 2 <> 'PAIH-2026-0001' then
+    raise exception 'FALLA: envío por Zernio %', e;
+  end if;
+  insert into net._http_response (id, status_code, content) values (e.id, 201, '{"success":true,"data":{"conversationId":"conv_1","messageId":"zmsg_1","participantId":"573157770001"}}');
+  perform procesar_whatsapp();
+  if (select estado || wa_id || conversacion_ext from whatsapp_mensajes where request_id = e.id) <> 'enviadozmsg_1conv_1' then raise exception 'FALLA: respuesta de Zernio'; end if;
+  raise notice 'OK: plantilla por Zernio con su clave del Vault';
+end $$;
+set role anon;
+set request.jwt.claim.sub = '';
+do $$ begin
+  if registrar_zernio_webhook(pg_temp.zevento('message.read', '{"id":"zmsg_1","platform":"whatsapp"}'), 'abc') <> -1 then raise exception 'FALLA: firma Zernio'; end if;
+end $$;
+select registrar_zernio_webhook(pg_temp.zevento('message.read', '{"id":"zmsg_1","platform":"whatsapp"}'),
+                                pg_temp.zfirma(pg_temp.zevento('message.read', '{"id":"zmsg_1","platform":"whatsapp"}')));
+create temp table t_zin as select pg_temp.zevento('message.received', jsonb_build_object('id', 'zin_1', 'platformMessageId', 'wamid.Z1',
+  'conversationId', 'conv_1', 'platform', 'whatsapp', 'direction', 'incoming', 'text', 'Recibida, la reviso con finanzas',
+  'attachments', '[]'::jsonb, 'sender', jsonb_build_object('id', 's1', 'name', 'Wendy', 'phoneNumber', '+573157770001'))) as cuerpo;
+grant all on t_zin to anon;
+select registrar_zernio_webhook((select cuerpo from t_zin), pg_temp.zfirma((select cuerpo from t_zin)));
+reset role;
+do $$ begin
+  if (select estado from whatsapp_mensajes where wa_id = 'zmsg_1') <> 'leido' then raise exception 'FALLA: estado Zernio'; end if;
+  if not exists (select 1 from whatsapp_mensajes where wa_id = 'wamid.Z1' and conversacion_ext = 'conv_1'
+                 and contacto_id = (select ct from t_ids) and texto = 'Recibida, la reviso con finanzas') then
+    raise exception 'FALLA: entrante Zernio';
+  end if;
+end $$;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+select whatsapp_responder('573157770001', 'Gracias Wendy, quedo atento.');
+reset role;
+do $$
+declare e record;
+begin
+  select * into e from net.enviados order by id desc limit 1;
+  if e.url <> 'https://zernio.com/api/v1/inbox/conversations/conv_1/messages' or e.body ->> 'message' <> 'Gracias Wendy, quedo atento.' then
+    raise exception 'FALLA: respuesta por Zernio %', e;
+  end if;
+  insert into net._http_response (id, status_code, content) values (e.id, 401, '{"error":"Unauthorized"}');
+  perform procesar_whatsapp();
+  if (select error from whatsapp_mensajes where request_id = e.id) <> 'Zernio: Unauthorized' then raise exception 'FALLA: error Zernio'; end if;
+  raise notice 'OK: Zernio recibe, responde en la conversación y explica errores';
+end $$;
 set request.jwt.claim.sub = '';
 \echo WHATSAPP OK

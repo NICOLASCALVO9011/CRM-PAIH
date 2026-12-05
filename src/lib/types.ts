@@ -244,6 +244,8 @@ export interface Configuracion {
   whatsapp_cuenta_id?: string;
   whatsapp_numero_visible?: string;
   whatsapp_version?: string;
+  whatsapp_proveedor?: "meta" | "zernio";
+  zernio_cuenta_id?: string;
 }
 
 export interface Aviso {

@@ -8,6 +8,8 @@
 --     recibir WhatsApp. Cuando el cliente responde, se conversa con texto libre durante 24 horas.
 --  3. Mensajes que llegan: Meta los entrega en /api/whatsapp (Cloudflare), que los pasa a la base con su
 --     firma. Se guardan en la conversación, se ligan al contacto por su número y avisan al responsable.
+--  Proveedor: Meta directo (Cloud API) o Zernio (zernio.com, que conecta el mismo WhatsApp Business de Meta y
+--     cobra aparte de Meta). Se elige en WhatsApp › Conexión; el resto del CRM funciona igual con los dos.
 --  4. Claves: el token de Meta, el secreto de la app y el token de verificación se guardan en el Vault de
 --     Supabase desde la pantalla WhatsApp › Conexión (solo el administrador). Nunca vuelven a la página,
 --     nunca van en el código y nadie las puede leer por la API.
@@ -75,11 +77,14 @@ alter table public.configuracion
   add column if not exists whatsapp_numero_id text not null default '',
   add column if not exists whatsapp_cuenta_id text not null default '',
   add column if not exists whatsapp_numero_visible text not null default '',
-  add column if not exists whatsapp_version text not null default 'v26.0';
+  add column if not exists whatsapp_version text not null default 'v26.0',
+  add column if not exists whatsapp_proveedor text not null default 'meta',
+  add column if not exists zernio_cuenta_id text not null default '';
 alter table public.configuracion drop constraint if exists configuracion_whatsapp;
 alter table public.configuracion add constraint configuracion_whatsapp check (
   whatsapp_numero_id ~ '^[0-9]{0,30}$' and whatsapp_cuenta_id ~ '^[0-9]{0,30}$'
   and length(whatsapp_numero_visible) <= 30 and whatsapp_version ~ '^v[0-9]{2}\.0$'
+  and whatsapp_proveedor in ('meta', 'zernio') and zernio_cuenta_id ~ '^[A-Za-z0-9_-]{0,64}$'
 ) not valid;
 
 -- Cada persona del equipo decide si recibe sus avisos por WhatsApp y a qué número.
@@ -249,6 +254,7 @@ create table if not exists public.whatsapp_mensajes (
   estado text not null default 'pendiente'
     check (estado in ('pendiente', 'enviando', 'enviado', 'entregado', 'leido', 'error', 'recibido')),
   wa_id text unique,
+  conversacion_ext text,
   request_id bigint,
   intentos integer not null default 0,
   error text not null default '',
@@ -346,7 +352,7 @@ begin
   if public.mi_rol() is distinct from 'admin' or not public.es_miembro() then
     raise exception 'Solo el administrador guarda las claves de WhatsApp.' using errcode = '42501';
   end if;
-  if p_nombre not in ('whatsapp_token', 'whatsapp_app_secret', 'whatsapp_verify_token') then
+  if p_nombre not in ('whatsapp_token', 'whatsapp_app_secret', 'whatsapp_verify_token', 'zernio_api_key', 'zernio_webhook_secret') then
     raise exception 'Clave desconocida' using errcode = '22023';
   end if;
   if length(v_valor) < 16 or length(v_valor) > 1000 or v_valor ~ '\s' then
@@ -385,6 +391,25 @@ end $$;
 revoke execute on function public.whatsapp_token_verificacion(boolean) from public, anon;
 grant execute on function public.whatsapp_token_verificacion(boolean) to authenticated;
 
+-- Secreto de firma del webhook de Zernio: lo crea el CRM y el administrador lo pega en Zernio.
+create or replace function public.zernio_secreto_webhook(p_nuevo boolean default false)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  v_tok text;
+begin
+  if public.mi_rol() is distinct from 'admin' or not public.es_miembro() then
+    raise exception 'Solo el administrador ve el secreto del webhook.' using errcode = '42501';
+  end if;
+  v_tok := public.whatsapp_secreto('zernio_webhook_secret');
+  if v_tok is null or p_nuevo then
+    v_tok := 'paih_' || encode(extensions.gen_random_bytes(24), 'hex');
+    perform public.whatsapp_guardar_clave('zernio_webhook_secret', v_tok);
+  end if;
+  return v_tok;
+end $$;
+revoke execute on function public.zernio_secreto_webhook(boolean) from public, anon;
+grant execute on function public.zernio_secreto_webhook(boolean) to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- 7. Envío (cola que procesa la base con pg_net, como los correos)
 -- ---------------------------------------------------------------------------
@@ -403,7 +428,8 @@ begin
     begin v_json := r.content::jsonb; exception when others then v_json := null; end;
     if r.status_code between 200 and 299 then
       update public.whatsapp_mensajes set estado = 'enviado', enviado_en = now(), error = '', actualizado_en = now(),
-        wa_id = coalesce(v_json -> 'messages' -> 0 ->> 'id', wa_id)
+        wa_id = coalesce(v_json -> 'messages' -> 0 ->> 'id', v_json -> 'data' ->> 'messageId', wa_id),
+        conversacion_ext = coalesce(v_json -> 'data' ->> 'conversationId', conversacion_ext)
       where id = r.id;
     else
       update public.whatsapp_mensajes set
@@ -428,6 +454,9 @@ declare
   v_msg text := coalesce(p -> 'error' -> 'error_data' ->> 'details', p -> 'error' ->> 'message', p -> 0 ->> 'title', '');
 begin
   if p is null then return null; end if;
+  -- Zernio: {"error": "texto"} o {"error": {"message": "…"}}.
+  if jsonb_typeof(p -> 'error') = 'string' then return 'Zernio: ' || (p ->> 'error'); end if;
+  if v_cod is null and p -> 'error' ? 'message' then return 'Zernio: ' || (p -> 'error' ->> 'message'); end if;
   if p ? 'code' then v_cod := p ->> 'code'; v_msg := coalesce(p -> 'error_data' ->> 'details', p ->> 'title', p ->> 'message', ''); end if;
   return case v_cod
     when '190' then 'El token de Meta venció o no es válido. El administrador debe pegar uno nuevo en WhatsApp › Conexión.'
@@ -450,16 +479,22 @@ create or replace function public.procesar_whatsapp()
 returns integer language plpgsql security definer set search_path = public as $$
 declare
   v_conf public.configuracion;
+  v_zernio boolean;
   v_token text;
   v_m public.whatsapp_mensajes;
+  v_conv text;
+  v_url text;
   v_body jsonb;
   v_req bigint;
   v_n integer := 0;
 begin
   perform public.whatsapp_revisar_respuestas();
   select * into v_conf from public.configuracion where id = 1;
-  v_token := public.whatsapp_secreto('whatsapp_token');
-  if not coalesce(v_conf.whatsapp_activo, false) or v_token is null or coalesce(v_conf.whatsapp_numero_id, '') = '' then
+  v_zernio := coalesce(v_conf.whatsapp_proveedor, 'meta') = 'zernio';
+  v_token := public.whatsapp_secreto(case when v_zernio then 'zernio_api_key' else 'whatsapp_token' end);
+  if not coalesce(v_conf.whatsapp_activo, false) or v_token is null
+     or (v_zernio and coalesce(v_conf.zernio_cuenta_id, '') = '')
+     or (not v_zernio and coalesce(v_conf.whatsapp_numero_id, '') = '') then
     return 0;
   end if;
   update public.whatsapp_mensajes set estado = 'error', error = 'Vencido sin enviar', actualizado_en = now()
@@ -467,19 +502,39 @@ begin
 
   for v_m in select * from public.whatsapp_mensajes where estado = 'pendiente' and direccion = 'saliente'
              order by creado_en limit 30 for update skip locked loop
-    if v_m.tipo = 'texto' then
-      v_body := jsonb_build_object('messaging_product', 'whatsapp', 'recipient_type', 'individual', 'to', v_m.telefono,
-                                   'type', 'text', 'text', jsonb_build_object('body', v_m.texto, 'preview_url', false));
+    if v_zernio then
+      if v_m.tipo = 'texto' then
+        -- Zernio responde dentro de la conversación que abrió el cliente.
+        select conversacion_ext into v_conv from public.whatsapp_mensajes
+        where telefono = v_m.telefono and conversacion_ext is not null order by creado_en desc limit 1;
+        if v_conv is null then
+          update public.whatsapp_mensajes set estado = 'error', error = 'Zernio aún no informó la conversación de este número. Envíe una plantilla.', actualizado_en = now()
+          where id = v_m.id;
+          continue;
+        end if;
+        v_url := 'https://zernio.com/api/v1/inbox/conversations/' || v_conv || '/messages';
+        v_body := jsonb_build_object('accountId', v_conf.zernio_cuenta_id, 'message', v_m.texto);
+      else
+        v_url := 'https://zernio.com/api/v1/inbox/conversations';
+        v_body := jsonb_build_object('accountId', v_conf.zernio_cuenta_id, 'participantId', v_m.telefono,
+                                     'templateName', v_m.plantilla, 'templateLanguage', v_m.idioma, 'templateParams', v_m.parametros);
+      end if;
     else
-      v_body := jsonb_build_object('messaging_product', 'whatsapp', 'to', v_m.telefono, 'type', 'template',
-        'template', jsonb_build_object('name', v_m.plantilla, 'language', jsonb_build_object('code', v_m.idioma),
-          'components', case when jsonb_array_length(v_m.parametros) = 0 then '[]'::jsonb else jsonb_build_array(jsonb_build_object(
-            'type', 'body', 'parameters',
-            (select jsonb_agg(jsonb_build_object('type', 'text', 'text', p) order by o) from jsonb_array_elements_text(v_m.parametros) with ordinality x(p, o))
-          )) end));
+      v_url := 'https://graph.facebook.com/' || v_conf.whatsapp_version || '/' || v_conf.whatsapp_numero_id || '/messages';
+      if v_m.tipo = 'texto' then
+        v_body := jsonb_build_object('messaging_product', 'whatsapp', 'recipient_type', 'individual', 'to', v_m.telefono,
+                                     'type', 'text', 'text', jsonb_build_object('body', v_m.texto, 'preview_url', false));
+      else
+        v_body := jsonb_build_object('messaging_product', 'whatsapp', 'to', v_m.telefono, 'type', 'template',
+          'template', jsonb_build_object('name', v_m.plantilla, 'language', jsonb_build_object('code', v_m.idioma),
+            'components', case when jsonb_array_length(v_m.parametros) = 0 then '[]'::jsonb else jsonb_build_array(jsonb_build_object(
+              'type', 'body', 'parameters',
+              (select jsonb_agg(jsonb_build_object('type', 'text', 'text', p) order by o) from jsonb_array_elements_text(v_m.parametros) with ordinality x(p, o))
+            )) end));
+      end if;
     end if;
     v_req := net.http_post(
-      url := 'https://graph.facebook.com/' || v_conf.whatsapp_version || '/' || v_conf.whatsapp_numero_id || '/messages',
+      url := v_url,
       body := v_body,
       headers := jsonb_build_object('Authorization', 'Bearer ' || v_token, 'Content-Type', 'application/json'),
       timeout_milliseconds := 15000);
@@ -785,19 +840,9 @@ grant execute on function public.whatsapp_verificar_suscripcion(text) to anon;
 create or replace function public.whatsapp_guardar_entrante(p_msg jsonb, p_nombre text)
 returns void language plpgsql security definer set search_path = public as $$
 declare
-  v_tel text := regexp_replace(coalesce(p_msg ->> 'from', ''), '[^0-9]', '', 'g');
   v_tipo text := coalesce(p_msg ->> 'type', '');
   v_texto text;
-  v_ct public.contactos;
-  v_ent public.entidades;
-  v_op public.oportunidades;
-  v_resp uuid;
-  v_equipo boolean;
-  v_reciente boolean;
-  v_quien text;
 begin
-  if v_tel !~ '^[1-9][0-9]{7,14}$' or coalesce(p_msg ->> 'id', '') = '' then return; end if;
-  if exists (select 1 from public.whatsapp_mensajes where wa_id = p_msg ->> 'id') then return; end if;
   v_texto := case v_tipo
     when 'text' then p_msg -> 'text' ->> 'body'
     when 'button' then p_msg -> 'button' ->> 'text'
@@ -812,7 +857,26 @@ begin
     when 'reaction' then '[Reacción ' || coalesce(p_msg -> 'reaction' ->> 'emoji', '') || ']'
     else '[Mensaje de tipo ' || v_tipo || ']'
   end;
-  v_texto := left(trim(coalesce(v_texto, '')), 4096);
+  perform public.whatsapp_registrar_entrante(p_msg ->> 'from', p_msg ->> 'id', v_texto, p_nombre, null);
+end $$;
+revoke execute on function public.whatsapp_guardar_entrante(jsonb, text) from public, anon, authenticated;
+
+-- Guarda un mensaje entrante (de Meta o de Zernio) ya convertido a texto.
+create or replace function public.whatsapp_registrar_entrante(p_tel text, p_id text, p_texto text, p_nombre text, p_conv text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_tel text := regexp_replace(coalesce(p_tel, ''), '[^0-9]', '', 'g');
+  v_texto text := left(trim(coalesce(p_texto, '')), 4096);
+  v_ct public.contactos;
+  v_ent public.entidades;
+  v_op public.oportunidades;
+  v_resp uuid;
+  v_equipo boolean;
+  v_reciente boolean;
+  v_quien text;
+begin
+  if v_tel !~ '^[1-9][0-9]{7,14}$' or coalesce(p_id, '') = '' then return; end if;
+  if exists (select 1 from public.whatsapp_mensajes where wa_id = p_id) then return; end if;
 
   -- ¿Es alguien del equipo respondiendo a un aviso? Se guarda sin avisar a nadie.
   v_equipo := exists (select 1 from public.perfiles where whatsapp = v_tel and activo);
@@ -831,9 +895,9 @@ begin
                         and creado_en > now() - interval '15 minutes');
 
   insert into public.whatsapp_mensajes (direccion, tipo, telefono, nombre_remitente, contacto_id, entidad_id, oportunidad_id,
-                                        responsable_id, texto, estado, wa_id, leido_en)
+                                        responsable_id, texto, estado, wa_id, conversacion_ext, leido_en)
   values ('entrante', 'entrante', v_tel, left(coalesce(p_nombre, ''), 150), v_ct.id, v_ent.id, v_op.id, v_resp, v_texto, 'recibido',
-          p_msg ->> 'id', case when v_equipo then now() end);
+          p_id, nullif(p_conv, ''), case when v_equipo then now() end);
 
   -- Aviso al responsable (uno cada 15 minutos por conversación, para no llenar el correo).
   if not v_equipo and not v_reciente and v_resp is not null then
@@ -843,7 +907,7 @@ begin
       || 'Responda desde el CRM, en la sección WhatsApp. Tiene 24 horas para contestar con texto libre.');
   end if;
 end $$;
-revoke execute on function public.whatsapp_guardar_entrante(jsonb, text) from public, anon, authenticated;
+revoke execute on function public.whatsapp_registrar_entrante(text, text, text, text, text) from public, anon, authenticated;
 
 -- Estados de lo que enviamos: enviado → entregado → leído (o error). Nunca retrocede.
 create or replace function public.whatsapp_guardar_estado(p_st jsonb)
@@ -909,6 +973,60 @@ end $$;
 revoke execute on function public.registrar_whatsapp_webhook(text, text) from public, authenticated;
 grant execute on function public.registrar_whatsapp_webhook(text, text) to anon;
 
+-- Webhook de Zernio. Lo llama /api/zernio con el cuerpo exacto y la cabecera X-Zernio-Signature
+-- (HMAC-SHA256 en hexadecimal con el secreto que el CRM generó y que se pegó en Zernio). -1 si la firma no sirve.
+create or replace function public.registrar_zernio_webhook(p_cuerpo text, p_firma text)
+returns integer language plpgsql security definer set search_path = public as $$
+declare
+  v_secreto text := public.whatsapp_secreto('zernio_webhook_secret');
+  v_firma text := lower(regexp_replace(coalesce(p_firma, ''), '^sha256=', ''));
+  v_json jsonb;
+  v_evento text;
+  v_m jsonb;
+  v_texto text;
+  v_est text;
+begin
+  if v_secreto is null or p_cuerpo is null or length(p_cuerpo) > 1000000 then
+    raise exception 'No autorizado' using errcode = '42501';
+  end if;
+  if v_firma is distinct from encode(extensions.hmac(convert_to(p_cuerpo, 'UTF8'), convert_to(v_secreto, 'UTF8'), 'sha256'), 'hex') then
+    update public.whatsapp_estado set webhooks_rechazados = webhooks_rechazados + 1, ultimo_rechazo = now() where id = 1;
+    return -1;
+  end if;
+  begin v_json := p_cuerpo::jsonb; exception when others then raise exception 'Cuerpo no válido' using errcode = '22023'; end;
+  update public.whatsapp_estado set ultimo_webhook = now() where id = 1;
+  perform public.whatsapp_revisar_respuestas();
+  v_evento := v_json ->> 'event';
+  v_m := v_json -> 'message';
+  if v_m is null or coalesce(v_m ->> 'platform', 'whatsapp') <> 'whatsapp' then return 0; end if;
+
+  if v_evento = 'message.received' then
+    if lower(coalesce(v_m ->> 'direction', 'incoming')) in ('outgoing', 'outbound') then return 0; end if;
+    v_texto := nullif(trim(coalesce(v_m ->> 'text', '')), '');
+    if v_texto is null then
+      v_texto := coalesce('[' || initcap((v_m -> 'attachments' -> 0 ->> 'type')) || ']', '[Mensaje sin texto]');
+    end if;
+    perform public.whatsapp_registrar_entrante(
+      coalesce(v_m -> 'sender' ->> 'phoneNumber', v_m -> 'sender' ->> 'id'),
+      coalesce(v_m ->> 'platformMessageId', v_m ->> 'id'),
+      v_texto,
+      v_m -> 'sender' ->> 'name',
+      coalesce(v_m ->> 'conversationId', v_json -> 'conversation' ->> 'id'));
+    return 1;
+  end if;
+
+  v_est := case v_evento when 'message.delivered' then 'delivered' when 'message.read' then 'read'
+                         when 'message.failed' then 'failed' end;
+  if v_est is null then return 0; end if;
+  -- Zernio puede identificar el mensaje por su propio id o por el de WhatsApp: se prueban los dos.
+  perform public.whatsapp_guardar_estado(jsonb_build_object('id', x, 'status', v_est,
+            'errors', jsonb_build_array(jsonb_build_object('title', coalesce(v_json -> 'error' ->> 'message', v_json ->> 'error')))))
+  from unnest(array[v_m ->> 'id', v_m ->> 'platformMessageId']) x where x is not null;
+  return 1;
+end $$;
+revoke execute on function public.registrar_zernio_webhook(text, text) from public, authenticated;
+grant execute on function public.registrar_zernio_webhook(text, text) to anon;
+
 -- ---------------------------------------------------------------------------
 -- 10. Diagnóstico para la pantalla WhatsApp › Conexión
 -- ---------------------------------------------------------------------------
@@ -927,6 +1045,10 @@ begin
   end if;
   return jsonb_build_object(
     'activo', v_conf.whatsapp_activo,
+    'proveedor', v_conf.whatsapp_proveedor,
+    'zernio_cuenta', v_conf.zernio_cuenta_id <> '',
+    'zernio_api_key', public.whatsapp_secreto('zernio_api_key') is not null,
+    'zernio_secreto', public.whatsapp_secreto('zernio_webhook_secret') is not null,
     'numero_id', v_conf.whatsapp_numero_id <> '',
     'token', public.whatsapp_secreto('whatsapp_token') is not null,
     'app_secret', public.whatsapp_secreto('whatsapp_app_secret') is not null,

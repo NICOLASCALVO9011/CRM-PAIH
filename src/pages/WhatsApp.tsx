@@ -370,13 +370,13 @@ function Conexion() {
   const est = useQuery(() => supabase.rpc("estado_whatsapp"), []);
   const conf = useQuery(() => supabase.from("configuracion").select("*").eq("id", 1).single(), []);
   const [c, setC] = useState<Configuracion | null>(null);
-  const [token, setToken] = useState("");
-  const [secreto, setSecreto] = useState("");
+  const [claves, setClaves] = useState<Record<string, string>>({});
   const [verificacion, setVerificacion] = useState("");
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const e = est.data as EstadoWhatsApp | null;
-  const webhook = `${window.location.origin}/api/whatsapp`;
+  const zernio = (c?.whatsapp_proveedor ?? "meta") === "zernio";
+  const webhook = `${window.location.origin}/api/${zernio ? "zernio" : "whatsapp"}`;
 
   useEffect(() => {
     if (conf.data) setC(conf.data as Configuracion);
@@ -386,21 +386,21 @@ function Conexion() {
   const guardarConf = async (cambios: Partial<Configuracion>) => {
     setMsg(""); setError("");
     const { error } = await supabase.from("configuracion").update(cambios).eq("id", 1);
-    if (error) return setError(/configuracion_whatsapp/.test(error.message) ? "Los identificadores de Meta son solo números." : errorText(error));
+    if (error) return setError(/configuracion_whatsapp/.test(error.message) ? "Revise los identificadores: los de Meta son solo números y el de Zernio, letras y números." : errorText(error));
     setMsg("Guardado.");
     recargar();
   };
-  const guardarClave = async (nombreClave: string, valor: string, limpiar: () => void) => {
+  const guardarClave = async (nombreClave: string) => {
     setMsg(""); setError("");
-    const { error } = await supabase.rpc("whatsapp_guardar_clave", { p_nombre: nombreClave, p_valor: valor });
+    const { error } = await supabase.rpc("whatsapp_guardar_clave", { p_nombre: nombreClave, p_valor: claves[nombreClave] ?? "" });
     if (error) return setError(errorText(error));
-    limpiar();
+    setClaves((x) => ({ ...x, [nombreClave]: "" }));
     setMsg("Clave guardada en el Vault de Supabase. No se vuelve a mostrar.");
     est.reload();
   };
-  const verToken = async (nuevo: boolean) => {
-    if (nuevo && !window.confirm("Si cambia el token, debe pegar el nuevo en Meta. ¿Continuar?")) return;
-    const { data, error } = await supabase.rpc("whatsapp_token_verificacion", { p_nuevo: nuevo });
+  const verSecreto = async (nuevo: boolean) => {
+    if (nuevo && !window.confirm(`Si lo cambia, debe pegar el nuevo en ${zernio ? "Zernio" : "Meta"}. ¿Continuar?`)) return;
+    const { data, error } = await supabase.rpc(zernio ? "zernio_secreto_webhook" : "whatsapp_token_verificacion", { p_nuevo: nuevo });
     if (error) return setError(errorText(error));
     setVerificacion(String(data));
     est.reload();
@@ -415,12 +415,22 @@ function Conexion() {
   const enviarAhora = async () => {
     const { data, error } = await supabase.rpc("procesar_whatsapp_ahora");
     if (error) return setError(errorText(error));
-    setMsg(`${data ?? 0} mensajes enviados a Meta.`);
+    setMsg(`${data ?? 0} mensajes enviados.`);
     est.reload();
   };
   const copiar = (t: string) => navigator.clipboard.writeText(t).then(() => setMsg("Copiado."), () => setMsg(t));
 
   const Paso = ({ ok, children }: { ok: boolean; children: ReactNode }) => <li className={ok ? "hecho" : ""}>{ok ? "✓ " : "○ "}{children}</li>;
+  // Se llama como función (no como <Clave />) para que el campo no pierda el foco al escribir.
+  const clave = (id: string, titulo: string, guardada: boolean, ph: string) => (
+    <label key={id}>{titulo}
+      <div className="row">
+        <input type="password" autoComplete="off" value={claves[id] ?? ""} onChange={(ev) => setClaves((x) => ({ ...x, [id]: ev.target.value }))}
+          placeholder={guardada ? "Guardada · pegue una nueva para cambiarla" : ph} className="grow" />
+        <button type="button" onClick={() => guardarClave(id)} disabled={!claves[id]}>Guardar</button>
+      </div>
+    </label>
+  );
 
   return (
     <div className="grid2">
@@ -429,11 +439,22 @@ function Conexion() {
           <ErrorBox error={est.error} reintentar={est.reload} />
           {e && (
             <ul className="wa-checklist">
-              <Paso ok={e.numero_id}>Identificador del número de WhatsApp</Paso>
-              <Paso ok={e.token}>Token de acceso de Meta (en el Vault)</Paso>
-              <Paso ok={e.app_secret}>Secreto de la app (en el Vault, para comprobar la firma de Meta)</Paso>
-              <Paso ok={e.verify_token}>Token de verificación del webhook</Paso>
-              <Paso ok={!!e.ultimo_webhook}>Meta ya entregó mensajes al CRM{e.ultimo_webhook ? ` (último: ${fechaHora(e.ultimo_webhook)})` : ""}</Paso>
+              {zernio ? (
+                <>
+                  <Paso ok={!!e.zernio_cuenta}>Identificador de la cuenta de WhatsApp en Zernio</Paso>
+                  <Paso ok={!!e.zernio_api_key}>Clave de API de Zernio (en el Vault)</Paso>
+                  <Paso ok={!!e.zernio_secreto}>Secreto de firma del webhook</Paso>
+                  <Paso ok={!!e.ultimo_webhook}>Zernio ya entregó eventos al CRM{e.ultimo_webhook ? ` (último: ${fechaHora(e.ultimo_webhook)})` : ""}</Paso>
+                </>
+              ) : (
+                <>
+                  <Paso ok={e.numero_id}>Identificador del número de WhatsApp</Paso>
+                  <Paso ok={e.token}>Token de acceso de Meta (en el Vault)</Paso>
+                  <Paso ok={e.app_secret}>Secreto de la app (en el Vault, para comprobar la firma de Meta)</Paso>
+                  <Paso ok={e.verify_token}>Token de verificación del webhook</Paso>
+                  <Paso ok={!!e.ultimo_webhook}>Meta ya entregó mensajes al CRM{e.ultimo_webhook ? ` (último: ${fechaHora(e.ultimo_webhook)})` : ""}</Paso>
+                </>
+              )}
               <Paso ok={e.tarea_programada}>Envío automático cada minuto (pg_cron)</Paso>
               <Paso ok={e.plantilla_avisos}>Plantilla de avisos al equipo activa</Paso>
               <Paso ok={e.plantillas_clientes > 0}>{e.plantillas_clientes} plantillas para clientes activas</Paso>
@@ -441,7 +462,7 @@ function Conexion() {
             </ul>
           )}
           {e && e.webhooks_rechazados > 0 && (
-            <p className="warnbox">Se rechazaron {e.webhooks_rechazados} entregas con firma no válida (última: {fechaHora(e.ultimo_rechazo)}). Si fue Meta, revise que el secreto de la app sea el correcto.</p>
+            <p className="warnbox">Se rechazaron {e.webhooks_rechazados} entregas con firma no válida (última: {fechaHora(e.ultimo_rechazo)}). Revise que el secreto pegado en {zernio ? "Zernio" : "Meta"} sea el correcto.</p>
           )}
           {e?.ultimo_error && <p className="warnbox">Último error ({fechaHora(e.ultimo_error.en)}): {e.ultimo_error.error}</p>}
           {e && <p className="note">En cola: {e.pendientes} · Errores en 7 días: {e.errores_7d} · Personas con avisos por WhatsApp: {e.equipo_con_avisos}</p>}
@@ -459,77 +480,100 @@ function Conexion() {
           {msg && <div className="okbox">{msg}</div>}
         </Panel>
         {c && (
-          <Panel titulo="Datos del número (WhatsApp Manager › Configuración de la API)">
-            <div className="row">
-              <label className="grow">Identificador del número de teléfono
-                <input inputMode="numeric" value={c.whatsapp_numero_id ?? ""} onChange={(ev) => setC({ ...c, whatsapp_numero_id: ev.target.value.replace(/\D/g, "") })} placeholder="Phone number ID" />
-              </label>
-              <label className="grow">Identificador de la cuenta de WhatsApp Business
-                <input inputMode="numeric" value={c.whatsapp_cuenta_id ?? ""} onChange={(ev) => setC({ ...c, whatsapp_cuenta_id: ev.target.value.replace(/\D/g, "") })} placeholder="WhatsApp Business Account ID" />
-              </label>
-            </div>
-            <div className="row">
-              <label className="grow">Número visible (para mostrar)
-                <input value={c.whatsapp_numero_visible ?? ""} maxLength={30} onChange={(ev) => setC({ ...c, whatsapp_numero_visible: ev.target.value })} placeholder="+57 300 000 0000" />
-              </label>
-              <label>Versión de la API
-                <input value={c.whatsapp_version ?? "v26.0"} maxLength={6} onChange={(ev) => setC({ ...c, whatsapp_version: ev.target.value })} style={{ width: 90 }} />
-              </label>
-            </div>
-            <div className="actions">
-              <button type="button" className="primary" onClick={() => guardarConf({
-                whatsapp_numero_id: c.whatsapp_numero_id, whatsapp_cuenta_id: c.whatsapp_cuenta_id,
-                whatsapp_numero_visible: c.whatsapp_numero_visible, whatsapp_version: c.whatsapp_version,
-              })}>Guardar</button>
-            </div>
+          <Panel titulo="Cómo se conecta">
+            <label>Proveedor
+              <select value={c.whatsapp_proveedor ?? "meta"} onChange={(ev) => { setVerificacion(""); guardarConf({ whatsapp_proveedor: ev.target.value as "meta" | "zernio" }); }}>
+                <option value="zernio">Zernio (zernio.com)</option>
+                <option value="meta">Meta directo (WhatsApp Cloud API)</option>
+              </select>
+            </label>
+            {zernio ? (
+              <>
+                <label>Identificador de la cuenta de WhatsApp en Zernio (accountId)
+                  <input value={c.zernio_cuenta_id ?? ""} maxLength={64} onChange={(ev) => setC({ ...c, zernio_cuenta_id: ev.target.value.trim() })} placeholder="66b2e19d8c3f5a7e9d0b1c2d" />
+                </label>
+                <label>Número visible (para mostrar)
+                  <input value={c.whatsapp_numero_visible ?? ""} maxLength={30} onChange={(ev) => setC({ ...c, whatsapp_numero_visible: ev.target.value })} placeholder="+57 300 000 0000" />
+                </label>
+                <p className="note">El accountId aparece en Zernio en la cuenta de WhatsApp conectada (o en la respuesta de <code>GET /v1/accounts</code>).</p>
+                <div className="actions">
+                  <button type="button" className="primary" onClick={() => guardarConf({ zernio_cuenta_id: c.zernio_cuenta_id, whatsapp_numero_visible: c.whatsapp_numero_visible })}>Guardar</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="row">
+                  <label className="grow">Identificador del número de teléfono
+                    <input inputMode="numeric" value={c.whatsapp_numero_id ?? ""} onChange={(ev) => setC({ ...c, whatsapp_numero_id: ev.target.value.replace(/\D/g, "") })} placeholder="Phone number ID" />
+                  </label>
+                  <label className="grow">Identificador de la cuenta de WhatsApp Business
+                    <input inputMode="numeric" value={c.whatsapp_cuenta_id ?? ""} onChange={(ev) => setC({ ...c, whatsapp_cuenta_id: ev.target.value.replace(/\D/g, "") })} placeholder="WhatsApp Business Account ID" />
+                  </label>
+                </div>
+                <div className="row">
+                  <label className="grow">Número visible (para mostrar)
+                    <input value={c.whatsapp_numero_visible ?? ""} maxLength={30} onChange={(ev) => setC({ ...c, whatsapp_numero_visible: ev.target.value })} placeholder="+57 300 000 0000" />
+                  </label>
+                  <label>Versión de la API
+                    <input value={c.whatsapp_version ?? "v26.0"} maxLength={6} onChange={(ev) => setC({ ...c, whatsapp_version: ev.target.value })} style={{ width: 90 }} />
+                  </label>
+                </div>
+                <div className="actions">
+                  <button type="button" className="primary" onClick={() => guardarConf({
+                    whatsapp_numero_id: c.whatsapp_numero_id, whatsapp_cuenta_id: c.whatsapp_cuenta_id,
+                    whatsapp_numero_visible: c.whatsapp_numero_visible, whatsapp_version: c.whatsapp_version,
+                  })}>Guardar</button>
+                </div>
+              </>
+            )}
           </Panel>
         )}
       </div>
       <div className="stack">
         <Panel titulo="Claves (solo el administrador)" color="adm">
           {!esAdmin ? (
-            <p className="note">Las claves de Meta las guarda el administrador. Quedan cifradas en el Vault de Supabase y nadie las puede leer desde el CRM.</p>
+            <p className="note">Las claves las guarda el administrador. Quedan cifradas en el Vault de Supabase y nadie las puede leer desde el CRM.</p>
           ) : (
             <>
               <p className="note">Se guardan cifradas en el Vault de Supabase. Nunca se vuelven a mostrar ni quedan en el código. Para cambiarlas, pegue una nueva.</p>
-              <label>Token de acceso permanente (usuario del sistema)
-                <div className="row">
-                  <input type="password" autoComplete="off" value={token} onChange={(ev) => setToken(ev.target.value)} placeholder={est.data && (est.data as EstadoWhatsApp).token ? "Guardado · pegue uno nuevo para cambiarlo" : "EAA…"} className="grow" />
-                  <button type="button" onClick={() => guardarClave("whatsapp_token", token, () => setToken(""))} disabled={!token}>Guardar</button>
-                </div>
-              </label>
-              <label>Secreto de la app (Configuración de la app › Básica)
-                <div className="row">
-                  <input type="password" autoComplete="off" value={secreto} onChange={(ev) => setSecreto(ev.target.value)} placeholder={est.data && (est.data as EstadoWhatsApp).app_secret ? "Guardado · pegue uno nuevo para cambiarlo" : "App secret"} className="grow" />
-                  <button type="button" onClick={() => guardarClave("whatsapp_app_secret", secreto, () => setSecreto(""))} disabled={!secreto}>Guardar</button>
-                </div>
-              </label>
+              {zernio ? (
+                clave("zernio_api_key", "Clave de API de Zernio (Settings › API Keys)", !!e?.zernio_api_key, "sk_…")
+              ) : (
+                <>
+                  {clave("whatsapp_token", "Token de acceso permanente (usuario del sistema)", !!e?.token, "EAA…")}
+                  {clave("whatsapp_app_secret", "Secreto de la app (Configuración de la app › Básica)", !!e?.app_secret, "App secret")}
+                </>
+              )}
             </>
           )}
         </Panel>
         <Panel titulo="Webhook (para recibir mensajes)">
-          <p className="note">En la app de Meta › WhatsApp › Configuración › Webhook, pegue estos dos datos y suscríbase al campo <code>messages</code>.</p>
-          <label>URL de devolución de llamada
+          <p className="note">
+            {zernio
+              ? <>En Zernio › Webhooks cree uno con esta URL, los eventos <code>message.received</code>, <code>message.delivered</code>, <code>message.read</code> y <code>message.failed</code>, y como secreto el que aparece abajo.</>
+              : <>En la app de Meta › WhatsApp › Configuración › Webhook, pegue estos dos datos y suscríbase al campo <code>messages</code>.</>}
+          </p>
+          <label>URL
             <div className="row"><input readOnly value={webhook} className="grow" /><button type="button" onClick={() => copiar(webhook)}>Copiar</button></div>
           </label>
           {esAdmin && (
-            <label>Token de verificación
+            <label>{zernio ? "Secreto de firma (secret)" : "Token de verificación"}
               {verificacion ? (
                 <div className="row">
                   <input readOnly value={verificacion} className="grow" />
                   <button type="button" onClick={() => copiar(verificacion)}>Copiar</button>
-                  <button type="button" className="ghost" onClick={() => verToken(true)}>Cambiar</button>
+                  <button type="button" className="ghost" onClick={() => verSecreto(true)}>Cambiar</button>
                 </div>
               ) : (
-                <div className="row"><button type="button" onClick={() => verToken(false)}>Mostrar token de verificación</button></div>
+                <div className="row"><button type="button" onClick={() => verSecreto(false)}>{zernio ? "Mostrar secreto de firma" : "Mostrar token de verificación"}</button></div>
               )}
             </label>
           )}
         </Panel>
         <Panel titulo="Guía paso a paso">
           <p className="note">
-            La guía completa (crear la cuenta en Meta, verificar el negocio, costos y pruebas) está en el README del proyecto, sección «WhatsApp». Mientras la
-            cuenta esté en modo de prueba, Meta solo deja escribir a los números agregados como destinatarios de prueba.
+            La guía completa está en el README del proyecto, sección «WhatsApp» (con Zernio o con Meta directo). Con un número de prueba, Meta solo deja
+            escribir a los números agregados como destinatarios de prueba y solo con plantillas aprobadas.
           </p>
         </Panel>
       </div>
@@ -549,7 +593,7 @@ export default function WhatsApp() {
   const pestanas: { id: Pestana; titulo: string; aviso?: number }[] = [
     { id: "conversaciones", titulo: "Conversaciones", aviso: sinLeer.data ?? 0 },
     { id: "plantillas", titulo: "Plantillas" },
-    ...(puedeAprobar ? ([{ id: "avisos", titulo: "Avisos al equipo" }, { id: "conexion", titulo: "Conexión con Meta" }] as const) : []),
+    ...(puedeAprobar ? ([{ id: "avisos", titulo: "Avisos al equipo" }, { id: "conexion", titulo: "Conexión" }] as const) : []),
   ];
   const pedida = params.get("pestana") as Pestana | null;
   const activa = pestanas.some((p) => p.id === pedida) ? pedida! : "conversaciones";
