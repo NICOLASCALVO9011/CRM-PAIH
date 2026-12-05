@@ -429,3 +429,26 @@ input.switch:disabled:checked { background: var(--m-adm); opacity: .7; }
 .audit-detalle table { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .audit-detalle td.antes { color: var(--bad); text-decoration: line-through; text-decoration-color: rgba(155,44,44,.35); word-break: break-word; }
 .audit-detalle td.despues { color: #1e6b33; font-weight: 600; word-break: break-word; }
+
+/* WhatsApp */
+.wa-layout { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); gap: 18px; align-items: start; }
+@media (max-width: 960px) { .wa-layout { grid-template-columns: 1fr; } }
+.wa-lista { list-style: none; margin: 8px 0 0; padding: 0; max-height: 70vh; overflow-y: auto; }
+.wa-lista button { width: 100%; display: flex; flex-direction: column; align-items: stretch; text-align: left; white-space: normal; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; font-weight: 400; padding: 8px 6px; gap: 1px; }
+.wa-lista button.activa { background: var(--chip); }
+.wa-lista small { color: var(--muted); font-size: .75rem; }
+.wa-quien { display: flex; justify-content: space-between; gap: 6px; }
+.wa-ultimo { font-size: .82rem; color: var(--fg); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wa-sub { font-weight: 400; opacity: .8; font-size: .8rem; }
+.wa-chat { display: flex; flex-direction: column; gap: 6px; background: #efeae2; border-radius: 8px; padding: 10px; max-height: 55vh; overflow-y: auto; margin: 8px 0; }
+.wa-burbuja { max-width: 80%; padding: 6px 10px; border-radius: 8px; background: #fff; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; box-shadow: 0 1px 1px rgba(0,0,0,.08); align-self: flex-start; }
+.wa-burbuja.saliente { background: #d9fdd3; align-self: flex-end; }
+.wa-burbuja small { display: block; font-size: .7rem; color: var(--muted); }
+.wa-burbuja .wa-meta { text-align: right; margin-top: 2px; }
+.wa-burbuja .wa-etq { margin-bottom: 2px; }
+.wa-burbuja .wa-error { color: var(--bad); }
+dialog .wa-burbuja { max-width: 100%; margin: 6px 0; }
+.wa-checklist { list-style: none; padding: 0; margin: 0 0 8px; }
+.wa-checklist li { color: var(--muted); padding: 2px 0; }
+.wa-checklist li.hecho { color: var(--m-rad); font-weight: 600; }
+.pasos { padding-left: 18px; margin: 0 0 8px; } .pasos li { margin-bottom: 4px; }
