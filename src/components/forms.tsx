@@ -836,7 +836,7 @@ export function columnasPerdida(d: DatosPerdida): { error: string } | { cols: Pa
 }
 
 /** Motivo, competidor, comentario y fecha para volver a intentar. */
-export function PerdidaCampos({ v, onChange }: { v: DatosPerdida; onChange: (v: DatosPerdida) => void }) {
+export function PerdidaCampos({ v, onChange, sinComentario }: { v: DatosPerdida; onChange: (v: DatosPerdida) => void; sinComentario?: boolean }) {
   const set = (c: Partial<DatosPerdida>) => onChange({ ...v, ...c });
   return (
     <>
@@ -865,15 +865,17 @@ export function PerdidaCampos({ v, onChange }: { v: DatosPerdida; onChange: (v: 
           <input value={v.competidor} onChange={(e) => set({ competidor: e.target.value })} maxLength={200} placeholder="Nombre del competidor" />
         </label>
       )}
-      <label>
-        Qué pasó (opcional)
-        <textarea
-          value={v.comentario}
-          onChange={(e) => set({ comentario: e.target.value })}
-          maxLength={2000}
-          placeholder="Ej.: el presupuesto 2027 se aprueba en noviembre; pidió que lo llamemos en octubre."
-        />
-      </label>
+      {!sinComentario && (
+        <label>
+          Qué pasó (opcional)
+          <textarea
+            value={v.comentario}
+            onChange={(e) => set({ comentario: e.target.value })}
+            maxLength={2000}
+            placeholder="Ej.: el presupuesto 2027 se aprueba en noviembre; pidió que lo llamemos en octubre."
+          />
+        </label>
+      )}
       <div className="proximo">
         <label className="check">
           <input

@@ -50,6 +50,23 @@ documento «Roadmap ERP y agente de recursos PAIH».
 - Mismos cálculos en `src/lib/erp/facturacion.ts`. Pruebas: `supabase/tests/erp_facturacion.sql`.
 - Permiso nuevo `facturacion`.
 
+## Fase 2: tesorería y cartera (migración 20270415000000_erp_tesoreria.sql)
+
+- **tesoreria_cuentas**: Banco de Bogotá, Nequi y caja sembradas (con su auxiliar del PUC), saldo inicial y fecha.
+- **tesoreria_movimientos**: ingresos y egresos con categoría fija (`categorias_tesoreria`), tercero, referencia.
+  Un ingreso «recaudo» abona una factura emitida: `valor` (lo que entró) + `retencion` (lo que el cliente
+  descontó). No se abona más que el saldo y una factura con pagos no se anula. Traslados entre cuentas:
+  `registrar_traslado` crea dos movimientos enlazados (`traslado_id`); borrar uno borra el otro.
+- **cartera_facturas** (vista): saldo, días de vencida y edad (al día, 1-30, 31-60, 61-90, más de 90).
+- **tesoreria_conciliaciones**: `cerrar_conciliacion(cuenta, mes, saldo_extracto)` cierra solo si
+  saldo en libros − movimientos sin marcar = extracto, mes terminado y en orden. Un mes cerrado bloquea sus
+  movimientos; un pendiente de un mes cerrado se marca en el mes en que sale en el extracto (`conciliado_en`).
+  `reabrir_conciliacion` solo el último mes cerrado, con permisos de tesorería y eliminar.
+- **tesoreria_saldos** (vista) y `saldo_cuenta(cuenta, fecha)`.
+- Flujo de caja: `flujoCaja()` en `src/lib/erp/tesoreria.ts` (6 meses reales + 3 estimados).
+- El sistema solo registra: nunca mueve dinero. Permiso nuevo `tesoreria`; quien tiene `facturacion` ve la cartera.
+- Pruebas: `supabase/tests/erp_tesoreria.sql`.
+
 ## Portabilidad
 
 La lógica está en SQL estándar con funciones pequeñas (`nivel_cuenta`, `padre_cuenta`, `naturaleza_clase`,

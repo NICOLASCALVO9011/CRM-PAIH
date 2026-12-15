@@ -476,4 +476,51 @@ export const AYUDAS: Record<string, TextoAyuda> = {
     casos: [["Si lo quita", "Se vuelve a mostrar el logo original."]],
     consejo: "Mejor horizontal, con fondo transparente o blanco, de hasta 512 KB.",
   },
+
+  // ── Actividades ────────────────────────────────────────────────────────────
+  "actividad.no_interesado": {
+    titulo: "Cuando el cliente no está interesado",
+    que: "Toda oportunidad abierta debe tener una tarea pendiente. Si el cliente dijo que no, lo normal es cerrarla como perdida para que deje de pedir tareas.",
+    casos: [
+      ["Cerrarla como perdida", "Se guarda la actividad, la oportunidad pasa a Perdida con su motivo, se cierran sus tareas pendientes y no se crean más. Sale del embudo y del pronóstico."],
+      ["Volver a intentar más adelante", "Si marca esa casilla y una fecha (por ejemplo en 3 o 6 meses), ese día aparece sola la tarea «Reactivar» con el contexto. Es la forma de dejarla «en nutrición» sin inflar el embudo."],
+      ["Seguir intentando", "La oportunidad sigue abierta y debe agendar el próximo paso, por ejemplo buscar a otra persona de la entidad que sí decida."],
+    ],
+    consejo: "Si quien dijo que no es el gerente, ciérrela como perdida y ponga fecha para volver a intentar cuando cambie el presupuesto o la gerencia.",
+  },
+
+  // ── Tesorería ──────────────────────────────────────────────────────────────
+  "tesoreria.saldo_inicial": {
+    titulo: "Saldo inicial",
+    que: "Lo que tenía la cuenta el día que empieza a llevarla en el sistema. Desde esa fecha, el saldo es este valor más los ingresos y menos los egresos que registre.",
+    casos: [["Si lo cambia", "Cambia el saldo de hoy y el de todos los meses. Cuando la cuenta ya tiene un mes conciliado, no se puede cambiar."]],
+    consejo: "Tome el saldo del extracto del último día del mes anterior y ponga como fecha el primer día de este mes.",
+  },
+  "tesoreria.retencion": {
+    titulo: "Retención descontada",
+    que: "Lo que el cliente le descontó al pagar (retención en la fuente, ReteICA). No entra a la cuenta, pero sí abona la factura.",
+    casos: [
+      ["Si la registra", "La factura queda pagada aunque haya entrado menos plata, y el certificado de retención le sirve para su declaración de renta."],
+      ["Si no la registra", "La factura queda con un saldo por cobrar que el cliente ya no va a pagar."],
+    ],
+    consejo: "Pida al cliente el certificado de retención y guárdelo con su contador.",
+  },
+  "tesoreria.conciliar": {
+    titulo: "Conciliar un mes",
+    que: "Comparar lo registrado en el sistema con el extracto del banco o de Nequi. Marque cada movimiento que aparece en el extracto y escriba el saldo final del extracto.",
+    casos: [
+      ["Si cuadra", "Puede cerrar el mes: sus movimientos ya no se pueden cambiar ni borrar."],
+      ["Si no cuadra", "Falta registrar algo o hay un valor distinto. Los movimientos sin marcar (por ejemplo, un pago que el banco aplicó al mes siguiente) se marcan en el mes en que salgan en el extracto."],
+    ],
+    consejo: "Concilie cada mes apenas llegue el extracto, en orden.",
+  },
+  "tesoreria.flujo": {
+    titulo: "Proyección del flujo de caja",
+    que: "Una estimación de cuánta plata tendrá los próximos meses.",
+    casos: [
+      ["Ingresos esperados", "Este mes: lo que le deben las facturas emitidas. Meses siguientes: la mensualidad (con IVA) de los contratos activos dentro de su vigencia."],
+      ["Egresos esperados", "El promedio de lo que ha gastado los últimos tres meses, sin contar traslados entre sus cuentas."],
+    ],
+    consejo: "Es una guía, no una promesa: revísela cada mes y compárela con lo que pasó.",
+  },
 };
