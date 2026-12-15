@@ -134,12 +134,14 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20270301000000_revision_seguridad.sql`](supabase/migrations/20270301000000_revision_seguridad.sql),
    [`20270305000000_invitar_usuario.sql`](supabase/migrations/20270305000000_invitar_usuario.sql),
    [`20270310000000_resumenes_automaticos.sql`](supabase/migrations/20270310000000_resumenes_automaticos.sql) y
-   [`20270318000000_marca_sistema.sql`](supabase/migrations/20270318000000_marca_sistema.sql), y las que siguen en la carpeta, en orden de nombre.
+   [`20270318000000_marca_sistema.sql`](supabase/migrations/20270318000000_marca_sistema.sql) y
+   [`20270320000000_gestion_usuarios.sql`](supabase/migrations/20270320000000_gestion_usuarios.sql), y las que siguen en la carpeta, en orden de nombre.
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo, o mejor active las
    [actualizaciones automáticas de la base](#8-actualizaciones-automáticas-de-la-base) y GitHub lo hará por usted.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
-5. En **Authentication › Users › Invite user**, invítese primero a usted (quedará como administrador) y luego al resto del equipo.
+5. En **Authentication › Users › Invite user**, invítese primero a usted (quedará como administrador). Al resto del equipo
+   lo crea después desde el CRM, en **Seguridad › Usuarios › Nuevo usuario** (ver [Gestión de usuarios](#gestión-de-usuarios-desde-el-crm)).
    Use siempre *Invite user*: una cuenta creada de otra forma queda inactiva hasta que un administrador la active en **Configuración**.
 
 > El plan gratis de Supabase sirve para desarrollar, pero pausa el proyecto tras una semana sin uso. Para trabajar en serio use el plan Pro (US$25 al mes).
@@ -387,15 +389,31 @@ actualizaciones nuevas de [`supabase/migrations/`](supabase/migrations/), en ord
 El CRM no tiene una consola para escribir SQL a mano, a propósito: sería la puerta para dañar o extraer datos que la revisión de
 seguridad cerró. Para revisar o corregir algo puntual, siga usando el SQL Editor de Supabase.
 
-#### Invitar usuarios desde el CRM
+#### Gestión de usuarios desde el CRM
 
-En **Seguridad › Usuarios › Invitar a alguien** el administrador escribe el correo y el CRM envía la invitación de Supabase
-(queda en la Bitácora). Se configura una sola vez:
+En **Seguridad › Usuarios** el administrador hace todo sin entrar al panel de Supabase:
+
+- **Nuevo usuario**: con invitación por correo o con una contraseña inicial que usted le entrega (sirve si el correo no llega).
+  Se eligen nombre, cargo y rol desde el principio. Al entrar por primera vez, la persona crea su propia contraseña.
+- **Editar** (pestañas Datos, Acceso, Contraseña, Eliminar): nombre, cargo, correo para entrar, rol; activar o desactivar;
+  enviar un enlace para restablecer la contraseña o poner una temporal; eliminar la cuenta pasando antes sus oportunidades,
+  entidades y tareas pendientes a otra persona. Lo recomendado para quien se va es **desactivar**: conserva su historial.
+- Nadie se desactiva, se elimina ni se cambia el rol o el correo a sí mismo, y siempre queda un administrador activo.
+  Todo queda en la Bitácora y en la Auditoría (con el nombre de quien lo hizo, aunque luego se elimine su cuenta).
+
+El inicio de sesión (correo y contraseña) lo sigue guardando un servicio de autenticación por detrás, hoy Supabase Auth.
+El CRM lo administra a través de una capa propia y fácil de cambiar: ver [docs/identidad.md](docs/identidad.md).
+
+Se configura una sola vez:
 
 1. En Supabase, **Project Settings › API Keys**, copie la clave secreta (`service_role` o `sb_secret_…`).
 2. En Cloudflare, **Workers & Pages › crm-paih › Settings › Variables and Secrets › Add**: tipo **Secret**, nombre
    `SUPABASE_SERVICE_ROLE_KEY`, valor la clave. Nunca la ponga en `.env.local` ni con prefijo `VITE_`: daría acceso total a la base.
 3. Vuelva a publicar (Deployments › Retry deployment) para que la función la tome.
+4. En Supabase, **Authentication › URL Configuration › Redirect URLs**, agregue la dirección del CRM (por ejemplo
+   `https://crm-paih.pages.dev/**`) para que los enlaces de invitación y de restablecer contraseña vuelvan al CRM.
+
+Con `npm run dev` las funciones de Cloudflare no corren, así que crear y editar usuarios solo funciona en el CRM publicado.
 
 #### Llevar el CRM a otro ambiente
 

@@ -7,6 +7,8 @@ export interface Perfil {
   cargo: string;
   rol: Rol;
   activo: boolean;
+  /** Debe crear su propia contraseña al entrar (contraseña temporal o invitación). */
+  debe_cambiar_clave?: boolean;
 }
 
 export interface Entidad {

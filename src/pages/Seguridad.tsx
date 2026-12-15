@@ -3,183 +3,20 @@ import { useSearchParams } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
-import type { Perfil, Rol } from "../lib/types";
+import type { Rol } from "../lib/types";
 import { CATALOGO, PERMISOS_POR_DEFECTO, ROLES, ROLES_AYUDA, type Permiso } from "../lib/permisos";
-import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Interruptor, Panel, Pestanas } from "../components/ui";
 import { Auditoria } from "../components/Auditoria";
+import { UsuariosAdmin } from "../components/UsuariosAdmin";
 import { useConfirmar } from "../components/Confirmar";
 
 type PestanaId = "usuarios" | "roles" | "auditoria" | "bitacora" | "revision";
 type FilaPermiso = { rol: Rol; permiso: Permiso; permitido: boolean };
 type Chequeo = { id: string; titulo: string; estado: "ok" | "aviso" | "riesgo"; detalle: string };
-type Registro = { id: number; creado_en: string; actor_id: string | null; accion: string; objetivo: string; detalle: Record<string, unknown> };
+type Registro = { id: number; creado_en: string; actor_id: string | null; actor_nombre?: string; accion: string; objetivo: string; detalle: Record<string, unknown> };
 
 const ROLES_EDITABLES: Rol[] = ["comercial", "director"];
 const ORDEN_ROLES: Rol[] = ["admin", "director", "comercial"];
-
-function iniciales(p: Perfil) {
-  const base = (p.nombre || p.correo).trim();
-  return base.split(/\s+/).slice(0, 2).map((x) => x[0]?.toUpperCase() ?? "").join("") || "?";
-}
-
-function RolChip({ rol }: { rol: Rol }) {
-  return <span className={`rol-chip rol-${rol}`}>{ROLES[rol]}</span>;
-}
-
-/* ------------------------------------------------------------------ Usuarios */
-function Usuarios() {
-  const { confirmar: preguntar } = useConfirmar();
-  const { perfiles, perfil, recargarPerfiles } = useSession();
-  const [error, setError] = useState("");
-  const [buscar, setBuscar] = useState("");
-  const [verInactivos, setVerInactivos] = useState(true);
-  const [editando, setEditando] = useState<{ id: string; nombre: string; cargo: string } | null>(null);
-  const [correo, setCorreo] = useState("");
-  const [invitando, setInvitando] = useState(false);
-  const [invitado, setInvitado] = useState("");
-
-  const invitar = async () => {
-    setError("");
-    setInvitado("");
-    setInvitando(true);
-    try {
-      const { data } = await supabase.auth.getSession();
-      const r = await fetch("/api/invitar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
-        body: JSON.stringify({ correo: correo.trim() }),
-      });
-      const res = (await r.json().catch(() => ({}))) as { ok?: boolean; correo?: string; error?: string };
-      if (!r.ok || !res.ok) return setError(res.error || "No se pudo enviar la invitación.");
-      setInvitado(res.correo || correo.trim());
-      setCorreo("");
-    } catch {
-      setError("No hay conexión con el servidor. Intente de nuevo.");
-    } finally {
-      setInvitando(false);
-    }
-  };
-
-  const cambiar = async (id: string, datos: { rol?: Rol; activo?: boolean; nombre?: string; cargo?: string }, confirmar?: string) => {
-    if (confirmar && !(await preguntar({ titulo: "Confirmar cambio", mensaje: confirmar, textoAceptar: "Sí, cambiar" }))) return;
-    setError("");
-    const { error } = await supabase.from("perfiles").update(datos).eq("id", id);
-    if (error) setError(errorText(error));
-    recargarPerfiles();
-  };
-  const guardarDatos = async () => {
-    if (!editando) return;
-    const p = perfiles.find((x) => x.id === editando.id);
-    if (!nombreCompletoValido(editando.nombre, p?.correo)) return setError("Escriba el nombre completo: nombre y apellido.");
-    if (!editando.cargo.trim()) return setError("Escriba el cargo.");
-    await cambiar(editando.id, { nombre: editando.nombre.trim().replace(/\s+/g, " "), cargo: editando.cargo.trim() });
-    setEditando(null);
-  };
-
-  const q = buscar.trim().toLowerCase();
-  const lista = perfiles
-    .filter((p) => verInactivos || p.activo)
-    .filter((p) => !q || `${p.nombre} ${p.correo} ${p.cargo}`.toLowerCase().includes(q))
-    .sort((a, b) => Number(b.activo) - Number(a.activo) || ORDEN_ROLES.indexOf(a.rol) - ORDEN_ROLES.indexOf(b.rol) || a.nombre.localeCompare(b.nombre));
-
-  return (
-    <div className="stack">
-      <Panel titulo={`Usuarios (${perfiles.filter((p) => p.activo).length} activos de ${perfiles.length})`} color="rad">
-        <div className="toolbar" style={{ marginBottom: 10 }}>
-          <label className="search grow">Buscar<input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Nombre, correo o cargo" /></label>
-          <label className="check"><input type="checkbox" style={{ width: "auto" }} checked={verInactivos} onChange={(e) => setVerInactivos(e.target.checked)} /> Mostrar desactivados</label>
-        </div>
-        <div className="tablebox">
-          <table style={{ minWidth: 640 }}>
-            <thead><tr><th>Persona</th><th>Rol</th><th style={{ textAlign: "center" }}>Puede entrar</th><th /></tr></thead>
-            <tbody>
-              {lista.map((p) => {
-                const yo = p.id === perfil?.id;
-                return (
-                  <tr key={p.id} className={p.activo ? "" : "inactiva"}>
-                    <td>
-                      {editando?.id === p.id ? (
-                        <div className="row" style={{ alignItems: "end" }}>
-                          <label className="grow">Nombre completo<input value={editando.nombre} onChange={(e) => setEditando({ ...editando, nombre: e.target.value })} /></label>
-                          <label className="grow">Cargo<input value={editando.cargo} onChange={(e) => setEditando({ ...editando, cargo: e.target.value })} /></label>
-                          <button type="button" className="primary small" onClick={guardarDatos}>Guardar</button>
-                          <button type="button" className="small" onClick={() => setEditando(null)}>Cancelar</button>
-                        </div>
-                      ) : (
-                        <div className="persona">
-                          <span className={`avatar rol-${p.rol}`} aria-hidden="true">{iniciales(p)}</span>
-                          <div style={{ minWidth: 0 }}>
-                            <b>{p.nombre || "(sin nombre)"}</b>{yo && <span className="chip" style={{ marginLeft: 6 }}>Usted</span>}
-                            <div className="note">{p.correo}{p.cargo ? " · " + p.cargo : " · sin cargo"}</div>
-                          </div>
-                        </div>
-                      )}
-                    </td>
-                    <td style={{ minWidth: 190 }}>
-                      {yo ? (
-                        <><RolChip rol={p.rol} /><div className="note">Otro administrador puede cambiarlo.</div></>
-                      ) : (
-                        <select
-                          value={p.rol}
-                          onChange={(e) => {
-                            const r = e.target.value as Rol;
-                            cambiar(p.id, { rol: r }, r === "admin" ? `¿Dar a ${p.nombre || p.correo} el rol Administrador? Podrá cambiar usuarios y permisos.` : undefined);
-                          }}
-                          aria-label={"Rol de " + (p.nombre || p.correo)}
-                        >
-                          {ORDEN_ROLES.map((k) => <option key={k} value={k}>{ROLES[k]}</option>)}
-                        </select>
-                      )}
-                    </td>
-                    <td style={{ textAlign: "center", verticalAlign: "middle" }}>
-                      <Interruptor
-                        checked={p.activo}
-                        disabled={yo}
-                        etiqueta={`${p.nombre || p.correo} puede entrar`}
-                        onChange={(v) => cambiar(p.id, { activo: v }, v ? undefined : `¿Desactivar a ${p.nombre || p.correo}? Conserva su historial pero no podrá entrar.`)}
-                      />
-                    </td>
-                    <td style={{ textAlign: "right", verticalAlign: "middle" }}>
-                      {editando?.id !== p.id && (
-                        <button type="button" className="small" onClick={() => setEditando({ id: p.id, nombre: p.nombre, cargo: p.cargo })}>Editar datos</button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-              {!lista.length && <tr><td colSpan={4} className="empty">Nadie coincide con la búsqueda.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-        <ErrorBox error={error} />
-      </Panel>
-      <Panel titulo="Invitar a alguien" color="teal">
-        <form
-          className="row"
-          style={{ alignItems: "end", marginBottom: 10 }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            invitar();
-          }}
-        >
-          <label className="grow">Correo de la persona<input type="email" required maxLength={254} value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="nombre@empresa.co" /></label>
-          <button type="submit" className="primary" disabled={invitando || !correo.trim()}>{invitando ? "Enviando…" : "Enviar invitación"}</button>
-        </form>
-        {invitado && <p className="note" role="status">Invitación enviada a <b>{invitado}</b>. Cuando cree su contraseña aparecerá en la lista como Vendedor.</p>}
-        <ol style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 }}>
-          <li>La persona recibe un correo, crea su contraseña y entra como <b>Vendedor</b>.</li>
-          <li>Aquí le cambia el rol si hace falta. Lo que ve cada rol se define en <b>Roles y permisos</b>.</li>
-          <li>Si el botón dice que falta la clave, también puede invitar en Supabase › <b>Authentication › Users › Invite user</b>.</li>
-        </ol>
-        <p className="note" style={{ marginTop: 8 }}>
-          Desactive a quien ya no trabaje con PAIH: pierde el acceso de inmediato y conserva su historial. Nadie puede desactivarse ni
-          cambiarse el rol a sí mismo, y siempre queda al menos un administrador activo. Cada invitación queda en la Bitácora.
-        </p>
-      </Panel>
-    </div>
-  );
-}
 
 /* --------------------------------------------------------- Roles y permisos */
 function RolesPermisos() {
@@ -297,7 +134,20 @@ function RolesPermisos() {
 
 /* ------------------------------------------------------------------ Bitácora */
 const TIPOS: Record<string, { grupo: string; icono: string; color: string; texto: (r: Registro) => string }> = {
-  usuario_invitado: { grupo: "usuarios", icono: "✉", color: "var(--m-rad)", texto: (r) => `Invitó a ${r.objetivo}` },
+  usuario_invitado: { grupo: "usuarios", icono: "✉", color: "var(--m-rad)", texto: (r) => `Invitó a ${r.objetivo}${r.detalle.rol ? ` como ${ROLES[r.detalle.rol as Rol] ?? r.detalle.rol}` : ""}` },
+  usuario_creado: {
+    grupo: "usuarios", icono: "+", color: "var(--m-rad)",
+    texto: (r) => `Creó la cuenta de ${r.objetivo} con contraseña inicial${r.detalle.rol ? ` como ${ROLES[r.detalle.rol as Rol] ?? r.detalle.rol}` : ""}`,
+  },
+  usuario_correo: { grupo: "usuarios", icono: "@", color: "var(--m-inv)", texto: (r) => `Cambió el correo de ${r.objetivo}: ${r.detalle.antes} → ${r.detalle.despues}` },
+  usuario_clave: {
+    grupo: "usuarios", icono: "🔑", color: "var(--m-adm)",
+    texto: (r) => (r.detalle.modo === "temporal" ? `Puso una contraseña temporal a ${r.objetivo}` : `Envió a ${r.objetivo} un enlace para restablecer la contraseña`),
+  },
+  usuario_eliminado: {
+    grupo: "usuarios", icono: "✕", color: "var(--m-glo)",
+    texto: (r) => `Eliminó la cuenta de ${r.objetivo} (${r.detalle.correo})${r.detalle.reasignado_a ? `; sus datos pasaron a ${r.detalle.reasignado_a}` : ""}`,
+  },
   usuario_nuevo: { grupo: "usuarios", icono: "+", color: "var(--m-rad)", texto: (r) => `Cuenta nueva: ${r.objetivo}` },
   usuario_rol: {
     grupo: "usuarios", icono: "⇄", color: "var(--m-adm)",
@@ -357,7 +207,7 @@ function Bitacora() {
               <span className="icono" style={{ ["--c" as string]: t?.color ?? "var(--muted)" }} aria-hidden="true">{t?.icono ?? "•"}</span>
               <div>
                 <div>{t ? t.texto(r) : `${r.accion}: ${r.objetivo}`}</div>
-                <div className="note">por {r.actor_id ? nombre(r.actor_id) : "Supabase (editor SQL o proceso automático)"}</div>
+                <div className="note">por {r.actor_id ? nombre(r.actor_id) : r.actor_nombre ? `${r.actor_nombre} (cuenta eliminada)` : "Supabase (editor SQL o proceso automático)"}</div>
               </div>
               <time dateTime={r.creado_en}>{fechaHora(r.creado_en)}</time>
             </li>
@@ -474,7 +324,7 @@ export default function Seguridad() {
         ]}
       />
       <div role="tabpanel">
-        {activa === "usuarios" && <Usuarios />}
+        {activa === "usuarios" && <UsuariosAdmin />}
         {activa === "roles" && <RolesPermisos />}
         {activa === "auditoria" && <Auditoria />}
         {activa === "bitacora" && <Bitacora />}
