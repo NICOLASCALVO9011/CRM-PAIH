@@ -1,5 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { buscarDepartamento, buscarMunicipio } from "../lib/divipola";
+import { urlLogo } from "../lib/marca";
+import { useIdentidadPublica } from "../lib/nombreSistema";
 
 // Formulario público de solicitud de contacto (no pide inicio de sesión).
 // Envía a /api/contacto (functions/api/contacto.ts), que lo registra en el CRM y avisa al responsable.
@@ -14,6 +16,8 @@ function municipioDe(ciudad: string) {
 }
 
 export default function Contacto() {
+  const { empresa, logo: logoRuta } = useIdentidadPublica();
+  const logo = urlLogo(logoRuta);
   const [f, setF] = useState(VACIO);
   const [autoriza, setAutoriza] = useState(false);
   const [error, setError] = useState("");
@@ -64,9 +68,9 @@ export default function Contacto() {
     <div className="auth">
       <aside className="auth-side">
         <div className="marca">
-          <img src="/icono-paih.webp" alt="" width={44} height={50} />
+          {!logo && <img src="/icono-paih.webp" alt="" width={44} height={50} />}
           <span>
-            <b>PAIH</b>
+            <b>{empresa}</b>
             <small>Analítica e inteligencia hospitalaria</small>
           </span>
         </div>
@@ -74,17 +78,21 @@ export default function Contacto() {
           <h1>
             Tableros para decidir con <em>datos de su institución</em>.
           </h1>
-          <p>Déjenos sus datos y un asesor de PAIH le escribe para mostrarle los tableros con la información de su clínica u hospital.</p>
+          <p>Déjenos sus datos y un asesor de {empresa} le escribe para mostrarle los tableros con la información de su clínica u hospital.</p>
         </div>
         <div className="stripe" />
       </aside>
 
       <main className="auth-main">
-        <img className="logo" src="/logo-paih.webp" alt="PAIH · Plataforma de Analítica e Inteligencia Hospitalaria" width={444} height={258} />
+        {logo ? (
+          <img className="logo" src={logo} alt={empresa} style={{ objectFit: "contain", maxHeight: 180 }} />
+        ) : (
+          <img className="logo" src="/logo-paih.webp" alt={`${empresa} · Plataforma de Analítica e Inteligencia Hospitalaria`} width={444} height={258} />
+        )}
         {listo ? (
           <div className="auth-card">
             <h2>¡Gracias!</h2>
-            <div className="okbox" role="status">Recibimos su solicitud. Un asesor de PAIH le contactará el próximo día hábil{f.correo.trim() ? " y le enviamos una confirmación a su correo" : ""}.</div>
+            <div className="okbox" role="status">Recibimos su solicitud. Un asesor de {empresa} le contactará el próximo día hábil{f.correo.trim() ? " y le enviamos una confirmación a su correo" : ""}.</div>
           </div>
         ) : (
           <form className="auth-card" onSubmit={enviar}>
@@ -106,13 +114,13 @@ export default function Contacto() {
             <label className="trampa" aria-hidden="true">Sitio web<input tabIndex={-1} autoComplete="off" {...campo("sitio_web")} /></label>
             <label className="check">
               <input type="checkbox" checked={autoriza} onChange={(e) => setAutoriza(e.target.checked)} />
-              <span>Autorizo a PAIH a tratar mis datos para contactarme sobre sus servicios, según la Ley 1581 de 2012.</span>
+              <span>Autorizo a {empresa} a tratar mis datos para contactarme sobre sus servicios, según la Ley 1581 de 2012.</span>
             </label>
             {error && <div className="error" role="alert">{error}</div>}
             <button type="submit" className="primary" disabled={ocupado}>{ocupado ? "Enviando…" : "Enviar solicitud"}</button>
           </form>
         )}
-        <p className="auth-foot">PAIH · Plataforma de Analítica e Inteligencia Hospitalaria</p>
+        <p className="auth-foot">{empresa} · Plataforma de Analítica e Inteligencia Hospitalaria</p>
       </main>
     </div>
   );

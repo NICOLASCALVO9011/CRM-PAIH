@@ -9,6 +9,7 @@ import { baseNit, dvNit, nitCompleto } from "../lib/nit";
 import { DEPARTAMENTOS, buscarDepartamento, buscarMunicipio, municipioPorCodigo, municipiosDe, normalizar } from "../lib/divipola";
 import { correoValido, limpiar, telefonoNormalizado } from "../lib/validar";
 import { useConfirmar } from "./Confirmar";
+import { useNombreEmpresa } from "../lib/nombreSistema";
 
 /** Municipio guardado de una entidad: por su código o, en entidades antiguas, por el nombre escrito. */
 function ubicacionInicial(e?: Entidad | null) {
@@ -390,13 +391,14 @@ export function OportunidadForm({
   onCerrar: () => void;
   onGuardado: Guardado<Oportunidad>;
 }) {
+  const empresa = useNombreEmpresa();
   const { avisar } = useConfirmar();
   const { session, puede, nombre } = useSession();
   const [entidades, setEntidades] = useState<Pick<Entidad, "id" | "nombre">[]>([]);
   const base = {
     entidad_id: oportunidad?.entidad_id ?? entidadId ?? "",
     nueva_entidad: "",
-    titulo: oportunidad?.titulo ?? "Tableros PAIH",
+    titulo: oportunidad?.titulo ?? `Tableros ${empresa}`,
     etapa: oportunidad?.etapa ?? ("prospecto" as Oportunidad["etapa"]),
     valor_mensual: oportunidad?.valor_mensual ?? 0,
     probabilidad: oportunidad?.probabilidad ?? 10,

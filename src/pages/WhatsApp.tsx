@@ -21,6 +21,7 @@ import {
 } from "../lib/whatsapp";
 import type { Configuracion } from "../lib/types";
 import { useConfirmar } from "../components/Confirmar";
+import { useNombreEmpresa } from "../lib/nombreSistema";
 
 type Pestana = "conversaciones" | "plantillas" | "avisos" | "conexion";
 
@@ -585,6 +586,7 @@ function Conexion() {
 }
 
 export default function WhatsApp() {
+  const empresa = useNombreEmpresa();
   const { puedeAprobar } = useSession();
   const [params, setParams] = useSearchParams();
   const sinLeer = useQuery(
@@ -605,7 +607,7 @@ export default function WhatsApp() {
       <div className="page-head">
         <div>
           <h1>WhatsApp</h1>
-          <p className="sub">Conversaciones con los clientes por el número de WhatsApp de PAIH.</p>
+          <p className="sub">Conversaciones con los clientes por el número de WhatsApp de {empresa}.</p>
         </div>
       </div>
       <Pestanas<Pestana> etiqueta="Secciones de WhatsApp" activa={activa} pestanas={pestanas} onCambio={(id) => setParams({ pestana: id }, { replace: true })} />

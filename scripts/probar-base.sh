@@ -102,6 +102,8 @@ ARCHIVOS=(
   supabase/tests/erp_bases.sql
   supabase/migrations/20270330000000_erp_facturacion.sql
   supabase/tests/erp_facturacion.sql
+  supabase/migrations/20270405000000_nombre_en_todo.sql
+  supabase/tests/nombre_en_todo.sql
   supabase/tests/endurecer_permisos.sql
 )
 
