@@ -425,9 +425,9 @@ en un servidor propio (Docker, Azure, AWS). SQL Server no sirve sin reescribir l
 funciones y la auditoría están hechas para PostgreSQL. La página se publica en otro Cloudflare Pages (o cualquier hosting de
 archivos estáticos) con `npm run build` y las variables de `.env.example` del ambiente nuevo.
 
-### 9. ERP (terceros, plan de cuentas y facturación)
+### 9. ERP (terceros, plan de cuentas, facturación y tesorería)
 
-Pestaña **ERP** (permisos «Terceros», «Facturación» y «Contabilidad» en Seguridad › Roles y permisos):
+Pestaña **ERP** (permisos «Terceros», «Facturación», «Tesorería» y «Contabilidad» en Seguridad › Roles y permisos):
 
 - **Terceros:** clientes, proveedores y empleados. Los clientes vienen de Entidades sin copiarse: nombre, NIT y
   ciudad se editan en la entidad; aquí se guardan los datos para facturar. Una entidad que pasa a «Cliente»
@@ -439,6 +439,10 @@ Pestaña **ERP** (permisos «Terceros», «Facturación» y «Contabilidad» en 
 - **Facturas:** «Emitir» muestra los datos listos para copiar en el
   [portal gratuito de la DIAN](https://micrositios.dian.gov.co/sistema-de-facturacion-electronica/facturacion-gratuita-dian/);
   después se escribe aquí el número, el CUFE y se sube el PDF. Una factura emitida no se edita: se anula con nota crédito.
+- **Cartera:** lo que deben las facturas emitidas, con su edad; «Registrar pago» anota el ingreso y la retención.
+- **Tesorería:** saldos de Banco de Bogotá, Nequi y caja; ingresos, egresos y traslados.
+- **Conciliación:** marcar contra el extracto y cerrar el mes cuando cuadra.
+- **Flujo de caja:** seis meses reales y tres estimados.
 - **Emisor:** quién factura (hoy persona natural), cómo se emite (portal DIAN, cuenta de cobro o Alegra más adelante)
   y la resolución de numeración.
 
