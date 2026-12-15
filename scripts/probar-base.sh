@@ -104,6 +104,8 @@ ARCHIVOS=(
   supabase/tests/erp_facturacion.sql
   supabase/migrations/20270405000000_nombre_en_todo.sql
   supabase/tests/nombre_en_todo.sql
+  supabase/migrations/20270410000000_plan_ventas.sql
+  supabase/tests/plan_ventas.sql
   supabase/tests/endurecer_permisos.sql
 )
 

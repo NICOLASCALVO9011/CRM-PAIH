@@ -23,7 +23,7 @@ import type {
 import { Cargando, ErrorBox, Panel } from "../components/ui";
 import { NumeroInput } from "../components/NumeroInput";
 
-type Suma = Omit<FilaPronostico, "responsable_id" | "mes">;
+type Suma = Required<Omit<FilaPronostico, "responsable_id" | "mes">>;
 const CERO: Suma = {
   meta_valor: 0,
   meta_ganadas: 0,
@@ -35,6 +35,13 @@ const CERO: Suma = {
   ponderado: 0,
   abiertas: 0,
   atrasadas: 0,
+  meta_renovacion: 0,
+  meta_ampliacion: 0,
+  renovado: 0,
+  ampliado: 0,
+  renovacion_abierta: 0,
+  ampliacion_abierta: 0,
+  base_atrasadas: 0,
 };
 const sumar = (filas: Suma[]): Suma =>
   filas.reduce<Suma>(
@@ -83,7 +90,7 @@ export default function Pronostico() {
     let q = supabase
       .from("oportunidades")
       .select(
-        "id,titulo,etapa,valor_mensual,probabilidad,cierre_estimado,categoria_pronostico,responsable_id,entidades(id,nombre,ciudad)",
+        "id,titulo,etapa,valor_mensual,probabilidad,cierre_estimado,categoria_pronostico,responsable_id,tipo,entidades(id,nombre,ciudad)",
       )
       .not("etapa", "in", "(ganada,perdida)")
       .lt("cierre_estimado", mesMas(mes, 1))
@@ -105,6 +112,13 @@ export default function Pronostico() {
     () =>
       ((pron.data as FilaPronostico[] | null) ?? []).map((f) => ({
         ...f,
+        meta_renovacion: Number(f.meta_renovacion ?? 0),
+        meta_ampliacion: Number(f.meta_ampliacion ?? 0),
+        renovado: Number(f.renovado ?? 0),
+        ampliado: Number(f.ampliado ?? 0),
+        renovacion_abierta: Number(f.renovacion_abierta ?? 0),
+        ampliacion_abierta: Number(f.ampliacion_abierta ?? 0),
+        base_atrasadas: Number(f.base_atrasadas ?? 0),
         mes: f.mes?.slice(0, 10) ?? null,
       })),
     [pron.data],
@@ -121,10 +135,16 @@ export default function Pronostico() {
     delMes.forEach((f) => ids.add(f.responsable_id));
     return [...ids].sort((a, b) => nombre(a).localeCompare(nombre(b)));
   }, [perfiles, delMes, nombre]);
+  // Dos personas con el mismo nombre (por ejemplo un usuario repetido): se muestra el correo para distinguirlas.
+  const repetido = (id: string) =>
+    personas.filter((x) => x && nombre(x) === nombre(id)).length > 1;
   const fila = (id: string | null): Suma =>
     delMes.find((f) => f.responsable_id === id) ?? CERO;
 
   const proyeccion = equipo.ganado + equipo.comprometido;
+  const conBase =
+    equipo.meta_renovacion + equipo.meta_ampliacion + equipo.renovado + equipo.ampliado +
+      equipo.renovacion_abierta + equipo.ampliacion_abierta > 0;
   const lista = (ops.data as Oportunidad[] | null) ?? [];
 
   const cambiarCategoria = async (
@@ -181,8 +201,10 @@ export default function Pronostico() {
         <div>
           <h1>Pronóstico y metas</h1>
           <p className="sub">
-            Cuánto valor mensual nuevo se va a ganar en {nombreMes(mes)} frente
-            a la meta de cada comercial.
+            Ventas nuevas y base instalada (renovaciones y ampliaciones) de{" "}
+            {nombreMes(mes)} frente a la meta de cada comercial.
+            {puedeAprobar &&
+              " Las metas se fijan aquí a mano o salen del plan anual oficial."}
           </p>
         </div>
         <div className="actions mes-selector">
@@ -203,6 +225,11 @@ export default function Pronostico() {
           >
             ›
           </button>
+          {puedeAprobar && (
+            <Link className="btn" to="/plan">
+              Plan anual
+            </Link>
+          )}
           {mes !== mesHoy && (
             <button
               type="button"
@@ -274,7 +301,7 @@ export default function Pronostico() {
       </div>
 
       <Panel
-        titulo={`Por comercial · ${nombreMes(mes)}`}
+        titulo={`Ventas nuevas por comercial · ${nombreMes(mes)}`}
         color="teal"
         accion={
           puedeAprobar &&
@@ -319,6 +346,7 @@ export default function Pronostico() {
                   <th title="Suma del valor por la probabilidad de cada oportunidad abierta del mes">
                     Ponderado
                   </th>
+
                 </tr>
               </thead>
               <tbody>
@@ -329,6 +357,12 @@ export default function Pronostico() {
                     <tr key={id ?? "sin"}>
                       <td>
                         <b>{id ? nombre(id) : "Sin responsable"}</b>
+                        {id && repetido(id) && (
+                          <div className="note">
+                            {perfiles.find((p) => p.id === id)?.correo}
+                            {perfiles.find((p) => p.id === id)?.activo === false ? " · inactivo" : ""}
+                          </div>
+                        )}
                         {f.atrasadas > 0 && (
                           <div className="note atrasada">
                             {f.atrasadas} con cierre vencido
@@ -441,6 +475,45 @@ export default function Pronostico() {
         )}
       </Panel>
 
+      {conBase && (
+        <Panel titulo={`Base instalada por comercial · ${nombreMes(mes)}`} color="adm">
+          <p className="note" style={{ marginTop: 0 }}>
+            Clientes ya instalados: renovaciones y ampliaciones (venta cruzada) ganadas en el mes frente a la meta del
+            plan anual, y lo que está abierto para cerrar este mes.
+          </p>
+          <div className="tabla-scroll">
+            <table className="tabla-pronostico">
+              <thead>
+                <tr>
+                  <th>Comercial</th>
+                  <th>Meta renovación</th>
+                  <th>Renovado</th>
+                  <th className="col-avance">Avance</th>
+                  <th>Renovación abierta</th>
+                  <th>Meta ampliación</th>
+                  <th>Ampliado</th>
+                  <th className="col-avance">Avance</th>
+                  <th>Ampliación abierta</th>
+                </tr>
+              </thead>
+              <tbody>
+                {personas
+                  .filter((id) => {
+                    const f = fila(id);
+                    return f.meta_renovacion + f.meta_ampliacion + f.renovado + f.ampliado + f.renovacion_abierta + f.ampliacion_abierta > 0;
+                  })
+                  .map((id) => (
+                    <BaseFila key={id ?? "sin"} titulo={id ? nombre(id) : "Sin responsable"} f={fila(id)} />
+                  ))}
+              </tbody>
+              <tfoot>
+                <BaseFila titulo="Equipo" f={equipo} />
+              </tfoot>
+            </table>
+          </div>
+        </Panel>
+      )}
+
       <div className="grid2">
         <Panel
           titulo={`Oportunidades que cierran en ${nombreMes(mes)} (${lista.length})`}
@@ -468,6 +541,9 @@ export default function Pronostico() {
                         </Link>
                       </b>
                       <div className="meta">
+                        {o.tipo && o.tipo !== "nueva" && (
+                          <span className="pill">{o.tipo === "renovacion" ? "Renovación" : "Ampliación"}</span>
+                        )}
                         <span>{etapaDe(o.etapa).nombre}</span>
                         <span className="money">
                           {cop(o.valor_mensual)}/mes
@@ -635,5 +711,29 @@ function Avance({
       </div>
       <small>{p === null ? "Sin meta" : `${p} %`}</small>
     </div>
+  );
+}
+
+/** Fila de la base instalada: renovación y ampliación frente a su meta. */
+function BaseFila({ titulo, f }: { titulo: string; f: Suma }) {
+  return (
+    <tr>
+      <td>
+        <b>{titulo}</b>
+        {f.base_atrasadas > 0 && <div className="note atrasada">{f.base_atrasadas} con cierre vencido</div>}
+      </td>
+      <td className="money">{f.meta_renovacion ? cop(f.meta_renovacion) : <span className="note">—</span>}</td>
+      <td className="money">{cop(f.renovado)}</td>
+      <td className="col-avance">
+        <Avance meta={f.meta_renovacion} ganado={f.renovado} comprometido={0} mejor={f.renovacion_abierta} />
+      </td>
+      <td className="money">{cop(f.renovacion_abierta)}</td>
+      <td className="money">{f.meta_ampliacion ? cop(f.meta_ampliacion) : <span className="note">—</span>}</td>
+      <td className="money">{cop(f.ampliado)}</td>
+      <td className="col-avance">
+        <Avance meta={f.meta_ampliacion} ganado={f.ampliado} comprometido={0} mejor={f.ampliacion_abierta} />
+      </td>
+      <td className="money">{cop(f.ampliacion_abierta)}</td>
+    </tr>
   );
 }

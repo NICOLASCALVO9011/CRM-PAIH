@@ -126,6 +126,14 @@ export interface FilaPronostico {
   ponderado: number;
   abiertas: number;
   atrasadas: number;
+  /** Metas de la cartera (clientes instalados) y lo logrado; vienen del plan anual. */
+  meta_renovacion?: number;
+  meta_ampliacion?: number;
+  renovado?: number;
+  ampliado?: number;
+  renovacion_abierta?: number;
+  ampliacion_abierta?: number;
+  base_atrasadas?: number;
 }
 
 export type EstadoPropuesta = "pendiente" | "aprobada" | "rechazada";

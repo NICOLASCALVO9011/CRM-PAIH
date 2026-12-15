@@ -22,6 +22,7 @@ import Pronostico from "./pages/Pronostico";
 import Informes from "./pages/Informes";
 import Comisiones from "./pages/Comisiones";
 import Calificacion from "./pages/Calificacion";
+import PlanVentas from "./pages/PlanVentas";
 import WhatsApp from "./pages/WhatsApp";
 import Cotizar from "./pages/Cotizar";
 import Configuracion from "./pages/Configuracion";
@@ -158,6 +159,7 @@ function Layout() {
           <Route path="/pronostico" element={<Con permiso="pronostico"><Pronostico /></Con>} />
           <Route path="/informes" element={<Con permiso="informes"><Informes /></Con>} />
           <Route path="/calificacion" element={<Con permiso="gerencia"><Calificacion /></Con>} />
+          <Route path="/plan" element={<Con permiso="gerencia"><PlanVentas /></Con>} />
           <Route path="/comisiones" element={<Con permiso="comisiones"><Comisiones /></Con>} />
           <Route path="/whatsapp" element={<Con permiso="whatsapp"><WhatsApp /></Con>} />
           <Route path="/erp" element={<Erp />} />
