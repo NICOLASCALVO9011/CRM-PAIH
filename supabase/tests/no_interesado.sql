@@ -1,4 +1,4 @@
--- Pruebas de «No está interesado» (20270412000000_no_interesado.sql).
+-- Pruebas de «No está interesado» (20270415100000_no_interesado.sql).
 -- Usuarios de flujo.sql: ...001 administrador, ...002 vendedor, ...003 gerente comercial.
 \set ON_ERROR_STOP on
 reset role;

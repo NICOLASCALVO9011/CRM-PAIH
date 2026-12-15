@@ -7,7 +7,7 @@
 --    pendientes de esa oportunidad: así no siguen saliendo en Mi día, ni en los avisos, ni en el resumen.
 --    Las automáticas se borran; las que creó una persona quedan hechas con una nota.
 -- La revisión diaria, el semáforo de salud y los avisos de oportunidad quieta ya excluyen las perdidas.
--- Correr después de 20270410000000_plan_ventas.sql.
+-- Correr después de 20270415000000_erp_tesoreria.sql.
 
 -- ---------------------------------------------------------------------------
 -- 1. Cerrar las tareas pendientes al perder
