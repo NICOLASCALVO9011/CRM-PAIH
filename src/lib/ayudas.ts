@@ -459,6 +459,18 @@ export const AYUDAS: Record<string, TextoAyuda> = {
     consejo: "Mejor horizontal, con fondo transparente o blanco, de hasta 512 KB.",
   },
 
+  // ── Actividades ────────────────────────────────────────────────────────────
+  "actividad.no_interesado": {
+    titulo: "Cuando el cliente no está interesado",
+    que: "Toda oportunidad abierta debe tener una tarea pendiente. Si el cliente dijo que no, lo normal es cerrarla como perdida para que deje de pedir tareas.",
+    casos: [
+      ["Cerrarla como perdida", "Se guarda la actividad, la oportunidad pasa a Perdida con su motivo, se cierran sus tareas pendientes y no se crean más. Sale del embudo y del pronóstico."],
+      ["Volver a intentar más adelante", "Si marca esa casilla y una fecha (por ejemplo en 3 o 6 meses), ese día aparece sola la tarea «Reactivar» con el contexto. Es la forma de dejarla «en nutrición» sin inflar el embudo."],
+      ["Seguir intentando", "La oportunidad sigue abierta y debe agendar el próximo paso, por ejemplo buscar a otra persona de la entidad que sí decida."],
+    ],
+    consejo: "Si quien dijo que no es el gerente, ciérrela como perdida y ponga fecha para volver a intentar cuando cambie el presupuesto o la gerencia.",
+  },
+
   // ── Tesorería ──────────────────────────────────────────────────────────────
   "tesoreria.saldo_inicial": {
     titulo: "Saldo inicial",
