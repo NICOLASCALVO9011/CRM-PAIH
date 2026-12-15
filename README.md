@@ -129,8 +129,9 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20270210000000_asistente_ia.sql`](supabase/migrations/20270210000000_asistente_ia.sql),
    [`20270215000000_whatsapp.sql`](supabase/migrations/20270215000000_whatsapp.sql),
    [`20270220000000_endurecer_permisos.sql`](supabase/migrations/20270220000000_endurecer_permisos.sql),
-   [`20270225000000_nombre_sistema.sql`](supabase/migrations/20270225000000_nombre_sistema.sql) y
-   [`20270301000000_revision_seguridad.sql`](supabase/migrations/20270301000000_revision_seguridad.sql), y las que siguen en la carpeta, en orden de nombre.
+   [`20270225000000_nombre_sistema.sql`](supabase/migrations/20270225000000_nombre_sistema.sql),
+   [`20270301000000_revision_seguridad.sql`](supabase/migrations/20270301000000_revision_seguridad.sql) y
+   [`20270305000000_resumenes_automaticos.sql`](supabase/migrations/20270305000000_resumenes_automaticos.sql), y las que siguen en la carpeta, en orden de nombre.
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo, o mejor active las
    [actualizaciones automáticas de la base](#8-actualizaciones-automáticas-de-la-base) y GitHub lo hará por usted.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
@@ -212,7 +213,8 @@ envía un correo al responsable. Los correos salen con [Resend](https://resend.c
 
 | Aviso | Cuándo | A quién |
 |---|---|---|
-| Resumen del día | Lunes a viernes, 7 a. m. | Cada persona con tareas vencidas, de hoy u oportunidades sin próximo paso |
+| Resumen del día | Los días y la hora que elija la gerencia (por defecto lunes a viernes, 7 a. m.) | Cada persona, solo con lo suyo: visitas y tareas de hoy, vencidas, oportunidades en riesgo y sin próximo paso, propuestas por vencer y su meta |
+| Informe semanal | El día y la hora que elija la gerencia (por defecto lunes, 7 a. m.) | Solo personas con «Funciones de gerencia»: ganadas, perdidas, movimiento, pronóstico del mes y en riesgo. Sin comisiones |
 | Propuesta por aprobar | Al enviarla a aprobación (o una versión nueva) | Directores y administradores, menos quien la envió |
 | Propuesta aprobada o rechazada | Al revisarla | Quien la envió, con el comentario |
 | Oportunidad quieta | Sin movimiento en 15 días (configurable), una vez por cada periodo quieto | Responsable y dirección |
@@ -220,6 +222,16 @@ envía un correo al responsable. Los correos salen con [Resend](https://resend.c
 
 La revisión de las 7 a. m. también crea las tareas de «Retomar contacto» aunque nadie abra el CRM. En
 **Integrations › Cron** debe aparecer `paih-revision-diaria` (`0 12 * * 1-5`, que son las 7 a. m. de Colombia).
+
+**Resúmenes automáticos** (Configuración › Resúmenes automáticos, solo «Funciones de gerencia»): encender o apagar
+cada uno, la hora, los días, quiénes reciben el resumen diario (vendedores, gerentes, administradores) y quiénes reciben
+el informe semanal. Botones para ver cómo se ve hoy y para enviárselo a uno mismo. Cada cambio queda en
+Seguridad › Auditoría. Salen por la misma cola de avisos, así que también llegan por WhatsApp a quien lo active en
+Mi perfil. En **Integrations › Cron** debe aparecer `paih-automatizaciones` (`5,20,35,50 * * * *`): cada 15 minutos
+revisa si ya es la hora y envía una sola vez por día; si el servidor estuvo caído, se pone al día dentro de las 3 horas
+siguientes. **En otro servidor** (otro PostgreSQL, u otro motor reescribiendo estas funciones) basta con que cualquier
+programador llame `select public.procesar_automatizaciones();` cada 15 minutos: toda la lógica vive en esa función y
+en `texto_resumen_diario` y `texto_informe_semanal`, sin nada propio de Supabase salvo la cola de envío.
 
 Para cambiar la clave de Resend: `select vault.update_secret((select id from vault.secrets where name = 'resend_api_key'), 're_nueva');`
 

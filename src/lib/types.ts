@@ -251,6 +251,14 @@ export interface Configuracion {
   whatsapp_version?: string;
   whatsapp_proveedor?: "meta" | "zernio";
   zernio_cuenta_id?: string;
+  resumen_hora?: number;
+  resumen_dias?: number[];
+  resumen_roles?: ("comercial" | "director" | "admin")[];
+  resumen_vacio?: boolean;
+  informe_semanal?: boolean;
+  informe_dia?: number;
+  informe_hora?: number;
+  informe_destinatarios?: string[];
 }
 
 export interface Aviso {
