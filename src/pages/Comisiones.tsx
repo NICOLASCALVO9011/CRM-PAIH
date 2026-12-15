@@ -8,11 +8,13 @@ import { ESTADO_COMISION, TIPOS_VENTA, usePuedeVerComisiones, type FilaComision,
 import { ErrorBox, Panel } from "../components/ui";
 import { MarcarPago } from "../components/MarcarPago";
 import { useConfirmar } from "../components/Confirmar";
+import { useNombreEmpresa } from "../lib/nombreSistema";
 
 const sumaDe = (fs: FilaComision[]) => fs.reduce((a, f) => a + Number(f.total), 0);
 
 /** Liquidación mensual de comisiones: lo ganado el mes anterior, por comercial, exportable. */
 export default function Comisiones() {
+  const empresa = useNombreEmpresa();
   const { confirmar } = useConfirmar();
   const { nombre, puede } = useSession();
   const puedeAprobar = usePuedeVerComisiones();
@@ -65,7 +67,7 @@ export default function Comisiones() {
 
   const exportar = () => {
     const t: (string | number | null)[][] = [
-      [`Liquidación de comisiones PAIH · ${nombreMes(mes)}`, cerrada ? `Cerrada el ${fechaHora(cerrada.cerrada_en)}` : "Borrador (sin cerrar)"],
+      [`Liquidación de comisiones ${empresa} · ${nombreMes(mes)}`, cerrada ? `Cerrada el ${fechaHora(cerrada.cerrada_en)}` : "Borrador (sin cerrar)"],
       [],
       ["Comercial", "Entidad", "Oportunidad", "Tipo", "Ganada", "Pago del cliente", "Valor mensual", "Implementación", "Comisión implementación", "Comisión suscripción", "Bono", "Total", "Estado", "Cálculo"],
     ];

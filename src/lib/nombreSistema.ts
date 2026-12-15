@@ -52,3 +52,53 @@ export function useNombreSistema(consultar = false): string {
   }, [consultar]);
   return nombre;
 }
+
+/**
+ * Nombre de la empresa: el nombre del sistema sin «CRM» o «Sistema» al inicio («CRM PAIH» → «PAIH»).
+ * Es el que se usa donde se habla de quien vende: «un asesor de …», «Tableros …», propuesta, WhatsApp.
+ * Misma regla que public.empresa_de() en la base (migración 20270405000000_nombre_en_todo.sql).
+ */
+export function nombreEmpresa(nombreSistema: string): string {
+  const n = nombreSistema.trim();
+  const sin = n.replace(/^\s*(crm|sistema)(\s+de)?\s+/i, "").replace(/\s+crm\s*$/i, "").trim();
+  return sin || n;
+}
+
+export function useNombreEmpresa(consultar = false): string {
+  return nombreEmpresa(useNombreSistema(consultar));
+}
+
+export interface IdentidadPublica {
+  sistema: string;
+  empresa: string;
+  logo: string | null;
+}
+
+/**
+ * Nombre y logo para las páginas sin sesión (formulario de contacto, propuesta en línea). Mientras llega la
+ * respuesta usa el último nombre guardado en el equipo; sin la migración 20270405 se queda con ese.
+ */
+export function useIdentidadPublica(): IdentidadPublica {
+  const [id, setId] = useState<IdentidadPublica>(() => {
+    const s = nombreGuardado();
+    return { sistema: s, empresa: nombreEmpresa(s), logo: null };
+  });
+  useEffect(() => {
+    let vivo = true;
+    supabase.rpc("identidad_publica").then(({ data, error }) => {
+      if (!vivo || error || !data || typeof data !== "object") return;
+      const d = data as Partial<IdentidadPublica>;
+      const sistema = typeof d.sistema === "string" && d.sistema.trim() ? d.sistema.trim() : nombreGuardado();
+      setId({
+        sistema,
+        empresa: typeof d.empresa === "string" && d.empresa.trim() ? d.empresa.trim() : nombreEmpresa(sistema),
+        logo: typeof d.logo === "string" && d.logo ? d.logo : null,
+      });
+      document.title = sistema;
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  return id;
+}

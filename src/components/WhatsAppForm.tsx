@@ -5,6 +5,7 @@ import { useSession } from "../lib/session";
 import { cop, fecha } from "../lib/format";
 import { CATEGORIAS, formatoNumero, nombreVariable, numeroWhatsApp, vistaPrevia, type PlantillaWhatsApp } from "../lib/whatsapp";
 import type { Contacto, Entidad, Propuesta } from "../lib/types";
+import { useNombreEmpresa } from "../lib/nombreSistema";
 
 type ContactoWA = Contacto & { whatsapp_autoriza?: boolean };
 
@@ -30,6 +31,7 @@ export function WhatsAppForm({
   onCerrar: () => void;
   onEnviado: (r: { contactoId: string | null; plantilla: string; texto: string }) => void;
 }) {
+  const empresa = useNombreEmpresa();
   const { perfil } = useSession();
   const [plantillas, setPlantillas] = useState<PlantillaWhatsApp[]>([]);
   const [contactos, setContactos] = useState<ContactoWA[]>([]);
@@ -173,7 +175,7 @@ export function WhatsAppForm({
           {pideAutorizacion && (
             <label className="check">
               <input type="checkbox" checked={autoriza} onChange={(e) => setAutoriza(e.target.checked)} />
-              {contacto!.nombre} aceptó recibir mensajes de PAIH por WhatsApp (queda registrado con su nombre y la fecha).
+              {contacto!.nombre} aceptó recibir mensajes de {empresa} por WhatsApp (queda registrado con su nombre y la fecha).
             </label>
           )}
         </>

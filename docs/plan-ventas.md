@@ -47,7 +47,7 @@ Pruebas: `npm run probar:plan`.
 
 ## Base de datos
 
-`supabase/migrations/20270405000000_plan_ventas.sql`: tabla `planes_venta` (supuestos y vendedores en JSON, un
+`supabase/migrations/20270410000000_plan_ventas.sql`: tabla `planes_venta` (supuestos y vendedores en JSON, un
 oficial por año, nombres únicos por año), permisos con `puede_aprobar()` y auditoría. `metas` gana `renovacion_valor`
 y `ampliacion_valor`; la vista `pronostico_mensual` agrega al final `meta_renovacion`, `meta_ampliacion`, `renovado` y
 `ampliado`, y el Pronóstico muestra la columna «Cartera» cuando hay datos. Para otra base (SQL Server)

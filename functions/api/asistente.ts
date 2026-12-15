@@ -80,7 +80,7 @@ const ESQUEMAS: Record<Tipo, Record<string, unknown>> = {
   correo: CORREO_SCHEMA,
 };
 
-const SISTEMA = `Usted es el asistente comercial del CRM de PAIH. Ayuda a los comerciales a avanzar oportunidades de venta con clínicas y hospitales de Colombia.
+const sistema = (empresa: string) => `Usted es el asistente comercial del CRM de ${empresa}. Ayuda a los comerciales a avanzar oportunidades de venta con clínicas y hospitales de Colombia.
 
 Reglas:
 - Escriba en español de Colombia, claro y cordial. Trate de «usted» al cliente.
@@ -125,6 +125,12 @@ export async function onRequestPost({ request, env }: Contexto): Promise<Respons
       body: JSON.stringify(args),
     });
 
+  // Nombre de la empresa (Configuración › Sistema); sin la migración 20270405, un texto neutro.
+  const empresa = rpc("nombre_empresa", {})
+    .then((r) => (r.ok ? r.json() : null))
+    .then((v) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 60) : "la empresa"))
+    .catch(() => "la empresa");
+
   let ri: Response;
   try {
     ri = await rpc("asistente_iniciar", { p_oportunidad: oportunidad, p_tipo: tipo, p_indicacion: indicacion });
@@ -168,7 +174,7 @@ export async function onRequestPost({ request, env }: Contexto): Promise<Respons
       max_tokens: 8000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: SISTEMA,
+      system: sistema(await empresa),
       output_config: { effort: tipo === "analisis" ? "medium" : "low", format: { type: "json_schema", schema: ESQUEMAS[tipo] } },
       messages: [{ role: "user", content: usuario }],
     });

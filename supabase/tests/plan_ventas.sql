@@ -1,4 +1,4 @@
--- Pruebas del plan estratégico de ventas (20270405000000_plan_ventas.sql).
+-- Pruebas del plan estratégico de ventas (20270410000000_plan_ventas.sql).
 -- Usuarios de flujo.sql: ...001 administrador, ...002 vendedor, ...003 gerente comercial.
 \set ON_ERROR_STOP on
 reset role;

@@ -1,4 +1,4 @@
--- Plan estratégico de ventas (CRM › Plan anual). Ejecutar después de 20270330000000_erp_facturacion.sql.
+-- Plan estratégico de ventas (CRM › Plan anual). Ejecutar después de 20270405000000_nombre_en_todo.sql.
 --
 --  planes_venta: cada fila es un escenario del año (por ejemplo «4 vendedores» o «10 vendedores, 6 desde abril»),
 --  con sus supuestos y su equipo guardados en JSON. El cálculo de la proyección NO está en la base: vive en

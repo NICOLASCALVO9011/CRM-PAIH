@@ -27,6 +27,7 @@ import {
 import { NumeroInput } from "../components/NumeroInput";
 import { Cargando, ErrorBox, Modal, Panel, Pill } from "../components/ui";
 import { useConfirmar } from "../components/Confirmar";
+import { useNombreEmpresa } from "../lib/nombreSistema";
 
 const GUIA_DIAN = "https://micrositios.dian.gov.co/sistema-de-facturacion-electronica/facturacion-gratuita-dian/";
 const PILL_CONTRATO: Record<EstadoContrato, string> = { borrador: "pendiente", activo: "aprobada", suspendido: "rechazada", terminado: "perdido" };
@@ -116,10 +117,11 @@ export function Contratos() {
 }
 
 function ContratoForm({ contrato, ivaEmisor, onCerrar, onGuardado }: { contrato: Contrato | "nuevo" | null; ivaEmisor: number; onCerrar: () => void; onGuardado: () => void }) {
+  const empresa = useNombreEmpresa();
   const abierto = contrato !== null;
   const c = contrato === "nuevo" ? null : contrato;
   const clientes = useQuery(() => supabase.from("terceros_lista").select("id,nombre").eq("es_cliente", true).eq("activo", true).order("nombre"), [abierto]);
-  const vacio = { tercero_id: "", concepto: "Suscripción tableros PAIH", valor_mensual: 0, valor_implementacion: 0, cuotas_implementacion: 1, con_iva: false, mes_inicio: mesActual().slice(0, 7), meses: 12, estado: "borrador" as EstadoContrato, notas: "" };
+  const vacio = { tercero_id: "", concepto: `Suscripción tableros ${empresa}`, valor_mensual: 0, valor_implementacion: 0, cuotas_implementacion: 1, con_iva: false, mes_inicio: mesActual().slice(0, 7), meses: 12, estado: "borrador" as EstadoContrato, notas: "" };
   const [v, setV] = useState(vacio);
   const [abiertoAntes, setAbiertoAntes] = useState(false);
   const [error, setError] = useState("");
