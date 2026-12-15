@@ -18,7 +18,7 @@ export default function Propuestas() {
     () => supabase.from("propuestas").select("*, oportunidades(id,titulo,entidad_id,entidades(nombre))").order("actualizado_en", { ascending: false }),
     [],
   );
-  const todas = (q.data as Propuesta[] | null) ?? [];
+  const todas = useMemo(() => (q.data as Propuesta[] | null) ?? [], [q.data]);
   const filas = useMemo(() => {
     const b = buscar.trim().toLowerCase();
     return todas.filter((p) => {

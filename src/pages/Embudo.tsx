@@ -73,7 +73,7 @@ export default function Embudo() {
   const [error, setError] = useState("");
 
   const q = useQuery(() => supabase.from("oportunidades").select("*, entidades(id,nombre,ciudad,departamento)").order("actualizado_en", { ascending: false }), []);
-  const lista = (q.data as Oportunidad[] | null) ?? [];
+  const lista = useMemo(() => (q.data as Oportunidad[] | null) ?? [], [q.data]);
   // Próximo paso de cada oportunidad: su tarea pendiente más cercana.
   const pend = useQuery(
     () => supabase.from("tareas").select("oportunidad_id,titulo,vence").eq("hecha", false).not("oportunidad_id", "is", null).order("vence").limit(5000),
