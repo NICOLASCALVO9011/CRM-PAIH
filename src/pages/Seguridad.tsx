@@ -8,6 +8,7 @@ import { CATALOGO, PERMISOS_POR_DEFECTO, ROLES, ROLES_AYUDA, type Permiso } from
 import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Interruptor, Panel, Pestanas } from "../components/ui";
 import { Auditoria } from "../components/Auditoria";
+import { useConfirmar } from "../components/Confirmar";
 
 type PestanaId = "usuarios" | "roles" | "auditoria" | "bitacora" | "revision";
 type FilaPermiso = { rol: Rol; permiso: Permiso; permitido: boolean };
@@ -28,6 +29,7 @@ function RolChip({ rol }: { rol: Rol }) {
 
 /* ------------------------------------------------------------------ Usuarios */
 function Usuarios() {
+  const { confirmar: preguntar } = useConfirmar();
   const { perfiles, perfil, recargarPerfiles } = useSession();
   const [error, setError] = useState("");
   const [buscar, setBuscar] = useState("");
@@ -60,7 +62,7 @@ function Usuarios() {
   };
 
   const cambiar = async (id: string, datos: { rol?: Rol; activo?: boolean; nombre?: string; cargo?: string }, confirmar?: string) => {
-    if (confirmar && !window.confirm(confirmar)) return;
+    if (confirmar && !(await preguntar({ titulo: "Confirmar cambio", mensaje: confirmar, textoAceptar: "Sí, cambiar" }))) return;
     setError("");
     const { error } = await supabase.from("perfiles").update(datos).eq("id", id);
     if (error) setError(errorText(error));
@@ -181,6 +183,7 @@ function Usuarios() {
 
 /* --------------------------------------------------------- Roles y permisos */
 function RolesPermisos() {
+  const { confirmar } = useConfirmar();
   const { perfiles, recargarPermisos } = useSession();
   const q = useQuery(() => supabase.from("permisos_rol").select("rol, permiso, permitido"), []);
   const [filas, setFilas] = useState<FilaPermiso[]>([]);
@@ -207,7 +210,7 @@ function RolesPermisos() {
     recargarPermisos();
   };
   const restaurar = async (rol: Rol) => {
-    if (!window.confirm(`¿Volver a los permisos por defecto de ${ROLES[rol]}?`)) return;
+    if (!(await confirmar({ titulo: "Permisos por defecto", mensaje: `¿Volver a los permisos por defecto de ${ROLES[rol]}?`, textoAceptar: "Restaurar" }))) return;
     const defecto = PERMISOS_POR_DEFECTO[rol];
     const cambios = filas.filter((f) => f.rol === rol && f.permitido !== defecto.includes(f.permiso));
     for (const f of cambios) await guardar(rol, f.permiso, !f.permitido);

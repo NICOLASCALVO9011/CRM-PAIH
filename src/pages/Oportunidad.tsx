@@ -20,8 +20,10 @@ import { usePuedeVerComisiones } from "../lib/comisiones";
 import { AsistentePanel } from "../components/AsistentePanel";
 import { CalificacionPanel } from "../components/CalificacionPanel";
 import type { CorreoIA } from "../lib/asistente";
+import { useConfirmar } from "../components/Confirmar";
 
 export default function OportunidadPage() {
+  const { confirmar, avisar } = useConfirmar();
   const { id = "" } = useParams();
   const nav = useNavigate();
   const { nombre, puedeAprobar, puede } = useSession();
@@ -67,7 +69,7 @@ export default function OportunidadPage() {
   };
 
   const eliminar = async () => {
-    if (!o || !confirm(`¿Eliminar la oportunidad «${o.titulo}» con sus tareas e historial?`)) return;
+    if (!o || !(await confirmar({ titulo: "Eliminar oportunidad", mensaje: `¿Eliminar la oportunidad «${o.titulo}» con sus tareas e historial?`, textoAceptar: "Eliminar", peligro: true }))) return;
     const { error } = await supabase.from("oportunidades").delete().eq("id", o.id);
     if (error) return setError(/propuestas|foreign key|violates/i.test(error.message) ? "No se puede eliminar porque tiene propuestas con consecutivo. Márquela como perdida." : errorText(error));
     nav("/embudo");
@@ -104,7 +106,7 @@ export default function OportunidadPage() {
               type="button"
               title="Abre una oportunidad nueva en Prospecto con un primer paso para hoy; esta queda como historia"
               onClick={async () => {
-                if (!confirm(`¿Reactivar «${o.titulo}»? Se crea una oportunidad nueva en Prospecto con la tarea de retomar contacto hoy.`)) return;
+                if (!(await confirmar({ titulo: "Reactivar oportunidad", mensaje: `¿Reactivar «${o.titulo}»? Se crea una oportunidad nueva en Prospecto con la tarea de retomar contacto hoy.`, textoAceptar: "Reactivar" }))) return;
                 setError("");
                 const { data, error } = await supabase.rpc("reactivar_oportunidad", { p_oportunidad: o.id });
                 if (error) return setError(errorText(error));
@@ -119,7 +121,7 @@ export default function OportunidadPage() {
               type="button"
               title="Abre una oportunidad para ofrecer a este cliente los módulos en «Opción de compra»"
               onClick={async () => {
-                if (!confirm("¿Abrir una oportunidad para ofrecer los módulos opcionales a este cliente?")) return;
+                if (!(await confirmar({ titulo: "Ofrecer ampliación", mensaje: "¿Abrir una oportunidad para ofrecer los módulos opcionales a este cliente?", textoAceptar: "Abrir oportunidad" }))) return;
                 setError("");
                 const { data, error } = await supabase.rpc("ofrecer_ampliacion", { p_oportunidad: o.id });
                 if (error) return setError(errorText(error));
@@ -269,7 +271,7 @@ export default function OportunidadPage() {
                       <div style={{ marginTop: 4 }}>
                         <MarcarPago entidad={o.entidades?.nombre ?? o.titulo} onMarcar={async (dia) => {
                           const { error } = await supabase.from("oportunidades").update({ pago_recibido: dia }).eq("id", o.id);
-                          if (error) alert("No se marcó el pago: " + errorText(error));
+                          if (error) await avisar("No se marcó el pago: " + errorText(error), "Pago");
                           op.reload();
                         }} />
                       </div>

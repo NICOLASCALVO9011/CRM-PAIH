@@ -465,6 +465,30 @@ dialog .wa-burbuja { max-width: 100%; margin: 6px 0; }
 .wa-checklist li.hecho { color: var(--m-rad); font-weight: 600; }
 .pasos { padding-left: 18px; margin: 0 0 8px; } .pasos li { margin-bottom: 4px; }
 
+/* Confirmaciones del sistema (reemplazan las ventanas del navegador) */
+dialog.confirmar { width: min(460px, calc(100vw - 24px)); }
+dialog.confirmar .mensaje { white-space: pre-line; color: var(--fg); }
+dialog.confirmar .puntos { margin: 0; padding-left: 20px; color: var(--fg); }
+button.peligro { background: var(--bad); border-color: var(--bad); color: #fff; }
+
+/* Colores y logo del sistema */
+.marca-colores { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.marca-colores .color { display: flex; gap: 6px; align-items: center; }
+.marca-colores input[type=color] { width: 42px; height: 34px; padding: 2px; flex: none; cursor: pointer; }
+.marca-revision { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: .82rem; }
+.marca-revision li { display: flex; gap: 8px; align-items: baseline; }
+.marca-revision li b { font-variant-numeric: tabular-nums; min-width: 4.5em; }
+.marca-revision li.ok b { color: var(--m-rad); } .marca-revision li.mal b { color: var(--bad); }
+.marca-muestra { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.marca-muestra .barra { color: #fff; padding: 8px 12px; font-family: var(--display); font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.marca-muestra .barra img { max-height: 28px; max-width: 120px; object-fit: contain; }
+.marca-muestra .cuerpo { padding: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.marca-muestra .cuerpo h3 { flex-basis: 100%; }
+.marca-muestra .cuerpo small { color: #5a6a80; flex-basis: 100%; }
+.marca-muestra .cuerpo .boton { color: #fff; border-radius: 6px; padding: 6px 12px; font-weight: 600; }
+.logo-vista { display: flex; align-items: center; justify-content: center; min-height: 90px; background: var(--chip); border: 1px dashed var(--line); border-radius: 8px; padding: 10px; }
+.logo-vista img { max-height: 80px; max-width: 100%; object-fit: contain; }
+.logo-propio { max-height: 38px; max-width: 140px; object-fit: contain; border-radius: 4px; background: #fff; padding: 2px; }
 /* Calificación de oportunidades */
 .cal-resumen { display: flex; gap: 14px; align-items: center; border-left: 5px solid var(--c); padding: 4px 0 4px 12px; margin-bottom: 8px; }
 .cal-numero { text-align: center; min-width: 58px; }

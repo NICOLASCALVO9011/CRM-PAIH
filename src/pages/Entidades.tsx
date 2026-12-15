@@ -10,6 +10,7 @@ import { ESTADO_ENTIDAD, INFORMES_ACTUALES, MESES, ORIGENES, descargarCSV, diasD
 import type { Contacto, Entidad } from "../lib/types";
 import { Cargando, ErrorBox, Pill } from "../components/ui";
 import { EntidadForm } from "../components/forms";
+import { useConfirmar } from "../components/Confirmar";
 
 type Fila = Entidad & { contactos: Pick<Contacto, "nombre" | "cargo" | "es_gerente" | "correo" | "telefono">[]; oportunidades: { id: string; etapa: string }[] };
 
@@ -163,12 +164,13 @@ export default function Entidades() {
 
 /** Parejas que parecen la misma entidad, con la opción de fusionarlas (solo la dirección). */
 function Duplicados({ filas, onFusion }: { filas: Fila[]; onFusion: () => void }) {
+  const { confirmar } = useConfirmar();
   const parejas = useMemo(() => parejasDuplicadas(filas), [filas]);
   const [ocupado, setOcupado] = useState("");
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const fusionar = async (conservar: Fila, eliminar: Fila) => {
-    if (!window.confirm(`¿Fusionar «${eliminar.nombre}» dentro de «${conservar.nombre}»?\n\nSus contactos, oportunidades y tareas pasan a «${conservar.nombre}», se completan los datos que le falten y «${eliminar.nombre}» se borra. No se puede deshacer.`)) return;
+    if (!(await confirmar({ titulo: "Fusionar entidades", mensaje: `¿Fusionar «${eliminar.nombre}» dentro de «${conservar.nombre}»?\n\nSus contactos, oportunidades y tareas pasan a «${conservar.nombre}», se completan los datos que le falten y «${eliminar.nombre}» se borra. No se puede deshacer.`, textoAceptar: "Fusionar", peligro: true }))) return;
     setOcupado(conservar.id + eliminar.id);
     setError("");
     setMsg("");

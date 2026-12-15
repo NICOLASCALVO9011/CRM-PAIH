@@ -16,6 +16,7 @@ import { SistemaConfig } from "../components/SistemaConfig";
 import { CalificacionConfig } from "../components/CalificacionConfig";
 import { ResumenesConfig } from "../components/ResumenesConfig";
 import { DEPARTAMENTOS } from "../lib/divipola";
+import { useConfirmar } from "../components/Confirmar";
 
 function MiPerfil() {
   const { perfil, recargarPerfiles } = useSession();
@@ -833,6 +834,7 @@ function Postventa() {
 
 /** Probabilidad por etapa: la fija de siempre o la conversión real del equipo. */
 function Probabilidad() {
+  const { confirmar } = useConfirmar();
   const { puedeAprobar } = useSession();
   const conv = useQuery(() => supabase.from("conversion_etapas").select("*").order("orden"), []);
   const conf = useQuery(() => supabase.from("configuracion").select("probabilidad_real").eq("id", 1).maybeSingle(), []);
@@ -851,7 +853,7 @@ function Probabilidad() {
     conf.reload();
   };
   const aplicar = async () => {
-    if (!confirm("¿Poner la probabilidad sugerida a todas las oportunidades abiertas? Se reemplaza la que cada comercial haya escrito a mano.")) return;
+    if (!(await confirmar({ titulo: "Aplicar probabilidad sugerida", mensaje: "¿Poner la probabilidad sugerida a todas las oportunidades abiertas? Se reemplaza la que cada comercial haya escrito a mano.", textoAceptar: "Aplicar a todas" }))) return;
     setOcupado(true);
     const { data, error } = await supabase.rpc("aplicar_probabilidad_real");
     setOcupado(false);

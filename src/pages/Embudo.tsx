@@ -11,6 +11,7 @@ import { LIMITES_POR_DEFECTO, SALUD, saludDe, type LimitesEtapa, type ProximoPas
 import { OportunidadForm } from "../components/forms";
 import { criteriosFaltantes } from "../components/GuiaPanel";
 import { PerdidaCampos, columnasPerdida, perdidaVacia, type DatosPerdida } from "../components/forms";
+import { useConfirmar } from "../components/Confirmar";
 
 /** Preferencias de vista que se recuerdan en este navegador (si el navegador lo permite). */
 function leer<T>(k: string, def: T): T {
@@ -54,6 +55,7 @@ const TEMPERATURAS: Record<Exclude<Temperatura, "">, string> = {
 };
 
 export default function Embudo() {
+  const { confirmar } = useConfirmar();
   const { perfiles, nombre, puede } = useSession();
   const nav = useNavigate();
   const [resp, setResp] = usePref("responsable", "");
@@ -184,7 +186,12 @@ export default function Embudo() {
       const faltan = criteriosFaltantes(o, guiaDe(o.etapa));
       if (
         faltan.length &&
-        !confirm(`Para salir de ${etapaDe(o.etapa).nombre} falta:\n\n• ${faltan.join("\n• ")}\n\n¿Avanzar «${o.titulo}» a ${etapaDe(et).nombre} de todas formas?`)
+        !(await confirmar({
+          titulo: "Faltan datos de la etapa",
+          mensaje: `Para salir de ${etapaDe(o.etapa).nombre} falta:`,
+          puntos: faltan,
+          textoAceptar: `Avanzar a ${etapaDe(et).nombre} de todas formas`,
+        }))
       )
         return;
     }

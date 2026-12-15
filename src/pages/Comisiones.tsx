@@ -7,11 +7,13 @@ import { cop, descargarCSV, fecha, fechaHora, hoy, mesMas, nombreMes } from "../
 import { ESTADO_COMISION, TIPOS_VENTA, usePuedeVerComisiones, type FilaComision, type Liquidacion } from "../lib/comisiones";
 import { ErrorBox, Panel } from "../components/ui";
 import { MarcarPago } from "../components/MarcarPago";
+import { useConfirmar } from "../components/Confirmar";
 
 const sumaDe = (fs: FilaComision[]) => fs.reduce((a, f) => a + Number(f.total), 0);
 
 /** Liquidación mensual de comisiones: lo ganado el mes anterior, por comercial, exportable. */
 export default function Comisiones() {
+  const { confirmar } = useConfirmar();
   const { nombre, puede } = useSession();
   const puedeAprobar = usePuedeVerComisiones();
   const mesHoy = hoy().slice(0, 8) + "01";
@@ -39,7 +41,7 @@ export default function Comisiones() {
     liq.reload();
   };
   const cerrar = async () => {
-    if (!confirm(`¿Cerrar la liquidación de ${nombreMes(mes)} por ${cop(sumaDe(aPagar))}? Queda guardada tal como está y esas oportunidades no se vuelven a pagar.`)) return;
+    if (!(await confirmar({ titulo: "Cerrar liquidación", mensaje: `¿Cerrar la liquidación de ${nombreMes(mes)} por ${cop(sumaDe(aPagar))}? Queda guardada tal como está y esas oportunidades no se vuelven a pagar.`, textoAceptar: "Cerrar liquidación" }))) return;
     setOcupado(true);
     const { data, error } = await supabase.rpc("cerrar_liquidacion", { p_mes: mes });
     setOcupado(false);
@@ -47,7 +49,7 @@ export default function Comisiones() {
     recargar();
   };
   const reabrir = async () => {
-    if (!confirm("¿Reabrir la liquidación? Se vuelve a calcular con los porcentajes y datos actuales.")) return;
+    if (!(await confirmar({ titulo: "Reabrir liquidación", mensaje: "¿Reabrir la liquidación? Se vuelve a calcular con los porcentajes y datos actuales.", textoAceptar: "Reabrir" }))) return;
     setOcupado(true);
     const { error } = await supabase.rpc("reabrir_liquidacion", { p_mes: mes });
     setOcupado(false);

@@ -5,6 +5,7 @@ import { useQuery } from "../lib/useQuery";
 import { diasDesde, etapaFinal } from "../lib/format";
 import type { Contacto, Oportunidad, Papel, Participante, Postura } from "../lib/types";
 import { Panel } from "./ui";
+import { useConfirmar } from "./Confirmar";
 
 export const PAPELES: Record<Papel, string> = {
   firma: "Firma (gerente)",
@@ -36,6 +37,7 @@ export function alertasComite(o: Pick<Oportunidad, "etapa">, ps: Pick<Participan
 
 /** Quiénes de la entidad participan en la compra, con su papel, postura y último contacto. */
 export function ComitePanel({ oportunidad }: { oportunidad: Oportunidad }) {
+  const { confirmar } = useConfirmar();
   const q = useQuery(() => supabase.from("comite_compra").select("*").eq("oportunidad_id", oportunidad.id).order("creado_en"), [oportunidad.id]);
   const cs = useQuery(() => supabase.from("contactos").select("id,nombre,cargo,rol_compra,es_gerente").eq("entidad_id", oportunidad.entidad_id).order("nombre"), [oportunidad.entidad_id]);
   const [agregar, setAgregar] = useState("");
@@ -52,7 +54,7 @@ export function ComitePanel({ oportunidad }: { oportunidad: Oportunidad }) {
     q.reload();
   };
   const quitar = async (p: Participante) => {
-    if (!confirm(`¿Quitar a ${p.nombre} de esta oportunidad? El contacto sigue en la entidad.`)) return;
+    if (!(await confirmar({ titulo: "Quitar del comité", mensaje: `¿Quitar a ${p.nombre} de esta oportunidad? El contacto sigue en la entidad.`, textoAceptar: "Quitar" }))) return;
     setError("");
     const { error } = await supabase.from("oportunidad_contactos").delete().eq("oportunidad_id", oportunidad.id).eq("contacto_id", p.contacto_id);
     if (error) setError(errorText(error));

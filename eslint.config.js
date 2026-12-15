@@ -11,6 +11,8 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       "@typescript-eslint/no-explicit-any": "off",
+      // Nada de ventanas del navegador (confirm, alert, prompt): se usa useConfirmar() de src/components/Confirmar.tsx.
+      "no-alert": "error",
     },
   },
 );

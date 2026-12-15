@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { supabase, errorText } from "../lib/supabase";
 import { useNombreSistema } from "../lib/nombreSistema";
+import { urlLogo, useMarca } from "../lib/marca";
 
 export default function Login() {
   const nombreSistema = useNombreSistema();
+  const logo = urlLogo(useMarca().logo);
   const [correo, setCorreo] = useState("");
   const [clave, setClave] = useState("");
   const [modo, setModo] = useState<"clave" | "enlace">("clave");
@@ -34,7 +36,8 @@ export default function Login() {
     <div className="auth">
       <aside className="auth-side">
         <div className="marca">
-          <img src="/icono-paih.webp" alt="" width={44} height={50} />
+          {/* Con logo propio, el logo grande va al lado del formulario; aquí solo el nombre. */}
+          {!logo && <img src="/icono-paih.webp" alt="" width={44} height={50} />}
           <span>
             <b>{nombreSistema}</b>
             <small>Equipo comercial</small>
@@ -70,7 +73,11 @@ export default function Login() {
       </aside>
 
       <main className="auth-main">
-        <img className="logo" src="/logo-paih.webp" alt="PAIH · Plataforma de Analítica e Inteligencia Hospitalaria" width={444} height={258} />
+        {logo ? (
+          <img className="logo" src={logo} alt={nombreSistema} style={{ objectFit: "contain", maxHeight: 180 }} />
+        ) : (
+          <img className="logo" src="/logo-paih.webp" alt="PAIH · Plataforma de Analítica e Inteligencia Hospitalaria" width={444} height={258} />
+        )}
         <form className="auth-card" onSubmit={enviar}>
           <h2>Ingresar</h2>
           <p className="sub">{modo === "clave" ? "Use el correo y la contraseña de su cuenta." : "Le enviaremos un enlace de acceso a su correo."}</p>
