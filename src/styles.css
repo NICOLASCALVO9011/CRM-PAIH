@@ -30,6 +30,18 @@ h1 { font-size: 1.3rem; } h2 { font-size: 1.05rem; } h3 { font-size: .92rem; }
 .tabs .inner { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 11px 12px; color: var(--muted); font-weight: 600; text-decoration: none; border-bottom: 3px solid transparent; white-space: nowrap; }
 .tabs a.active { color: var(--navy); border-bottom-color: var(--teal); }
+/* Módulos (CRM, ERP, Administración): barra superior; el menú del módulo activo va en .tabs */
+.modulos { display: flex; gap: 4px; margin-left: 18px; padding: 3px; background: rgba(255,255,255,.08); border-radius: 9px; overflow-x: auto; scrollbar-width: none; }
+.modulos a { color: #c9d6ea; text-decoration: none; font-family: var(--display); font-weight: 700; font-size: .86rem; letter-spacing: .02em; padding: 6px 14px; border-radius: 7px; white-space: nowrap; }
+.modulos a:hover { color: #fff; background: rgba(255,255,255,.1); }
+.modulos a.activo { background: var(--teal); color: #fff; }
+.tabs .modulo-actual { align-self: center; flex: none; font-family: var(--display); font-weight: 700; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--teal); padding: 0 12px 0 0; margin-right: 4px; border-right: 1px solid var(--line); }
+@media (max-width: 760px) {
+  .brand .inner { flex-wrap: wrap; row-gap: 8px; }
+  .modulos { order: 3; flex-basis: 100%; margin-left: 0; }
+  .modulos a { flex: 1; text-align: center; }
+  .tabs .modulo-actual { display: none; }
+}
 .count { background: var(--m-glo); color: #fff; border-radius: 999px; font-size: .7rem; padding: 0 7px; line-height: 1.6; }
 
 main.inner { padding-block: 20px 56px; display: flex; flex-direction: column; gap: 18px; }
