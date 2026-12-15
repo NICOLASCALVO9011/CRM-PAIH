@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ErrorBox, Interruptor, Panel } from "./ui";
+import { Ayuda } from "./Ayuda";
 import { NumeroInput } from "./NumeroInput";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
@@ -104,6 +105,7 @@ export function AsistenteConfig() {
           <div className="row" style={{ alignItems: "center" }}>
             <Interruptor etiqueta="Asistente encendido" checked={c.asistente_activo} disabled={!puedeAprobar} onChange={(v) => setC({ ...c, asistente_activo: v })} />
             <span>{c.asistente_activo ? "Encendido" : "Apagado"}</span>
+            <Ayuda id="asistente.activo" />
           </div>
           {servidor === "no" && (
             <div className="warnbox">
@@ -113,7 +115,7 @@ export function AsistenteConfig() {
           {servidor === "si" && <div className="okbox">La clave de Anthropic está puesta en el servidor.</div>}
           {servidor === "local" && <p className="note">El estado de la clave solo se ve en el sitio publicado en Cloudflare.</p>}
           <label>
-            Modelo
+            <span>Modelo<Ayuda id="asistente.modelo" /></span>
             <select value={c.asistente_modelo} disabled={!puedeAprobar} onChange={(e) => setC({ ...c, asistente_modelo: e.target.value as Campos["asistente_modelo"] })}>
               {Object.entries(MODELOS_IA).map(([id, m]) => (
                 <option key={id} value={id}>{m.nombre}</option>
@@ -123,7 +125,7 @@ export function AsistenteConfig() {
           </label>
           <div className="row">
             <label className="grow">
-              Tope del equipo al mes
+              <span>Tope del equipo al mes<Ayuda id="asistente.topes" /></span>
               <NumeroInput tipo="entero" max={20000} value={c.asistente_tope_mes} disabled={!puedeAprobar} onChange={(v) => setC({ ...c, asistente_tope_mes: v ?? 0 })} />
             </label>
             <label className="grow">
@@ -135,7 +137,7 @@ export function AsistenteConfig() {
             Con el tope de {c.asistente_tope_mes.toLocaleString("es-CO")} consultas, el gasto máximo del mes sería cerca de {usd(maximo)} (unos {pesos(maximo)}).
           </p>
           <label>
-            Lo que la IA debe saber de {empresa}
+            <span>Lo que la IA debe saber de {empresa}<Ayuda id="asistente.instrucciones" /></span>
             <textarea rows={6} maxLength={3000} value={c.asistente_instrucciones} disabled={!puedeAprobar} onChange={(e) => setC({ ...c, asistente_instrucciones: e.target.value })} />
             <span className="note">Oferta, tono, qué no decir. Se le da a la IA en cada consulta.</span>
           </label>

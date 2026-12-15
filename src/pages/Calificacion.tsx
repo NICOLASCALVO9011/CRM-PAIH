@@ -126,6 +126,7 @@ export default function Calificacion() {
           <p className="sub">Qué tan cerca está cada negociación, medido con criterios y no con intuición. Solo oportunidades abiertas.</p>
         </div>
         <div className="actions">
+          <Link className="btn" to="/embudo?vista=grafico">Ver en el embudo gráfico</Link>
           {puede("exportar") && activa === "oportunidades" && <button type="button" onClick={exportar} disabled={!filtradas.length}>Exportar a Excel</button>}
         </div>
       </div>

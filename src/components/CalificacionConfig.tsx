@@ -6,6 +6,7 @@ import { etapa as etapaDe } from "../lib/format";
 import { ETAPAS_CON_MINIMO, configCalificacion, type ConfigCalificacion, type CriterioCalificacion } from "../lib/calificacion";
 import { NumeroInput } from "./NumeroInput";
 import { ErrorBox, Interruptor, Panel } from "./ui";
+import { Ayuda } from "./Ayuda";
 
 const entre = (n: number | null | undefined, min: number, max: number, d: number) => Math.min(max, Math.max(min, Math.round(n ?? d)));
 
@@ -59,13 +60,14 @@ function Reglas({ editable }: { editable: boolean }) {
         <Interruptor etiqueta="Exigir la calificación al avanzar de etapa" checked={c.exigir} disabled={!editable} onChange={(v) => setC({ ...c, exigir: v })} />
         <span>
           <b>Exigir la calificación al avanzar de etapa</b>
+          <Ayuda id="calificacion.exigir" />
           <span className="note" style={{ display: "block" }}>
             Encendida, nadie pasa una oportunidad a la etapa sin el puntaje mínimo de criterios (pasar a Perdida siempre se puede, y el gerente comercial
             puede corregir la etapa). Apagada, el mínimo solo se recomienda en la oportunidad.
           </span>
         </span>
       </label>
-      <b className="guia-sub">Puntaje mínimo de criterios para entrar a cada etapa (0 = sin mínimo)</b>
+      <b className="guia-sub">Puntaje mínimo de criterios para entrar a cada etapa (0 = sin mínimo)<Ayuda id="calificacion.minimos" /></b>
       <div className="row">
         {ETAPAS_CON_MINIMO.map((e) => (
           <label key={e} style={{ width: 130 }}>
@@ -76,10 +78,10 @@ function Reglas({ editable }: { editable: boolean }) {
       </div>
       <b className="guia-sub">Semáforo y lectura</b>
       <div className="row">
-        <label style={{ width: 130 }}>🟢 Cerca desde<NumeroInput tipo="entero" max={100} disabled={!editable} value={c.cerca} onChange={(n) => setC({ ...c, cerca: n ?? 70 })} /></label>
-        <label style={{ width: 130 }}>🟡 En duda desde<NumeroInput tipo="entero" max={99} disabled={!editable} value={c.duda} onChange={(n) => setC({ ...c, duda: n ?? 40 })} /></label>
-        <label style={{ width: 170 }} title="Cuánto pesan el semáforo de salud y la propuesta abierta en línea (0 a 50 %)">Peso de señales automáticas (%)<NumeroInput tipo="entero" max={50} disabled={!editable} value={c.peso_senales} onChange={(n) => setC({ ...c, peso_senales: n ?? 25 })} /></label>
-        <label style={{ width: 170 }} title="Si la probabilidad declarada supera el puntaje en estos puntos, se marca «Optimista»">Brecha para «Optimista» (puntos)<NumeroInput tipo="entero" max={100} disabled={!editable} value={c.brecha_optimismo} onChange={(n) => setC({ ...c, brecha_optimismo: n ?? 25 })} /></label>
+        <label style={{ width: 130 }}><span>🟢 Cerca desde<Ayuda id="calificacion.cerca" /></span><NumeroInput tipo="entero" max={100} disabled={!editable} value={c.cerca} onChange={(n) => setC({ ...c, cerca: n ?? 70 })} /></label>
+        <label style={{ width: 130 }}><span>🟡 En duda desde<Ayuda id="calificacion.duda" /></span><NumeroInput tipo="entero" max={99} disabled={!editable} value={c.duda} onChange={(n) => setC({ ...c, duda: n ?? 40 })} /></label>
+        <label style={{ width: 170 }}><span>Peso de señales automáticas (%)<Ayuda id="calificacion.peso_senales" /></span><NumeroInput tipo="entero" max={50} disabled={!editable} value={c.peso_senales} onChange={(n) => setC({ ...c, peso_senales: n ?? 25 })} /></label>
+        <label style={{ width: 170 }}><span>Brecha para «Optimista» (puntos)<Ayuda id="calificacion.brecha_optimismo" /></span><NumeroInput tipo="entero" max={100} disabled={!editable} value={c.brecha_optimismo} onChange={(n) => setC({ ...c, brecha_optimismo: n ?? 25 })} /></label>
       </div>
       <p className="note">Puntaje = criterios × {100 - c.peso_senales} % + señales automáticas × {c.peso_senales} %.</p>
       <ErrorBox error={error} />
@@ -134,13 +136,13 @@ function Criterios({ editable }: { editable: boolean }) {
       {lista.map((c, i) => (
         <fieldset key={c.id} className="cal-config" disabled={!editable}>
           <div className="row">
-            <label className="grow">Criterio<input value={c.nombre} maxLength={80} onChange={(e) => cambiar(i, { nombre: e.target.value })} /></label>
-            <label style={{ width: 90 }}>Peso<NumeroInput tipo="entero" max={100} value={c.peso} onChange={(n) => cambiar(i, { peso: n ?? 0 })} /></label>
+            <label className="grow"><span>Criterio{i === 0 && <Ayuda id="calificacion.criterio" />}</span><input value={c.nombre} maxLength={80} onChange={(e) => cambiar(i, { nombre: e.target.value })} /></label>
+            <label style={{ width: 90 }}><span>Peso{i === 0 && <Ayuda id="calificacion.peso" />}</span><NumeroInput tipo="entero" max={100} value={c.peso} onChange={(n) => cambiar(i, { peso: n ?? 0 })} /></label>
             <label className="check" style={{ paddingBottom: 8 }}>
-              <input type="checkbox" checked={c.activo} onChange={(e) => cambiar(i, { activo: e.target.checked })} /> Activo
+              <input type="checkbox" checked={c.activo} onChange={(e) => cambiar(i, { activo: e.target.checked })} /> Activo{i === 0 && <Ayuda id="calificacion.activo" />}
             </label>
           </div>
-          <label>Pregunta para el vendedor<input value={c.pregunta} maxLength={300} onChange={(e) => cambiar(i, { pregunta: e.target.value })} /></label>
+          <label><span>Pregunta para el vendedor{i === 0 && <Ayuda id="calificacion.textos" />}</span><input value={c.pregunta} maxLength={300} onChange={(e) => cambiar(i, { pregunta: e.target.value })} /></label>
           <label>Cómo saberlo (guía)<textarea value={c.guia} maxLength={2000} style={{ minHeight: 48 }} onChange={(e) => cambiar(i, { guia: e.target.value })} /></label>
           <label>Ejemplo en una clínica u hospital<textarea value={c.ejemplo} maxLength={1000} style={{ minHeight: 48 }} onChange={(e) => cambiar(i, { ejemplo: e.target.value })} /></label>
         </fieldset>

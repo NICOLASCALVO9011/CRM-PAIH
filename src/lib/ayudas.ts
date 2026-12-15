@@ -1,0 +1,353 @@
+/**
+ * Textos de ayuda de las opciones de configuración (el botón «?» de cada opción).
+ * Un solo lugar para todos: para explicar una opción nueva, agregue aquí su texto y ponga
+ * `<Ayuda id="…" />` junto a la opción. Lenguaje sencillo: qué hace, qué pasa si se marca y si no.
+ * Nunca escriba aquí el nombre de la empresa o del sistema: cambia en Configuración › Sistema.
+ */
+export interface TextoAyuda {
+  titulo: string;
+  /** Qué hace la opción, en una o dos frases. */
+  que: string;
+  /** Qué pasa en cada caso: [cuándo, qué pasa]. Por ejemplo ["Si la marca", "…"]. */
+  casos?: [string, string][];
+  /** Recomendación para empezar. */
+  consejo?: string;
+}
+
+const MARCA = "Si la marca";
+const NO_MARCA = "Si no la marca";
+const ENCIENDE = "Encendida";
+const APAGA = "Apagada";
+const SUBE = "Si sube el número";
+const BAJA = "Si baja el número";
+
+export const AYUDAS: Record<string, TextoAyuda> = {
+  // ── Calificación ────────────────────────────────────────────────────────────
+  "calificacion.exigir": {
+    titulo: "Exigir la calificación al avanzar",
+    que: "Decide si el puntaje mínimo de cada etapa es una regla obligatoria o solo una recomendación.",
+    casos: [
+      [ENCIENDE, "Nadie puede pasar una oportunidad a una etapa si sus criterios no llegan al mínimo de esa etapa. El sistema le dice al vendedor qué le falta. Pasar a Perdida siempre se puede, y el gerente comercial puede corregir la etapa."],
+      [APAGA, "El vendedor puede avanzar aunque no llegue al mínimo; solo ve un aviso en la oportunidad."],
+    ],
+    consejo: "Déjela apagada las dos primeras semanas mientras el equipo aprende a calificar, y enciéndala después.",
+  },
+  "calificacion.minimos": {
+    titulo: "Puntaje mínimo por etapa",
+    que: "Cuántos puntos de criterios (de 0 a 100) debe tener una oportunidad para entrar a cada etapa. 0 quiere decir que esa etapa no pide mínimo.",
+    casos: [
+      [SUBE, "Se pide conocer mejor al cliente antes de avanzar: el embudo queda más limpio, pero las oportunidades avanzan más despacio."],
+      [BAJA, "Se avanza más fácil, con el riesgo de llenar las últimas etapas de negocios que no se van a cerrar."],
+    ],
+    consejo: "Un buen punto de partida: Demo 20, Propuesta 40, Negociación 60.",
+  },
+  "calificacion.cerca": {
+    titulo: "🟢 Cerca desde",
+    que: "Desde qué puntaje una oportunidad se pinta de verde: es un negocio con buenas posibilidades de cerrarse.",
+    casos: [
+      [SUBE, "Menos oportunidades quedan en verde; el verde se vuelve más exigente."],
+      [BAJA, "Más oportunidades se ven verdes, aunque algunas no estén tan maduras."],
+    ],
+    consejo: "Debe ser mayor que «En duda». 70 funciona bien para empezar.",
+  },
+  "calificacion.duda": {
+    titulo: "🟡 En duda desde",
+    que: "Desde qué puntaje una oportunidad se pinta de amarillo. Por debajo de este número queda en rojo (lejos de cerrarse).",
+    casos: [
+      [SUBE, "Más oportunidades quedan en rojo."],
+      [BAJA, "Menos rojas; el amarillo abarca más negocios."],
+    ],
+    consejo: "Debe ser menor que «Cerca». 40 es el valor por defecto.",
+  },
+  "calificacion.peso_senales": {
+    titulo: "Peso de las señales automáticas",
+    que: "Qué parte del puntaje sale de lo que el sistema ve solo (semáforo de salud: actividad, próximo paso, días en la etapa; y si el cliente abrió la propuesta en línea). El resto sale de los criterios que marca el vendedor.",
+    casos: [
+      [SUBE, "Pesa más el comportamiento real del negocio y menos lo que el vendedor marca."],
+      ["Si lo deja en 0", "El puntaje sale solo de los criterios que marca el vendedor."],
+    ],
+    consejo: "25 % es un buen equilibrio. Máximo 50 %.",
+  },
+  "calificacion.brecha_optimismo": {
+    titulo: "Brecha para «Optimista»",
+    que: "Si la probabilidad que el vendedor escribió supera el puntaje en estos puntos o más, la oportunidad se marca «Optimista»: el vendedor cree más en el negocio de lo que muestran los hechos.",
+    casos: [
+      [SUBE, "Se marcan menos oportunidades como optimistas (solo las muy infladas)."],
+      [BAJA, "Se marcan más, incluso con diferencias pequeñas."],
+    ],
+    consejo: "25 puntos. Revise las «Optimistas» con cada vendedor en la reunión semanal.",
+  },
+  "calificacion.criterio": {
+    titulo: "Criterio",
+    que: "Una pregunta que el vendedor responde con Sí, A medias o No para saber qué tan cerca está el negocio. El nombre es lo que se ve en listas y reportes.",
+    consejo: "Pocos criterios y claros funcionan mejor que muchos.",
+  },
+  "calificacion.peso": {
+    titulo: "Peso del criterio",
+    que: "Cuánto vale este criterio dentro del puntaje. «Sí» da el peso completo, «A medias» da la mitad y «No» da cero.",
+    casos: [
+      [SUBE, "Este criterio influye más en si la oportunidad queda verde, amarilla o roja."],
+      ["Si lo deja en 0", "El criterio se sigue preguntando, pero no suma puntos."],
+    ],
+    consejo: "Procure que los pesos de los criterios activos sumen 100.",
+  },
+  "calificacion.activo": {
+    titulo: "Criterio activo",
+    que: "Si el criterio se pregunta y cuenta en el puntaje.",
+    casos: [
+      [MARCA, "Los vendedores lo ven en cada oportunidad y cuenta en el puntaje."],
+      [NO_MARCA, "Se oculta y deja de contar, pero no se borra lo que ya se había marcado: si lo vuelve a activar, aparece igual."],
+    ],
+  },
+  "calificacion.textos": {
+    titulo: "Pregunta, guía y ejemplo",
+    que: "Lo que ve el vendedor al calificar: la pregunta, cómo saber la respuesta y un ejemplo real de una clínica u hospital. No cambian el puntaje; ayudan a que todos califiquen igual.",
+  },
+
+  // ── Reglas y tarifas ───────────────────────────────────────────────────────
+  "reglas.prefijo": {
+    titulo: "Prefijo del consecutivo",
+    que: "Las letras con las que empieza el número de cada propuesta (por ejemplo ABC-2027-0001).",
+    casos: [["Si lo cambia", "Solo aplica a las propuestas nuevas; las ya numeradas conservan su número."]],
+  },
+  "reglas.cargo_director": {
+    titulo: "Cargo de quien aprueba",
+    que: "El cargo que aparece en la propuesta junto a la firma de quien la aprueba.",
+  },
+  "reglas.dias_seguimiento": {
+    titulo: "Seguimiento tras enviar",
+    que: "Cuántos días después de enviar una propuesta el sistema le crea al vendedor una tarea para llamar al cliente.",
+    casos: [
+      [SUBE, "Se le da más tiempo al cliente antes de insistir."],
+      ["Si lo deja en 0", "La tarea de llamar queda para el mismo día del envío."],
+    ],
+    consejo: "3 días es lo usual.",
+  },
+  "reglas.dias_segundo_seguimiento": {
+    titulo: "Segundo seguimiento",
+    que: "Si el cliente no responde, a los cuántos días de enviada la propuesta se crea un segundo recordatorio.",
+    casos: [["Si lo deja en 0 (o menor que el primero)", "Solo hay un seguimiento."]],
+    consejo: "Esta tarea se quita sola si el cliente responde.",
+  },
+  "reglas.dias_sin_actividad": {
+    titulo: "Aviso sin actividad",
+    que: "Cuántos días puede pasar una oportunidad sin llamadas, visitas, correos ni cambios antes de considerarse «quieta». Se usa en los avisos por correo y en el resumen diario.",
+    casos: [
+      [SUBE, "Llegan menos avisos, pero un negocio puede enfriarse sin que nadie lo note."],
+      [BAJA, "Avisos más frecuentes y más presión al equipo."],
+    ],
+  },
+  "reglas.exigir_gerente_correo": {
+    titulo: "Exigir gerente con correo",
+    que: "Pide que la entidad tenga registrado a su gerente con correo antes de pasar a Propuesta, Negociación o Ganada, porque la propuesta sale a su nombre.",
+    casos: [
+      [MARCA, "Si falta el gerente o su correo, el sistema no deja avanzar y dice qué registrar."],
+      [NO_MARCA, "Se puede avanzar sin gerente; la propuesta podría salir sin destinatario."],
+    ],
+  },
+  "reglas.exigir_camas": {
+    titulo: "Exigir número de camas",
+    que: "Pide el número de camas de la entidad antes de pasar a Propuesta, Negociación o Ganada; con él se dimensiona el paquete.",
+    casos: [
+      [MARCA, "No se puede avanzar sin ese dato."],
+      [NO_MARCA, "Se puede proponer sin saber el tamaño de la entidad."],
+    ],
+  },
+  "reglas.aprobacion_automatica": {
+    titulo: "Aprobación automática",
+    que: "Permite que una propuesta se apruebe sola cuando respeta las tarifas vigentes y los límites de abajo.",
+    casos: [
+      [MARCA, "Las propuestas sin rebajas de precio, con descuento dentro del límite y por debajo del tope, salen aprobadas al instante. Las demás le llegan a usted."],
+      [NO_MARCA, "Toda propuesta espera su aprobación antes de enviarse."],
+    ],
+  },
+  "reglas.limite_descuento": {
+    titulo: "Descuento sin aprobación",
+    que: "El descuento especial máximo (en %) que un vendedor puede dar sin pasar por el gerente comercial.",
+    casos: [
+      ["Si lo deja en 0", "Cualquier descuento especial necesita aprobación."],
+      [SUBE, "Más autonomía al vendedor, menos control sobre el margen."],
+    ],
+  },
+  "reglas.tope_auto_mensual": {
+    titulo: "Tope para aprobar sola",
+    que: "Valor mensual máximo de una propuesta que se puede aprobar sola. Las más grandes siempre pasan por usted.",
+    casos: [["Si lo deja en 0", "No hay tope: el valor no importa para la aprobación automática."]],
+  },
+  "reglas.limites_etapa": {
+    titulo: "Días máximos por etapa",
+    que: "Cuántos días se recomienda que una oportunidad dure en cada etapa. Al pasarlos se pone amarilla (enfriándose) y al doblarlos, roja (fría).",
+    casos: [
+      [SUBE, "El embudo es más paciente: menos alertas."],
+      [BAJA, "Más oportunidades aparecen frías o enfriándose."],
+    ],
+  },
+
+  // ── Guía de venta ──────────────────────────────────────────────────────────
+  "guia.activa": {
+    titulo: "Crear los seguimientos automáticos",
+    que: "Cuando una oportunidad entra a esta etapa, el sistema puede agendarle al vendedor las tareas de la tabla de abajo.",
+    casos: [
+      [MARCA, "Al entrar a la etapa se crean las tareas en las fechas indicadas."],
+      [NO_MARCA, "No se crea ninguna tarea; el consejo y la lista de lo que debe estar listo se siguen mostrando."],
+    ],
+  },
+  "guia.consejo": {
+    titulo: "Consejo para el comercial",
+    que: "Un texto corto que el vendedor ve en la oportunidad mientras está en esta etapa: qué hacer y qué evitar.",
+  },
+  "guia.criterios": {
+    titulo: "Qué debe estar listo para avanzar",
+    que: "Una lista de chequeo (una línea por punto). Si el vendedor intenta pasar a la siguiente etapa sin marcarla, el sistema le recuerda lo que falta, aunque le deja avanzar.",
+  },
+  "guia.hasta_respuesta": {
+    titulo: "Hasta que responda",
+    que: "Marca las tareas que solo tienen sentido mientras el cliente no conteste.",
+    casos: [
+      [MARCA, "Si el cliente responde (llamada o correo registrado), la tarea se quita sola."],
+      [NO_MARCA, "La tarea queda aunque el cliente ya haya respondido."],
+    ],
+  },
+  "postventa.pasos": {
+    titulo: "Tareas de postventa",
+    que: "Al ganar una oportunidad, el sistema agenda estas tareas al responsable, contando los días desde el inicio del servicio.",
+  },
+  "postventa.renovacion": {
+    titulo: "Anticipación de la renovación",
+    que: "Cuántos días antes de que termine el contrato se abre sola la oportunidad de renovación en el embudo.",
+    casos: [
+      [SUBE, "Hay más tiempo para negociar la renovación."],
+      [BAJA, "La renovación aparece más cerca del vencimiento."],
+    ],
+    consejo: "60 días suele ser suficiente en clínicas y hospitales.",
+  },
+  "probabilidad.real": {
+    titulo: "Usar la probabilidad real",
+    que: "Al cambiar de etapa, la probabilidad de la oportunidad se toma de lo que realmente ha pasado con sus negocios (cuántos se ganaron desde esa etapa), en vez del número fijo.",
+    casos: [
+      [MARCA, "Solo cambia en las etapas con 5 o más negocios cerrados; en las demás sigue la fija."],
+      [NO_MARCA, "Siempre se usa la probabilidad fija de cada etapa."],
+    ],
+  },
+
+  // ── Correos y solicitudes ──────────────────────────────────────────────────
+  "avisos.activos": {
+    titulo: "Enviar avisos por correo",
+    que: "El interruptor general de todos los correos automáticos del sistema.",
+    casos: [
+      [MARCA, "Salen los avisos que estén marcados abajo y los resúmenes automáticos."],
+      [NO_MARCA, "No sale ningún correo automático, aunque las demás casillas estén marcadas."],
+    ],
+  },
+  "avisos.aprobacion": {
+    titulo: "Aviso de aprobación",
+    que: "Correo a la dirección cuando hay una propuesta por aprobar, y al vendedor cuando se la aprueban o rechazan.",
+    casos: [[NO_MARCA, "Las propuestas igual quedan por aprobar en el sistema, pero nadie recibe correo."]],
+  },
+  "avisos.quieta": {
+    titulo: "Aviso de oportunidad quieta",
+    que: "Correo al responsable y a la dirección cuando una oportunidad pasa los días sin actividad definidos en Reglas.",
+  },
+  "avisos.sin_respuesta": {
+    titulo: "Propuesta sin respuesta",
+    que: "Correo al vendedor cuando el cliente no ha respondido una propuesta después de los días indicados.",
+  },
+  "avisos.vigencia": {
+    titulo: "Propuesta por vencer",
+    que: "Unos días antes de que venza una propuesta enviada, avisa al vendedor y le crea una tarea para renovarla o cerrarla.",
+  },
+  "avisos.remitente": {
+    titulo: "Remitente",
+    que: "El nombre y correo desde el que salen los avisos. Debe ser un correo de un dominio propio verificado; un Gmail no sirve como remitente.",
+  },
+  "avisos.url": {
+    titulo: "Dirección del sistema",
+    que: "La dirección web que va en los botones de los correos para abrir el sistema. Si está mal, los enlaces de los correos no abren.",
+  },
+  "reparto.modo": {
+    titulo: "Cómo repartir",
+    que: "A quién le llega una solicitud del formulario de la web cuando la entidad no tiene dueño. Si la entidad ya tiene responsable u oportunidad abierta, sigue con esa persona.",
+    casos: [
+      ["Siempre a la misma persona", "Todo le llega a una sola persona, que luego reparte."],
+      ["Por turnos", "Una y una entre las personas marcadas, en el orden de la lista."],
+      ["Por departamento", "Según dónde queda la entidad; si el departamento no tiene a nadie, va por turnos."],
+    ],
+  },
+  "respuesta.activa": {
+    titulo: "Responder al formulario",
+    que: "Envía en el momento un correo a quien llena el formulario de contacto, firmado por el vendedor que lo atiende.",
+    casos: [
+      [MARCA, "El prospecto recibe la respuesta al instante y, si contesta, le llega al vendedor."],
+      [NO_MARCA, "Solo se avisa al equipo; el prospecto no recibe nada hasta que alguien le escriba."],
+    ],
+  },
+
+  // ── Resúmenes automáticos ──────────────────────────────────────────────────
+  "resumen.diario": {
+    titulo: "Resumen diario",
+    que: "Cada persona recibe en la mañana un correo solo con lo suyo: visitas, tareas, oportunidades en riesgo y su meta del mes.",
+    casos: [[NO_MARCA, "No se envía a nadie; cada quien revisa «Mi día» en el sistema."]],
+  },
+  "resumen.vacio": {
+    titulo: "Enviar aunque no haya nada",
+    que: "Decide si el resumen sale también a quien no tiene nada pendiente ese día.",
+    casos: [
+      [MARCA, "Todos lo reciben siempre (aunque diga «nada pendiente»)."],
+      [NO_MARCA, "Solo lo recibe quien tiene algo que hacer, y se evitan correos vacíos."],
+    ],
+  },
+  "resumen.semanal": {
+    titulo: "Informe semanal",
+    que: "Correo a la gerencia con lo ganado y perdido en la semana, oportunidades nuevas, actividades por vendedor y el pronóstico frente a la meta.",
+    casos: [["Si no marca a nadie", "Le llega a todos los que tienen el permiso de gerencia."]],
+  },
+
+  // ── Comisiones ─────────────────────────────────────────────────────────────
+  "comisiones.implementacion": {
+    titulo: "% sobre la implementación",
+    que: "Porcentaje del valor de implementación que gana el vendedor al cerrar un cliente.",
+  },
+  "comisiones.anio": {
+    titulo: "% del primer año y mensualidades",
+    que: "Por tipo de venta: el porcentaje sobre 12 mensualidades del primer año y, si quiere, mensualidades completas adicionales como premio.",
+  },
+  "comisiones.bono": {
+    titulo: "Bono por meta",
+    que: "Porcentaje adicional sobre la comisión del mes cuando el vendedor cumple su meta.",
+    casos: [["Si lo deja en 0", "No hay bono."]],
+  },
+  "comisiones.desde": {
+    titulo: "Comisionar desde",
+    que: "Solo se liquidan las ventas ganadas desde esta fecha. Sirve para no pagar dos veces lo que ya se liquidó por fuera del sistema.",
+  },
+  "comisiones.exigir_pago": {
+    titulo: "Pagar cuando el cliente pague",
+    que: "Decide si la comisión espera a que el cliente pague su primer mes.",
+    casos: [
+      [MARCA, "La comisión se paga en la liquidación del mes siguiente al pago del cliente; el gerente marca el pago."],
+      [NO_MARCA, "Se paga el mes siguiente a ganar la venta, haya pagado o no el cliente."],
+    ],
+  },
+
+  // ── Asistente IA ───────────────────────────────────────────────────────────
+  "asistente.activo": {
+    titulo: "Asistente encendido",
+    que: "Activa la IA que resume cada oportunidad, señala riesgos, sugiere el siguiente paso y redacta correos.",
+    casos: [
+      [ENCIENDE, "Quienes tengan el permiso «Asistente con IA» lo ven en las oportunidades. Cada consulta tiene un costo pequeño."],
+      [APAGA, "No aparece en ninguna parte y no hay gasto."],
+    ],
+  },
+  "asistente.modelo": {
+    titulo: "Modelo",
+    que: "Qué tan potente es la IA. Un modelo más potente escribe mejor, pero cada consulta cuesta más.",
+  },
+  "asistente.topes": {
+    titulo: "Topes de uso",
+    que: "Límite de consultas al mes para todo el equipo y por persona al día. Al llegar al tope, el asistente no deja hacer más consultas hasta el día o el mes siguiente; así el gasto nunca se pasa del máximo.",
+  },
+  "asistente.instrucciones": {
+    titulo: "Lo que la IA debe saber",
+    que: "Texto que se le da a la IA en cada consulta: qué vende la empresa, el tono y lo que no debe decir. Mientras más claro, mejores respuestas.",
+  },
+};
