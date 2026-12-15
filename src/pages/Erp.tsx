@@ -21,12 +21,13 @@ import { NATURALEZAS, NIVELES, errorCodigo, naturalezaClase, nivelCuenta, padreC
 import { Cargando, ErrorBox, Modal, Panel, Pill } from "../components/ui";
 import { useConfirmar } from "../components/Confirmar";
 import { Contratos, EmisorConfig, Facturas } from "./ErpFacturacion";
+import { Cartera, Conciliacion, FlujoCaja, Tesoreria } from "./ErpTesoreria";
 
-type Seccion = "terceros" | "contratos" | "facturas" | "emisor" | "cuentas";
+type Seccion = "terceros" | "contratos" | "facturas" | "cartera" | "tesoreria" | "conciliacion" | "flujo" | "emisor" | "cuentas";
 
 /**
  * Módulo ERP. Cada sección es una opción del menú del módulo (src/lib/modulos.ts) con su propia ruta: /erp/terceros,
- * /erp/contratos, /erp/facturas, /erp/emisor y /erp/cuentas. Quien no tiene permiso para una sección va a la primera
+ * /erp/contratos, /erp/facturas, /erp/cartera, /erp/tesoreria, /erp/conciliacion, /erp/flujo, /erp/emisor y /erp/cuentas. Quien no tiene permiso para una sección va a la primera
  * que sí puede ver.
  */
 export default function Erp() {
@@ -39,9 +40,17 @@ export default function Erp() {
       ? [
           { id: "contratos" as const, titulo: "Contratos" },
           { id: "facturas" as const, titulo: "Facturas" },
-          { id: "emisor" as const, titulo: "Emisor" },
         ]
       : []),
+    ...(puede("facturacion") || puede("tesoreria") || puede("contabilidad") ? [{ id: "cartera" as const, titulo: "Cartera" }] : []),
+    ...(puede("tesoreria") || puede("contabilidad")
+      ? [
+          { id: "tesoreria" as const, titulo: "Tesorería" },
+          { id: "conciliacion" as const, titulo: "Conciliación" },
+          { id: "flujo" as const, titulo: "Flujo de caja" },
+        ]
+      : []),
+    ...(puede("facturacion") || puede("contabilidad") ? [{ id: "emisor" as const, titulo: "Emisor" }] : []),
     ...(puede("contabilidad") ? [{ id: "cuentas" as const, titulo: "Plan de cuentas" }] : []),
   ];
   if (!disponibles.length)
@@ -65,6 +74,10 @@ export default function Erp() {
       {activa.id === "terceros" && <Terceros />}
       {activa.id === "contratos" && <Contratos />}
       {activa.id === "facturas" && <Facturas />}
+      {activa.id === "cartera" && <Cartera />}
+      {activa.id === "tesoreria" && <Tesoreria />}
+      {activa.id === "conciliacion" && <Conciliacion />}
+      {activa.id === "flujo" && <FlujoCaja />}
       {activa.id === "emisor" && <EmisorConfig />}
       {activa.id === "cuentas" && <PlanCuentas />}
     </>

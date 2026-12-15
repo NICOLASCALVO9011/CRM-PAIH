@@ -108,6 +108,8 @@ ARCHIVOS=(
   supabase/tests/plan_ventas.sql
   supabase/migrations/20270412000000_no_interesado.sql
   supabase/tests/no_interesado.sql
+  supabase/migrations/20270415000000_erp_tesoreria.sql
+  supabase/tests/erp_tesoreria.sql
   supabase/tests/endurecer_permisos.sql
 )
 

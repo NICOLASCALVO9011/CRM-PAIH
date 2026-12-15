@@ -65,11 +65,15 @@ export const MODULOS: Modulo[] = [
   {
     id: "erp",
     titulo: "ERP",
-    descripcion: "Facturación y contabilidad",
+    descripcion: "Facturación, tesorería y contabilidad",
     opciones: [
       { ruta: "/erp/terceros", titulo: "Terceros", visible: algunoDe("terceros", "contabilidad") },
       { ruta: "/erp/contratos", titulo: "Contratos", visible: algunoDe("facturacion", "contabilidad") },
       { ruta: "/erp/facturas", titulo: "Facturas", visible: algunoDe("facturacion", "contabilidad") },
+      { ruta: "/erp/cartera", titulo: "Cartera", visible: algunoDe("facturacion", "tesoreria", "contabilidad") },
+      { ruta: "/erp/tesoreria", titulo: "Tesorería", visible: algunoDe("tesoreria", "contabilidad") },
+      { ruta: "/erp/conciliacion", titulo: "Conciliación", visible: algunoDe("tesoreria", "contabilidad") },
+      { ruta: "/erp/flujo", titulo: "Flujo de caja", visible: algunoDe("tesoreria", "contabilidad") },
       { ruta: "/erp/emisor", titulo: "Emisor", visible: algunoDe("facturacion", "contabilidad") },
       { ruta: "/erp/cuentas", titulo: "Plan de cuentas", visible: con("contabilidad") },
     ],
