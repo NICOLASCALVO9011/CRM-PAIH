@@ -18,6 +18,7 @@ import Visitas from "./pages/Visitas";
 import Pronostico from "./pages/Pronostico";
 import Informes from "./pages/Informes";
 import Comisiones from "./pages/Comisiones";
+import WhatsApp from "./pages/WhatsApp";
 import Cotizar from "./pages/Cotizar";
 import Configuracion from "./pages/Configuracion";
 import Contacto from "./pages/Contacto";
@@ -58,7 +59,22 @@ function Con({ permiso, children }: { permiso: Permiso; children: ReactElement }
 function Layout() {
   const { perfil, puedeAprobar, puede, esAdmin, salir } = useSession();
   const [pendientes, setPendientes] = useState(0);
+  const [sinLeer, setSinLeer] = useState(0);
   const loc = useLocation();
+  // Mensajes de WhatsApp sin leer (se revisa al cambiar de página y cada minuto).
+  useEffect(() => {
+    if (!puede("whatsapp")) return;
+    const contar = () =>
+      supabase
+        .from("whatsapp_mensajes")
+        .select("id", { count: "exact", head: true })
+        .eq("direccion", "entrante")
+        .is("leido_en", null)
+        .then(({ count, error }) => setSinLeer(error ? 0 : count ?? 0));
+    contar();
+    const t = setInterval(contar, 60000);
+    return () => clearInterval(t);
+  }, [puede, loc.pathname]);
   useEffect(() => {
     if (!puedeAprobar) return;
     supabase
@@ -104,6 +120,11 @@ function Layout() {
           {puede("tareas") && <NavLink to="/tareas">Tareas</NavLink>}
           {puede("pronostico") && <NavLink to="/pronostico">Pronóstico</NavLink>}
           {puede("informes") && <NavLink to="/informes">Informes</NavLink>}
+          {puede("whatsapp") && (
+            <NavLink to="/whatsapp">
+              WhatsApp {sinLeer > 0 && <span className="count" aria-label={`${sinLeer} sin leer`}>{sinLeer}</span>}
+            </NavLink>
+          )}
           {puede("comisiones") && <NavLink to="/comisiones">Comisiones</NavLink>}
           <NavLink to="/configuracion">Configuración</NavLink>
           {esAdmin && <NavLink to="/seguridad">Seguridad</NavLink>}
@@ -126,6 +147,7 @@ function Layout() {
           <Route path="/pronostico" element={<Con permiso="pronostico"><Pronostico /></Con>} />
           <Route path="/informes" element={<Con permiso="informes"><Informes /></Con>} />
           <Route path="/comisiones" element={<Con permiso="comisiones"><Comisiones /></Con>} />
+          <Route path="/whatsapp" element={<Con permiso="whatsapp"><WhatsApp /></Con>} />
           <Route path="/configuracion" element={<Configuracion />} />
           <Route path="/seguridad" element={esAdmin ? <Seguridad /> : <Navigate to="/" replace />} />
           <Route path="/tarifas" element={<Cotizar modo="tarifas" />} />

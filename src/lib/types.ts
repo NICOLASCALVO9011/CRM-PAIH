@@ -244,6 +244,13 @@ export interface Configuracion {
   asistente_tope_mes?: number;
   asistente_tope_dia?: number;
   asistente_instrucciones?: string;
+  whatsapp_activo?: boolean;
+  whatsapp_numero_id?: string;
+  whatsapp_cuenta_id?: string;
+  whatsapp_numero_visible?: string;
+  whatsapp_version?: string;
+  whatsapp_proveedor?: "meta" | "zernio";
+  zernio_cuenta_id?: string;
 }
 
 export interface Aviso {

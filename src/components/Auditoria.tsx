@@ -37,6 +37,8 @@ export const AREAS: Record<string, string> = {
   solicitudes_contacto: "Solicitudes web",
   liquidaciones: "Liquidaciones de comisiones",
   asistente_uso: "Asistente IA",
+  whatsapp_plantillas: "Plantillas de WhatsApp",
+  vault: "Claves de conexión",
 };
 const OPERACION = { crear: "Creó", cambiar: "Cambió", eliminar: "Eliminó" } as const;
 const CLASE = { crear: "st-ok", cambiar: "st-enviada", eliminar: "st-bad" } as const;
