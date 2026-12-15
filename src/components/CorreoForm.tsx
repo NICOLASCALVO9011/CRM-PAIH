@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { cop, etapa as etapaDe, fecha } from "../lib/format";
 import { enlaceCorreo, llenar, type PlantillaCorreo } from "../lib/plantillas";
+import { useTratamientos, variablesTratamiento } from "../lib/tratamientos";
 import type { Contacto, Entidad, Oportunidad, Propuesta } from "../lib/types";
 
 /**
@@ -25,6 +26,7 @@ export function CorreoForm({
   borrador?: { destinatario: string; asunto: string; cuerpo: string } | null;
 }) {
   const { perfil } = useSession();
+  const tratamientos = useTratamientos();
   const [plantillas, setPlantillas] = useState<PlantillaCorreo[]>([]);
   const [enlace, setEnlace] = useState("");
   const [contactos, setContactos] = useState<Contacto[]>([]);
@@ -91,6 +93,7 @@ export function CorreoForm({
   const contacto = contactos.find((c) => c.id === contactoId) ?? null;
   const datos = useMemo<Record<string, string>>(
     () => ({
+      ...variablesTratamiento(contacto, tratamientos),
       gerente: contacto?.nombre ?? "",
       gerente_cargo: contacto?.cargo ?? "",
       entidad: entidad?.nombre ?? "",
@@ -102,7 +105,7 @@ export function CorreoForm({
       vigencia: propuesta?.vigente_hasta ? fecha(propuesta.vigente_hasta) : "",
       enlace_propuesta: enlace,
     }),
-    [contacto, entidad, perfil, propuesta, oportunidad.valor_mensual, enlace],
+    [contacto, tratamientos, entidad, perfil, propuesta, oportunidad.valor_mensual, enlace],
   );
 
   // Al cambiar de plantilla o de destinatario se vuelve a llenar el texto.

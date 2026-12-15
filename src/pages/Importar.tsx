@@ -8,6 +8,7 @@ import { leerPlantilla, normalizarNombre, type FilaCliente, type Hoja, type Lect
 import { ubicacion } from "../lib/divipola";
 import { ErrorBox, Panel } from "../components/ui";
 import { useNombreEmpresa } from "../lib/nombreSistema";
+import { buscarTratamiento, nombreConTratamiento, useTratamientos } from "../lib/tratamientos";
 
 // Límites para que un archivo muy grande no bloquee el navegador ni la base de datos.
 const MAX_MB = 5;
@@ -39,7 +40,7 @@ type Existente = {
   informes_actuales: string;
   informes_vencen: string | null;
   mes_presupuesto: number | null;
-  contactos: { es_gerente: boolean }[];
+  contactos: { id: string; nombre: string; tratamiento?: string; es_gerente: boolean }[];
 };
 
 const ETIQUETAS: Record<string, string> = {
@@ -53,9 +54,12 @@ const ETIQUETAS: Record<string, string> = {
 };
 
 /** Campos vacíos en el CRM que el archivo sí trae. Nunca reemplaza un dato que ya existe. */
-function camposPorCompletar(c: FilaCliente, e: Existente | undefined): { patch: Record<string, unknown>; gerente: boolean } {
+function camposPorCompletar(
+  c: FilaCliente,
+  e: Existente | undefined,
+): { patch: Record<string, unknown>; gerente: boolean; tratamiento: { id: string; tratamiento: string } | null } {
   const patch: Record<string, unknown> = {};
-  if (!e) return { patch, gerente: false };
+  if (!e) return { patch, gerente: false, tratamiento: null };
   if (!e.nit && c.nit) patch.nit = c.nit;
   if (e.camas === null && c.camas !== null) patch.camas = c.camas;
   if (!e.sistema_informacion && c.sistemaInformacion) patch.sistema_informacion = c.sistemaInformacion;
@@ -63,12 +67,17 @@ function camposPorCompletar(c: FilaCliente, e: Existente | undefined): { patch: 
   if (!e.informes_actuales && c.informesActuales) patch.informes_actuales = c.informesActuales;
   if (!e.informes_vencen && c.informesVencen) patch.informes_vencen = c.informesVencen;
   if (!e.mes_presupuesto && c.mesPresupuesto) patch.mes_presupuesto = c.mesPresupuesto;
-  return { patch, gerente: !!c.gerente && !e.contactos.some((x) => x.es_gerente) };
+  // Tratamiento del gerente que ya está, si no tiene y el archivo trae el de la misma persona.
+  const g = e.contactos.find((x) => x.es_gerente);
+  const tratamiento =
+    g && !g.tratamiento && c.gerente?.tratamiento && normalizarNombre(g.nombre) === normalizarNombre(c.gerente.nombre) ? { id: g.id, tratamiento: c.gerente.tratamiento } : null;
+  return { patch, gerente: !!c.gerente && !g, tratamiento };
 }
 
 export default function Importar() {
   const empresa = useNombreEmpresa();
   const { perfil, perfiles, puedeAprobar } = useSession();
+  const tratamientos = useTratamientos();
   const nav = useNavigate();
   const [archivo, setArchivo] = useState("");
   const [lectura, setLectura] = useState<Lectura | null>(null);
@@ -96,7 +105,7 @@ export default function Importar() {
       const ex = await todas<Existente>((a, b) =>
         supabase
           .from("entidades")
-          .select("id,nombre,nit,municipio_codigo,ciudad,camas,sistema_informacion,sistema_version,informes_actuales,informes_vencen,mes_presupuesto,contactos(es_gerente)")
+          .select("id,nombre,nit,municipio_codigo,ciudad,camas,sistema_informacion,sistema_version,informes_actuales,informes_vencen,mes_presupuesto,contactos(id,nombre,tratamiento,es_gerente)")
           .order("id")
           .range(a, b),
       );
@@ -108,6 +117,7 @@ export default function Importar() {
           yo: perfil!.id,
           puedeAsignar: puedeAprobar,
           existentes: ex,
+          tratamientos,
         }),
       );
     } catch (e) {
@@ -122,7 +132,7 @@ export default function Importar() {
   const porCompletar = (lectura?.clientes ?? [])
     .filter((c) => c.existente && !c.errores.length)
     .map((c) => ({ c, ...camposPorCompletar(c, existentes.get(c.existenteId ?? "")) }))
-    .filter((x) => Object.keys(x.patch).length || x.gerente);
+    .filter((x) => Object.keys(x.patch).length || x.gerente || x.tratamiento);
   const conError = lectura?.clientes.filter((c) => c.errores.length && !c.existente) ?? [];
   const omitidas = lectura?.clientes.filter((c) => c.existente) ?? [];
   const contactosValidos = lectura?.contactos.filter((c) => !c.errores.length) ?? [];
@@ -172,6 +182,10 @@ export default function Importar() {
             const { error } = await supabase.from("entidades").update(x.patch).eq("id", x.c.existenteId!);
             if (error) throw error;
           }
+          if (x.tratamiento) {
+            const { error } = await supabase.from("contactos").update({ tratamiento: x.tratamiento.tratamiento }).eq("id", x.tratamiento.id).eq("tratamiento", "");
+            if (error) throw error;
+          }
           r.completadas++;
         }
       }
@@ -192,6 +206,7 @@ export default function Importar() {
         ? porCompletar.filter((x) => x.gerente).map((x) => ({
             entidad_id: x.c.existenteId!,
             nombre: x.c.gerente!.nombre,
+            tratamiento: x.c.gerente!.tratamiento,
             cargo: x.c.gerente!.cargo,
             correo: x.c.gerente!.correo,
             telefono: x.c.gerente!.telefono,
@@ -204,6 +219,7 @@ export default function Importar() {
         ...validas.filter((c) => c.gerente && id(c.nombre)).map((c) => ({
           entidad_id: id(c.nombre)!,
           nombre: c.gerente!.nombre,
+          tratamiento: c.gerente!.tratamiento,
           cargo: c.gerente!.cargo,
           correo: c.gerente!.correo,
           telefono: c.gerente!.telefono,
@@ -213,6 +229,7 @@ export default function Importar() {
         ...contactosValidos.filter((c) => id(c.entidad)).map((c) => ({
           entidad_id: id(c.entidad)!,
           nombre: c.nombre,
+          tratamiento: c.tratamiento,
           cargo: c.cargo,
           correo: c.correo,
           telefono: c.telefono,
@@ -395,7 +412,7 @@ export default function Importar() {
                       <tr key={x.c.fila}>
                         <td>{x.c.fila}</td>
                         <td><Link to={`/entidades/${x.c.existenteId}`} target="_blank">{x.c.nombre}</Link></td>
-                        <td>{[...Object.keys(x.patch).map((k) => ETIQUETAS[k] ?? k), ...(x.gerente ? ["gerente"] : [])].join(", ")}</td>
+                        <td>{[...Object.keys(x.patch).map((k) => ETIQUETAS[k] ?? k), ...(x.gerente ? ["gerente"] : []), ...(x.tratamiento ? [`tratamiento del gerente (${x.tratamiento.tratamiento})`] : [])].join(", ")}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -418,7 +435,7 @@ export default function Importar() {
                         <td><b>{c.nombre}</b><div className="note">{c.tipo === "ese" ? "ESE" : "Privada"} · {c.complejidad}</div></td>
                         <td className="money">{nitLegible(c.nit) || "—"}</td>
                         <td>{ubicacion(c.ciudad, c.departamento) || "—"}</td>
-                        <td>{c.gerente ? c.gerente.nombre : <span className="note">Sin gerente</span>}</td>
+                        <td>{c.gerente ? nombreConTratamiento(c.gerente.nombre, buscarTratamiento(c.gerente.tratamiento, tratamientos)) : <span className="note">Sin gerente</span>}</td>
                         <td>{etapaDe(c.etapa).nombre}</td>
                         <td className="r money">{c.valorMensual ? cop(c.valorMensual) : "—"}</td>
                         <td>{c.proximaVisita ? fecha(c.proximaVisita) : "—"}</td>

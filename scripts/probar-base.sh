@@ -107,6 +107,8 @@ ARCHIVOS=(
   supabase/migrations/20270410000000_plan_ventas.sql
   supabase/tests/plan_ventas.sql
   supabase/tests/endurecer_permisos.sql
+  supabase/migrations/20270416000000_tratamiento_contactos.sql
+  supabase/tests/tratamiento_contactos.sql
 )
 
 # Toda migración debe estar en la lista (así nadie olvida agregar la suya).

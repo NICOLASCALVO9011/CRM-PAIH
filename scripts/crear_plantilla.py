@@ -26,7 +26,8 @@ CLIENTES = [
     ("Camas", 8, False, ""),
     ("Origen", 14, False, "Cómo llegó el contacto."),
     ("Responsable (correo)", 26, False, "Correo con el que el comercial entra al CRM. Si lo deja vacío queda quien importa."),
-    ("Gerente - nombre", 26, False, "La propuesta sale a nombre del gerente."),
+    ("Gerente - tratamiento", 14, False, "Doctor, Doctora, Señor, Señora… Va en la propuesta: «Doctora Ana Pérez», «Estimada Dra. Ana Pérez». Déjelo vacío si no lo sabe."),
+    ("Gerente - nombre", 26, False, "La propuesta sale a nombre del gerente. Escríbalo sin «Dr.» ni «Dra.»: eso va en Gerente - tratamiento."),
     ("Gerente - cargo", 20, False, "Ej.: Gerente general"),
     ("Gerente - correo", 26, False, ""),
     ("Gerente - teléfono", 16, False, "10 dígitos: celular 3xx o fijo 60x. Ej.: 3001234567"),
@@ -43,7 +44,8 @@ CLIENTES = [
 ]
 CONTACTOS = [
     ("Entidad", 34, True, "Debe ser igual al nombre en la hoja Clientes."),
-    ("Nombre", 26, True, ""),
+    ("Tratamiento", 14, False, "Doctor, Doctora, Señor, Señora… Déjelo vacío si no lo sabe."),
+    ("Nombre", 26, True, "Sin «Dr.» ni «Dra.»: eso va en Tratamiento."),
     ("Cargo", 22, False, ""),
     ("Correo", 26, False, ""),
     ("Teléfono", 16, False, "10 dígitos: celular 3xx o fijo 60x."),
@@ -55,6 +57,8 @@ LISTAS = {
     "Origen": ["Referido", "Evento", "Prospección", "Aliado", "Página web", "Otro"],
     "Etapa": ["Prospecto", "Primer contacto", "Demo del tablero", "Propuesta enviada", "Negociación", "Ganada", "Perdida"],
     "Rol": ["Decisor", "Influenciador", "Usuario técnico", "Otro"],
+    # La misma lista inicial de Configuración › Reglas › Tratamientos (src/lib/tratamientos.ts).
+    "Tratamiento": ["Doctor", "Doctora", "Señor", "Señora", "Ingeniero", "Ingeniera", "Licenciado", "Licenciada"],
 }
 
 # Departamentos y municipios: lista DIVIPOLA del DANE (la misma que usa el CRM).
@@ -88,11 +92,13 @@ def encabezados(ws, cols, color):
     ws.auto_filter.ref = f"A1:{get_column_letter(len(cols))}1"
 
 
-def lista(ws, col, nombre, total):
+def lista(ws, col, nombre, total, aviso=False):
     dv = DataValidation(type="list", formula1=f"={nombre}", allow_blank=True, showDropDown=False)
-    dv.error = "Elija un valor de la lista."
+    dv.error = "Elija un valor de la lista." if not aviso else "No está en la lista inicial. Si lo agregó en Configuración del CRM, puede dejarlo."
     dv.errorTitle = "Valor no válido"
     dv.showErrorMessage = True
+    if aviso:
+        dv.errorStyle = "warning"
     ws.add_data_validation(dv)
     dv.add(f"{col}2:{col}{total}")
 
@@ -156,6 +162,7 @@ mv.showErrorMessage = True
 cli.add_data_validation(mv)
 mv.add(f"{idx['Municipio']}2:{idx['Municipio']}{FILAS}")
 lista(cli, idx["Origen"], "ListaOrigen", FILAS)
+lista(cli, idx["Gerente - tratamiento"], "ListaTratamiento", FILAS, aviso=True)
 lista(cli, idx["Etapa inicial"], "ListaEtapa", FILAS)
 lista(cli, idx["Informes actuales"], "ListaInformes", FILAS)
 lista(cli, idx["Mes de presupuesto"], "ListaMes", FILAS)
@@ -177,7 +184,7 @@ for k in ("Sedes", "Camas", "Valor mensual estimado"):
 for i, (h, w, req, nota) in enumerate(CLIENTES, 1):
     if nota:
         from openpyxl.comments import Comment
-        cli.cell(row=1, column=i).comment = Comment(nota, "PAIH")
+        cli.cell(row=1, column=i).comment = Comment(nota, "CRM")
 
 # Dígito de verificación (DIAN): pesos 3,7,13,...,71 de derecha a izquierda; r = suma mod 11; DV = 11 - r si r > 1, si no r.
 nit, dvc = idx["NIT (sin DV)"], idx["DV"]
@@ -201,20 +208,22 @@ dv.showErrorMessage = True
 dv.errorStyle = "warning"
 con.add_data_validation(dv)
 dv.add(f"A2:A{FILAS}")
-lista(con, "F", "ListaRol", FILAS)
+cidx = {h: get_column_letter(i) for i, (h, *_ ) in enumerate(CONTACTOS, 1)}
+lista(con, cidx["Rol en la compra"], "ListaRol", FILAS)
+lista(con, cidx["Tratamiento"], "ListaTratamiento", FILAS, aviso=True)
 for r in range(2, FILAS + 1):
-    con[f"E{r}"].number_format = "@"
+    con[f"{cidx['Teléfono']}{r}"].number_format = "@"
 from openpyxl.comments import Comment
 for i, (h, w, req, nota) in enumerate(CONTACTOS, 1):
     if nota:
-        con.cell(row=1, column=i).comment = Comment(nota, "PAIH")
+        con.cell(row=1, column=i).comment = Comment(nota, "CRM")
 
 # Instrucciones
 ins.column_dimensions["A"].width = 4
 ins.column_dimensions["B"].width = 30
 ins.column_dimensions["C"].width = 90
 ins.sheet_view.showGridLines = False
-ins["B2"] = "Plantilla para cargar clientes al CRM PAIH"
+ins["B2"] = "Plantilla para cargar clientes al CRM"
 ins["B2"].font = Font(bold=True, size=16, color=NAVY)
 ins["B3"] = "Llene las hojas Clientes y Otros contactos, guarde el archivo y súbalo en el CRM: Entidades › Importar desde Excel."
 ins["B3"].font = Font(color=MUTED)
@@ -223,7 +232,8 @@ filas = [
     ("Una fila por entidad", "En la hoja Clientes va una fila por clínica u hospital, con su gerente. Son obligatorios el nombre de la entidad, el departamento y el municipio (columnas verdes)."),
     ("NIT y dígito de verificación", "Escriba el NIT sin el dígito de verificación. La columna DV lo calcula sola con el algoritmo de la DIAN y el CRM lo guarda como 900123456-8."),
     ("Departamento y municipio", "Elija primero el departamento y después el municipio: la lista muestra solo los municipios de ese departamento, con los nombres oficiales del DANE (por ejemplo Santiago de Cali o San José de Cúcuta)."),
-    ("Listas desplegables", "Tipo, Complejidad, Departamento, Municipio, Origen, Etapa inicial, Informes actuales y Mes de presupuesto tienen lista: haga clic en la celda y elija. Con el mes en que aprueban el presupuesto y la fecha en que vence su contrato actual de informes, el CRM le recuerda llamar a tiempo."),
+    ("Listas desplegables", "Tipo, Complejidad, Gerente - tratamiento, Departamento, Municipio, Origen, Etapa inicial, Informes actuales y Mes de presupuesto tienen lista: haga clic en la celda y elija. Con el mes en que aprueban el presupuesto y la fecha en que vence su contrato actual de informes, el CRM le recuerda llamar a tiempo."),
+    ("Tratamiento", "Elija Doctor, Doctora, Señor, Señora… para el gerente y para cada contacto: la propuesta dice «Doctora Ana Pérez» y empieza «Estimada Dra. Ana Pérez:». Escriba el nombre sin «Dr.» ni «Dra.». Si no lo sabe, déjelo vacío. Si la entidad ya está en el CRM y su gerente no tiene tratamiento, se le completa."),
     ("Teléfonos y correos", "Los teléfonos llevan 10 dígitos (celular 3xx o fijo 60x). El CRM avisa si un teléfono o correo no parece válido."),
     ("Más contactos", "Si la entidad tiene más personas (subgerente, jefe de facturación, etc.), agréguelas en la hoja Otros contactos con el mismo nombre de entidad."),
     ("Próxima visita", "Si pone una fecha, el CRM crea una tarea de visita para el responsable, con el texto de «Qué hacer en la visita»."),
@@ -245,7 +255,7 @@ for a, b in filas:
     ins.row_dimensions[r].height = 32
     r += 1
 ejemplo = ["Clínica San Rafael S.A.S.", "900.123.456", "8 (se calcula solo)", "Privada", "Mediana", "Risaralda", "Pereira", 2, 120, "Referido",
-           "laura@paih.co", "Dra. Marta Ruiz", "Gerente general", "gerencia@clinicasanrafael.co", "3001112233",
+           "laura@paih.co", "Doctora", "Marta Ruiz", "Gerente general", "gerencia@clinicasanrafael.co", "3001112233",
            "Primer contacto", 1600000, "15/01/2027", "Presentar el tablero de glosas", "", "ERP propio", "2024.1", "Excel o informes manuales", "30/06/2027", "Octubre"]
 for i, (h, *_ ) in enumerate(CLIENTES):
     ins.cell(row=r + i, column=2, value=h).font = Font(color=MUTED)

@@ -17,6 +17,7 @@ import { AsistenteConfig } from "../components/AsistenteConfig";
 import { SistemaConfig } from "../components/SistemaConfig";
 import { CalificacionConfig } from "../components/CalificacionConfig";
 import { ResumenesConfig } from "../components/ResumenesConfig";
+import { TratamientosConfig } from "../components/TratamientosConfig";
 import { DEPARTAMENTOS } from "../lib/divipola";
 import { useConfirmar } from "../components/Confirmar";
 import { nombreGuardado, useNombreEmpresa } from "../lib/nombreSistema";
@@ -1016,7 +1017,7 @@ export default function Configuracion() {
       )}
       <div role="tabpanel">
         {activa === "perfil" && <div className="grid2"><MiPerfil /><MiWhatsApp /></div>}
-        {activa === "reglas" && <div className="grid2"><div className="stack"><Reglas /></div><div className="stack"><Probabilidad /><Postventa /></div></div>}
+        {activa === "reglas" && <div className="grid2"><div className="stack"><Reglas /><TratamientosConfig /></div><div className="stack"><Probabilidad /><Postventa /></div></div>}
         {activa === "guia" && <Guia />}
         {activa === "calificacion" && <CalificacionConfig />}
         {activa === "correos" && <div className="grid2"><div className="stack"><Plantillas /></div><div className="stack"><Reparto /><RespuestaContacto /><Avisos /></div></div>}

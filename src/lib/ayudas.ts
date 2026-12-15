@@ -153,6 +153,24 @@ export const AYUDAS: Record<string, TextoAyuda> = {
       [NO_MARCA, "Se puede proponer sin saber el tamaño de la entidad."],
     ],
   },
+  "reglas.tratamientos": {
+    titulo: "Tratamientos de los contactos",
+    que: "La lista de tratamientos (Doctor, Doctora, Señor, Señora, Ingeniero…) que se elige en cada contacto. Con él, la carta de la propuesta dice «Doctora / Ana Pérez» en vez de «Señor(a)» y empieza con «Estimada Dra. Ana Pérez:»; los correos y el asistente con IA saludan igual.",
+    casos: [
+      ["Si el contacto tiene tratamiento", "La propuesta (Word, PDF y en línea), las plantillas con {{saludo}} o {{gerente_con_tratamiento}} y los correos del asistente lo usan."],
+      ["Si el contacto no tiene", "La carta dice «Señor(a)» como siempre y no agrega el saludo; en los correos queda «Estimado(a) Ana Pérez». El sistema nunca lo adivina por el nombre."],
+      ["Si quita uno de la lista", "Los contactos que ya lo tienen lo conservan; solo deja de ofrecerse para los nuevos."],
+    ],
+    consejo: "Escriba el nombre del contacto sin «Dr.» ni «Dra.» y elija el tratamiento aparte; así no sale repetido. Para llenarlo en muchos contactos a la vez, use la columna «Gerente - tratamiento» de la plantilla de importación.",
+  },
+  "reglas.tratamientos_genero": {
+    titulo: "Saludo de cada tratamiento",
+    que: "Cómo empieza el saludo con ese tratamiento, para que concuerde: «Estimada Dra. Ana Pérez», «Estimado Dr. Luis Gómez».",
+    casos: [
+      ["Estimada / Estimado", "Para los tratamientos que ya dicen si es mujer u hombre (Doctora, Señor)."],
+      ["Estimado(a)", "Para los que sirven para los dos (por ejemplo Magíster)."],
+    ],
+  },
   "reglas.aprobacion_automatica": {
     titulo: "Aprobación automática",
     que: "Permite que una propuesta se apruebe sola cuando respeta las tarifas vigentes y los límites de abajo.",
