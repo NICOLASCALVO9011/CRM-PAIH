@@ -13,6 +13,7 @@ import { ErrorBox, Panel, Pestanas } from "../components/ui";
 import { ComisionesConfig } from "../components/ComisionesConfig";
 import { AsistenteConfig } from "../components/AsistenteConfig";
 import { SistemaConfig } from "../components/SistemaConfig";
+import { ResumenesConfig } from "../components/ResumenesConfig";
 import { DEPARTAMENTOS } from "../lib/divipola";
 
 function MiPerfil() {
@@ -431,7 +432,6 @@ function Avisos() {
         avisos_activos: c.avisos_activos,
         remitente_avisos: c.remitente_avisos.trim(),
         url_crm: url,
-        aviso_resumen: c.aviso_resumen,
         aviso_aprobacion: c.aviso_aprobacion,
         aviso_quieta: c.aviso_quieta,
         aviso_sin_respuesta: c.aviso_sin_respuesta,
@@ -474,10 +474,10 @@ function Avisos() {
       </p>
       <fieldset className="avisos-tipos" disabled={!c.avisos_activos}>
         <legend>Avisos de seguimiento</legend>
-        <label className="check">
-          <input type="checkbox" checked={c.aviso_resumen} onChange={(e) => setC({ ...c, aviso_resumen: e.target.checked })} />
-          Resumen del día a las 7 a. m. (lunes a viernes): tareas vencidas, de hoy y oportunidades sin próximo paso
-        </label>
+        <p className="note">
+          El resumen diario de cada persona y el informe semanal a la gerencia se configuran en{" "}
+          <Link to="/configuracion?pestana=resumenes">Resúmenes automáticos</Link>.
+        </p>
         <label className="check">
           <input type="checkbox" checked={c.aviso_aprobacion} onChange={(e) => setC({ ...c, aviso_aprobacion: e.target.checked })} />
           Propuesta por aprobar (a la dirección) y propuesta aprobada o rechazada (a quien la envió)
@@ -971,10 +971,10 @@ function RespuestaContacto() {
   );
 }
 
-type PestanaConfig = "perfil" | "reglas" | "guia" | "correos" | "asistente" | "comisiones" | "sistema";
+type PestanaConfig = "perfil" | "reglas" | "guia" | "correos" | "resumenes" | "asistente" | "comisiones" | "sistema";
 
 export default function Configuracion() {
-  const { esAdmin, puede } = useSession();
+  const { esAdmin, puede, puedeAprobar } = useSession();
   const [params, setParams] = useSearchParams();
   const negocio = puede("configuracion");
   const pestanas: { id: PestanaConfig; titulo: string }[] = [
@@ -984,9 +984,10 @@ export default function Configuracion() {
           { id: "reglas", titulo: "Reglas y tarifas" },
           { id: "guia", titulo: "Guía de venta" },
           { id: "correos", titulo: "Correos y solicitudes" },
-          { id: "asistente", titulo: "Asistente IA" },
         ] as const)
       : []),
+    ...(negocio && puedeAprobar ? ([{ id: "resumenes", titulo: "Resúmenes automáticos" }] as const) : []),
+    ...(negocio ? ([{ id: "asistente", titulo: "Asistente IA" }] as const) : []),
     ...(negocio && puede("comisiones") ? ([{ id: "comisiones", titulo: "Comisiones" }] as const) : []),
     ...(esAdmin ? ([{ id: "sistema", titulo: "Sistema" }] as const) : []),
   ];
@@ -1011,6 +1012,7 @@ export default function Configuracion() {
         {activa === "reglas" && <div className="grid2"><div className="stack"><Reglas /></div><div className="stack"><Probabilidad /><Postventa /></div></div>}
         {activa === "guia" && <Guia />}
         {activa === "correos" && <div className="grid2"><div className="stack"><Plantillas /></div><div className="stack"><Reparto /><RespuestaContacto /><Avisos /></div></div>}
+        {activa === "resumenes" && <ResumenesConfig />}
         {activa === "asistente" && <AsistenteConfig />}
         {activa === "comisiones" && <div className="grid2"><ComisionesConfig /><div /></div>}
         {activa === "sistema" && <SistemaConfig />}

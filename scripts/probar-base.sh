@@ -89,6 +89,9 @@ ARCHIVOS=(
   supabase/tests/revision_seguridad.sql
   supabase/migrations/20270305000000_invitar_usuario.sql
   supabase/tests/invitar_usuario.sql
+  supabase/migrations/20270310000000_resumenes_automaticos.sql
+  supabase/tests/resumenes_automaticos.sql
+  supabase/tests/endurecer_permisos.sql
 )
 
 # Toda migración debe estar en la lista (así nadie olvida agregar la suya).
