@@ -35,6 +35,8 @@ jobs:
         run: npx tsc -p functions/tsconfig.json
       - name: Lint
         run: npm run lint
+      - name: Cálculo del plan de ventas
+        run: npm run probar:plan
       - name: Dependencias con fallas conocidas
         run: npm audit --omit=dev --audit-level=high
 

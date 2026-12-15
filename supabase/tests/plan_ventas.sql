@@ -1,0 +1,56 @@
+-- Pruebas del plan estratégico de ventas (20270405000000_plan_ventas.sql).
+-- Usuarios de flujo.sql: ...001 administrador, ...002 vendedor, ...003 gerente comercial.
+\set ON_ERROR_STOP on
+reset role;
+set role authenticated;
+
+-- 1. La gerencia crea escenarios; quedan sellados y auditados.
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into planes_venta (anio, nombre, supuestos, vendedores)
+values (2030, ' 4 vendedores ', '{"ticket_mensual": 1500000}', '[{"id":"v1","nombre":"A","desde":"2030-01-01","entidades_mes":2}]'),
+       (2030, '10 vendedores', '{}', '[]');
+do $$ declare p planes_venta; begin
+  select * into p from planes_venta where anio = 2030 and nombre = '4 vendedores';
+  if p.id is null or p.creado_por <> '00000000-0000-0000-0000-000000000003' then raise exception 'FALLA: escenario sin sello %', row_to_json(p); end if;
+  raise notice 'OK: la gerencia crea escenarios';
+end $$;
+
+-- 2. Un solo escenario oficial por año.
+update planes_venta set oficial = true, aplicado_en = now(), aplicado_por = auth.uid() where anio = 2030 and nombre = '4 vendedores';
+do $$ begin
+  update planes_venta set oficial = true where anio = 2030 and nombre = '10 vendedores';
+  raise exception 'FALLA: dejó dos escenarios oficiales';
+exception when unique_violation then raise notice 'OK: un solo oficial por año'; end $$;
+do $$ begin
+  insert into planes_venta (anio, nombre) values (2030, '4 vendedores');
+  raise exception 'FALLA: nombre repetido en el mismo año';
+exception when unique_violation then raise notice 'OK: nombres únicos por año'; end $$;
+do $$ begin
+  insert into planes_venta (anio, nombre, vendedores) values (2030, 'Malo', '{"a":1}');
+  raise exception 'FALLA: vendedores que no son lista';
+exception when check_violation then raise notice 'OK: datos con forma inválida rechazados'; end $$;
+
+-- 3. El vendedor no ve ni crea escenarios.
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+do $$ begin
+  if exists (select 1 from planes_venta) then raise exception 'FALLA: el vendedor ve el plan'; end if;
+  begin
+    insert into planes_venta (anio, nombre) values (2030, 'Mío');
+    raise exception 'FALLA: el vendedor creó un escenario';
+  exception when insufficient_privilege then null; end;
+  update planes_venta set nombre = 'x';
+  delete from planes_venta;
+  raise notice 'OK: el vendedor no ve ni cambia el plan';
+end $$;
+
+-- 4. Auditoría: el administrador ve quién creó y cambió el escenario.
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$ begin
+  if (select count(*) from auditoria where tabla = 'planes_venta') < 3 then raise exception 'FALLA: el plan no quedó auditado'; end if;
+  if not exists (select 1 from auditoria where tabla = 'planes_venta' and operacion = 'cambiar' and cambios ? 'oficial') then
+    raise exception 'FALLA: no se auditó el cambio a oficial'; end if;
+  raise notice 'OK: cambios del plan en la auditoría';
+end $$;
+delete from planes_venta where anio = 2030;
+reset role;
+do $$ begin raise notice 'PLAN VENTAS OK'; end $$;

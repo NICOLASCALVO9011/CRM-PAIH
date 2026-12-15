@@ -55,6 +55,7 @@ export const MODULOS: Modulo[] = [
       { ruta: "/propuestas", titulo: "Propuestas", visible: con("propuestas"), aviso: "propuestas" },
       { ruta: "/tareas", titulo: "Tareas", visible: con("tareas") },
       { ruta: "/pronostico", titulo: "Pronóstico", visible: con("pronostico") },
+      { ruta: "/plan", titulo: "Plan anual", visible: con("gerencia") },
       { ruta: "/informes", titulo: "Informes", visible: con("informes") },
       { ruta: "/calificacion", titulo: "Calificación", visible: con("gerencia") },
       { ruta: "/whatsapp", titulo: "WhatsApp", visible: con("whatsapp"), aviso: "whatsapp" },

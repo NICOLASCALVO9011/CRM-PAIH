@@ -520,3 +520,35 @@ button.peligro { background: var(--bad); border-color: var(--bad); color: #fff; 
 .seg-kpi[aria-pressed="true"] { outline: 2px solid var(--c); }
 button.seg-kpi { align-items: flex-start; text-align: left; white-space: normal; font: inherit; color: inherit; }
 button.seg-kpi b { font-family: var(--display); font-size: 1.35rem; color: var(--navy); }
+
+/* Plan estratégico de ventas */
+.plan-escenarios .body { display: grid; gap: 10px; }
+.chip-escenario { background: var(--chip); color: var(--navy); border: 1px solid var(--line); display: inline-flex; gap: 6px; align-items: center; }
+.chip-escenario.activo { background: var(--navy); color: #fff; border-color: var(--navy); }
+.chip-escenario .pill { font-size: .68rem; }
+.plan-acciones { border-top: 1px solid var(--line); padding-top: 10px; }
+.plan-nombre { max-width: 260px; font-weight: 600; }
+.tabla-equipo select { width: auto; max-width: 170px; }
+.tabla-equipo .plan-anio { white-space: nowrap; font-size: .8rem; }
+.tabla-equipo td:first-child input { min-width: 180px; }
+.tabla-equipo td:nth-child(8) input { width: 120px; }
+.tabla-equipo td { padding: 6px 5px; }
+.plan-agregar select, .plan-agregar input { width: auto; }
+.tabla-equipo td { vertical-align: middle; }
+input.corto { width: 72px; }
+.curva { display: flex; align-items: flex-end; gap: 2px; height: 20px; margin-top: 4px; }
+.curva i { display: block; width: 5px; background: var(--teal); border-radius: 2px 2px 0 0; }
+.plan-supuestos { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.plan-supuesto { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; }
+.plan-supuesto > span { font-weight: 600; color: var(--navy); }
+.plan-supuesto small { color: var(--muted); font-size: .75rem; }
+.plan-supuesto small b { color: var(--teal); font-weight: 600; }
+.grafico-plan { position: relative; }
+.grafico-plan svg { width: 100%; height: auto; display: block; }
+.grafico-plan .eje { font-size: 9px; fill: var(--muted); }
+.grafico-plan .etq { font-size: 10px; fill: var(--fg); font-weight: 600; }
+.grafico-plan .etq.valor { fill: var(--muted); font-weight: 400; }
+.tooltip-plan { position: absolute; top: 4px; transform: translateX(-50%); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: .78rem; box-shadow: 0 4px 14px rgba(20, 36, 58, .12); pointer-events: none; white-space: nowrap; }
+.tooltip-plan .sw, th .sw, .check .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: middle; }
+.cap::first-letter { text-transform: uppercase; }
+td.cap { white-space: nowrap; }

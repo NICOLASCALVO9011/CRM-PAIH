@@ -121,6 +121,9 @@ export default function Pronostico() {
     delMes.forEach((f) => ids.add(f.responsable_id));
     return [...ids].sort((a, b) => nombre(a).localeCompare(nombre(b)));
   }, [perfiles, delMes, nombre]);
+  // Dos personas con el mismo nombre (por ejemplo un usuario repetido): se muestra el correo para distinguirlas.
+  const repetido = (id: string) =>
+    personas.filter((x) => x && nombre(x) === nombre(id)).length > 1;
   const fila = (id: string | null): Suma =>
     delMes.find((f) => f.responsable_id === id) ?? CERO;
 
@@ -183,6 +186,8 @@ export default function Pronostico() {
           <p className="sub">
             Cuánto valor mensual nuevo se va a ganar en {nombreMes(mes)} frente
             a la meta de cada comercial.
+            {puedeAprobar &&
+              " Las metas se fijan aquí a mano o salen del plan anual oficial."}
           </p>
         </div>
         <div className="actions mes-selector">
@@ -203,6 +208,11 @@ export default function Pronostico() {
           >
             ›
           </button>
+          {puedeAprobar && (
+            <Link className="btn" to="/plan">
+              Plan anual
+            </Link>
+          )}
           {mes !== mesHoy && (
             <button
               type="button"
@@ -329,6 +339,12 @@ export default function Pronostico() {
                     <tr key={id ?? "sin"}>
                       <td>
                         <b>{id ? nombre(id) : "Sin responsable"}</b>
+                        {id && repetido(id) && (
+                          <div className="note">
+                            {perfiles.find((p) => p.id === id)?.correo}
+                            {perfiles.find((p) => p.id === id)?.activo === false ? " · inactivo" : ""}
+                          </div>
+                        )}
                         {f.atrasadas > 0 && (
                           <div className="note atrasada">
                             {f.atrasadas} con cierre vencido
