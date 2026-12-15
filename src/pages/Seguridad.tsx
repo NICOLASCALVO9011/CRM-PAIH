@@ -33,6 +33,31 @@ function Usuarios() {
   const [buscar, setBuscar] = useState("");
   const [verInactivos, setVerInactivos] = useState(true);
   const [editando, setEditando] = useState<{ id: string; nombre: string; cargo: string } | null>(null);
+  const [correo, setCorreo] = useState("");
+  const [invitando, setInvitando] = useState(false);
+  const [invitado, setInvitado] = useState("");
+
+  const invitar = async () => {
+    setError("");
+    setInvitado("");
+    setInvitando(true);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const r = await fetch("/api/invitar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
+        body: JSON.stringify({ correo: correo.trim() }),
+      });
+      const res = (await r.json().catch(() => ({}))) as { ok?: boolean; correo?: string; error?: string };
+      if (!r.ok || !res.ok) return setError(res.error || "No se pudo enviar la invitación.");
+      setInvitado(res.correo || correo.trim());
+      setCorreo("");
+    } catch {
+      setError("No hay conexión con el servidor. Intente de nuevo.");
+    } finally {
+      setInvitando(false);
+    }
+  };
 
   const cambiar = async (id: string, datos: { rol?: Rol; activo?: boolean; nombre?: string; cargo?: string }, confirmar?: string) => {
     if (confirmar && !window.confirm(confirmar)) return;
@@ -127,15 +152,27 @@ function Usuarios() {
         </div>
         <ErrorBox error={error} />
       </Panel>
-      <Panel titulo="Cómo invitar a alguien" color="teal">
+      <Panel titulo="Invitar a alguien" color="teal">
+        <form
+          className="row"
+          style={{ alignItems: "end", marginBottom: 10 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            invitar();
+          }}
+        >
+          <label className="grow">Correo de la persona<input type="email" required maxLength={254} value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="nombre@empresa.co" /></label>
+          <button type="submit" className="primary" disabled={invitando || !correo.trim()}>{invitando ? "Enviando…" : "Enviar invitación"}</button>
+        </form>
+        {invitado && <p className="note" role="status">Invitación enviada a <b>{invitado}</b>. Cuando cree su contraseña aparecerá en la lista como Vendedor.</p>}
         <ol style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 }}>
-          <li>En Supabase vaya a <b>Authentication › Users › Invite user</b> y escriba su correo.</li>
-          <li>La persona abre el correo, crea su contraseña y entra como <b>Vendedor</b>.</li>
+          <li>La persona recibe un correo, crea su contraseña y entra como <b>Vendedor</b>.</li>
           <li>Aquí le cambia el rol si hace falta. Lo que ve cada rol se define en <b>Roles y permisos</b>.</li>
+          <li>Si el botón dice que falta la clave, también puede invitar en Supabase › <b>Authentication › Users › Invite user</b>.</li>
         </ol>
         <p className="note" style={{ marginTop: 8 }}>
           Desactive a quien ya no trabaje con PAIH: pierde el acceso de inmediato y conserva su historial. Nadie puede desactivarse ni
-          cambiarse el rol a sí mismo, y siempre queda al menos un administrador activo.
+          cambiarse el rol a sí mismo, y siempre queda al menos un administrador activo. Cada invitación queda en la Bitácora.
         </p>
       </Panel>
     </div>
@@ -257,6 +294,7 @@ function RolesPermisos() {
 
 /* ------------------------------------------------------------------ Bitácora */
 const TIPOS: Record<string, { grupo: string; icono: string; color: string; texto: (r: Registro) => string }> = {
+  usuario_invitado: { grupo: "usuarios", icono: "✉", color: "var(--m-rad)", texto: (r) => `Invitó a ${r.objetivo}` },
   usuario_nuevo: { grupo: "usuarios", icono: "+", color: "var(--m-rad)", texto: (r) => `Cuenta nueva: ${r.objetivo}` },
   usuario_rol: {
     grupo: "usuarios", icono: "⇄", color: "var(--m-adm)",
@@ -340,7 +378,7 @@ function Bitacora() {
 const MANUALES: { titulo: string; detalle: string }[] = [
   { titulo: "Registro abierto apagado", detalle: "En Supabase › Authentication › Sign In / Providers, «Allow new users to sign up» debe estar apagado: solo entra quien usted invite." },
   { titulo: "Verificación en dos pasos en sus cuentas", detalle: "Active la verificación en dos pasos en Supabase, GitHub y Cloudflare. Quien entra ahí puede cambiar todo." },
-  { titulo: "Clave secreta fuera del navegador", detalle: "La clave «service_role» de Supabase nunca va en .env.local ni en Cloudflare Pages del sitio; solo la clave «anon»." },
+  { titulo: "Clave secreta fuera del navegador", detalle: "La clave «service_role» de Supabase nunca va en .env.local ni en una variable VITE_: solo como secreto (tipo Secret) SUPABASE_SERVICE_ROLE_KEY en Cloudflare, para invitar usuarios." },
   { titulo: "Copias de seguridad", detalle: "Con el plan Pro de Supabase hay copias diarias. Revise en Database › Backups que existan." },
   { titulo: "Contraseñas", detalle: "En Authentication › Policies exija mínimo 8 caracteres y active la revisión de contraseñas filtradas." },
 ];
