@@ -643,11 +643,17 @@ export function EmisorConfig() {
     setOcupado(true);
     const { id: _id, dv: _dv, actualizado_en: _a, ...fila } = v as Emisor & { id?: number; actualizado_en?: string };
     void _id; void _dv; void _a;
-    const { error: e } = await supabase.from("erp_emisor").update(fila).eq("id", 1);
+    // .select() devuelve la fila guardada (con el DV calculado por la base). Si no vuelve ninguna fila, no se
+    // guardó (por ejemplo, sin permiso): se avisa en vez de mostrar «guardados».
+    const { data, error: e } = await supabase.from("erp_emisor").update(fila).eq("id", 1).select("*");
     setOcupado(false);
     if (e) return setError(errorText(e));
+    const guardado = (data as Emisor[] | null)?.[0];
+    if (!guardado) return setError("No se pudo guardar: su usuario no tiene el permiso «Facturación» o falta la actualización de la base 20270330.");
     setError("");
-    setV(null);
+    // Se muestran los datos guardados directamente. Antes se vaciaba el formulario y se recargaba, y en ese
+    // instante se volvía a llenar con los datos viejos que aún tenía la consulta.
+    setV(guardado);
     q.reload();
     await avisar("Datos del emisor guardados.", "Emisor");
   };
