@@ -350,4 +350,112 @@ export const AYUDAS: Record<string, TextoAyuda> = {
     titulo: "Lo que la IA debe saber",
     que: "Texto que se le da a la IA en cada consulta: qué vende la empresa, el tono y lo que no debe decir. Mientras más claro, mejores respuestas.",
   },
+  // ── Plan anual ─────────────────────────────────────────────────────────────
+  "plan.ticket_mensual": {
+    titulo: "Valor mensual promedio por entidad",
+    que: "Cuánto paga al mes, en promedio, cada cliente nuevo. Con este valor el plan convierte las entidades ganadas en dinero.",
+    casos: [
+      [SUBE, "El plan proyecta más ingresos con las mismas ventas."],
+      [BAJA, "Se necesitan más entidades para llegar a la misma meta."],
+    ],
+    consejo: "Use el «Histórico» que aparece abajo si ya tiene ventas registradas.",
+  },
+  "plan.ticket_implementacion": {
+    titulo: "Implementación promedio",
+    que: "Lo que se cobra una sola vez al empezar con cada cliente nuevo. Suma a la facturación del mes en que se gana.",
+  },
+  "plan.conversion": {
+    titulo: "Conversión",
+    que: "De cada 100 oportunidades que se cierran, cuántas se ganan. Con este dato el plan calcula cuántas oportunidades hay que abrir cada mes.",
+    casos: [
+      [SUBE, "Se necesitan menos oportunidades nuevas para la misma meta."],
+      [BAJA, "El plan pide abrir más oportunidades cada mes."],
+    ],
+  },
+  "plan.ciclo_meses": {
+    titulo: "Ciclo de venta",
+    que: "Cuántos meses pasan desde que se abre una oportunidad hasta que se gana. Un vendedor nuevo pasa este tiempo sin cerrar.",
+    casos: [
+      [SUBE, "Las ventas llegan más tarde en el año y hay que abrir oportunidades con más anticipación."],
+      [BAJA, "Las ventas llegan antes."],
+    ],
+  },
+  "plan.mrr_inicial": {
+    titulo: "Cartera al empezar el año",
+    que: "El valor mensual de los clientes que ya están instalados el 1 de enero. Es la base sobre la que se calculan renovaciones, bajas y ampliaciones.",
+    consejo: "Use «Cargar la cartera actual» para traer el valor real de los clientes ganados.",
+  },
+  "plan.renovacion": {
+    titulo: "Renovación",
+    que: "De cada 100 pesos que llegan a su fecha de renovación, cuántos renuevan. El resto se cuenta como bajas.",
+    casos: [
+      [SUBE, "Se pierden menos clientes y la cartera crece más."],
+      [BAJA, "El plan proyecta más bajas y hay que vender más para compensarlas."],
+    ],
+  },
+  "plan.ampliacion_mensual": {
+    titulo: "Ampliación mensual",
+    que: "Qué porcentaje del valor de la cartera se le vende de más cada mes en módulos nuevos o venta cruzada.",
+    casos: [["Si lo deja en 0", "El plan no cuenta ventas adicionales a los clientes actuales."]],
+  },
+  "plan.costo_vendedor": {
+    titulo: "Costo mensual por vendedor",
+    que: "Sueldo, prestaciones y viáticos de cada vendedor. Con él se calcula el costo comercial y el retorno de cada puesto.",
+  },
+  "plan.comision": {
+    titulo: "Comisión de nuevas y ampliaciones",
+    que: "Porcentaje que se paga sobre el valor del primer año (implementación más 12 mensualidades) de las ventas nuevas y ampliaciones. Solo se usa para proyectar el costo; la liquidación real está en Configuración › Comisiones.",
+  },
+  "plan.comision_renovacion": {
+    titulo: "Comisión de renovación",
+    que: "Porcentaje que se paga sobre el valor del año renovado. Solo se usa para proyectar el costo del plan.",
+  },
+  "plan.usuario": {
+    titulo: "Usuario del sistema",
+    que: "Une el puesto del plan con una persona que ya usa el sistema.",
+    casos: [
+      ["Si lo vincula", "Cuando el plan se vuelve oficial, esa persona recibe sus metas del mes y las ve en su pronóstico."],
+      ["Si no lo vincula", "El puesto cuenta en la proyección (por ejemplo, alguien por contratar), pero nadie recibe esas metas."],
+    ],
+  },
+  "plan.cuota": {
+    titulo: "Cuota al mes",
+    que: "Cuántas entidades nuevas gana al mes este vendedor cuando ya está a plena capacidad.",
+  },
+  "plan.sin_cierre": {
+    titulo: "Meses sin cierre",
+    que: "Cuántos meses pasa el vendedor, desde que entra, sin cerrar ventas mientras arma su embudo. Por defecto es el ciclo de venta.",
+  },
+  "plan.rampa": {
+    titulo: "Rampa",
+    que: "Cuántos meses tarda en llegar a su cuota completa después del periodo sin cierre. Durante la rampa vende una parte de la cuota que va subiendo.",
+    casos: [["Si la deja en 0", "Llega a la cuota completa de inmediato."]],
+  },
+  "plan.valor_propio": {
+    titulo: "Valor mensual propio",
+    que: "Si este vendedor vende clientes más grandes o más pequeños que el promedio, escriba aquí su valor mensual promedio.",
+    casos: [["Si lo deja vacío", "Se usa el valor mensual promedio del plan."]],
+  },
+  "plan.cartera": {
+    titulo: "Cartera del vendedor",
+    que: "El valor mensual de los clientes instalados que atiende este vendedor al empezar el año. De ahí salen sus metas de renovación y ampliación.",
+  },
+
+  // ── Sistema ────────────────────────────────────────────────────────────────
+  "sistema.nombre": {
+    titulo: "Nombre del sistema",
+    que: "El nombre que se ve en el menú, el ingreso, la pestaña del navegador y los correos del equipo. Sin la palabra «CRM» del inicio, es también el nombre de la empresa que ven los clientes en propuestas, formulario de contacto y plantillas.",
+    casos: [["Si lo cambia", "Se actualiza en todo el sistema y en las plantillas guardadas. Las plantillas de WhatsApp ya aprobadas por Meta hay que crearlas de nuevo con el nombre nuevo."]],
+  },
+  "sistema.colores": {
+    titulo: "Colores",
+    que: "Los colores del menú, los botones y el fondo de todas las pantallas. El sistema revisa que las letras se sigan leyendo bien antes de guardar.",
+    casos: [["Si deja el color original", "Se seguirán usando los colores por defecto, aunque cambien en una versión futura."]],
+  },
+  "sistema.logo": {
+    titulo: "Logo",
+    que: "La imagen que se ve en el menú, el ingreso, el formulario de contacto y las propuestas (en línea, Word y PDF).",
+    casos: [["Si lo quita", "Se vuelve a mostrar el logo original."]],
+    consejo: "Mejor horizontal, con fondo transparente o blanco, de hasta 512 KB.",
+  },
 };
