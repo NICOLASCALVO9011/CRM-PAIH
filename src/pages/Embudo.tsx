@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
@@ -12,6 +12,7 @@ import { OportunidadForm } from "../components/forms";
 import { criteriosFaltantes } from "../components/GuiaPanel";
 import { PerdidaCampos, columnasPerdida, perdidaVacia, type DatosPerdida } from "../components/forms";
 import { useConfirmar } from "../components/Confirmar";
+import { EmbudoGrafico, type CalifResumen } from "../components/EmbudoGrafico";
 
 /** Preferencias de vista que se recuerdan en este navegador (si el navegador lo permite). */
 function leer<T>(k: string, def: T): T {
@@ -45,6 +46,15 @@ const ORDENES: Record<Orden, string> = {
 /** Cuántas tarjetas se pintan por columna antes de pedir «Ver más». */
 const LOTE = 25;
 
+type TipoVenta = "" | "nueva" | "base";
+/** Mes de la oportunidad para el filtro: el de cierre estimado si está abierta, el de cierre real si ya se cerró. */
+const mesDe = (o: Oportunidad) => (o.etapa === "ganada" || o.etapa === "perdida" ? o.etapa_desde?.slice(0, 7) : o.cierre_estimado?.slice(0, 7)) ?? "";
+const nombreMes = (m: string) => {
+  const [a, n] = m.split("-").map(Number);
+  const t = new Date(a, n - 1, 1).toLocaleDateString("es-CO", { month: "long", year: "numeric" });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
 type Temperatura = "" | Exclude<Salud, "cerrada"> | "sin_paso" | "atencion";
 const TEMPERATURAS: Record<Exclude<Temperatura, "">, string> = {
   atencion: "Frías o enfriándose",
@@ -62,7 +72,15 @@ export default function Embudo() {
   const [depto, setDepto] = usePref("departamento", "");
   const [temp, setTemp] = usePref<Temperatura>("temperatura", "");
   const [orden, setOrden] = usePref<Orden>("orden", "recientes");
-  const [vista, setVista] = usePref<"tablero" | "lista">("vista", "tablero");
+  const [vista, setVista] = usePref<"tablero" | "lista" | "grafico">("vista", "tablero");
+  // Desde otras páginas se puede abrir directo el gráfico con /embudo?vista=grafico.
+  const [params] = useSearchParams();
+  const vistaPedida = params.get("vista");
+  useEffect(() => {
+    if (vistaPedida === "grafico" || vistaPedida === "lista" || vistaPedida === "tablero") setVista(vistaPedida);
+  }, [vistaPedida, setVista]);
+  const [mes, setMes] = usePref("mes", "");
+  const [tipoVenta, setTipoVenta] = usePref<TipoVenta>("tipo", "");
   const [compactas, setCompactas] = usePref("compactas", true);
   const [colapsadas, setColapsadas] = usePref<Etapa[]>("colapsadas", []);
   const [cerradas, setCerradas] = usePref("cerradas", false);
@@ -98,6 +116,12 @@ export default function Embudo() {
     return m;
   }, [comite.data]);
   const guias = useQuery(() => supabase.from("guia_etapas").select("*"), []);
+  // Calificación de cada oportunidad abierta (para los colores del gráfico). Cada vendedor ve solo lo suyo.
+  const califQ = useQuery(() => supabase.from("calificacion_oportunidades").select("oportunidad_id,puntaje,nivel,respondidos,faltan"), [vista === "grafico" ? lista.length : -1]);
+  const calif = useMemo(
+    () => new Map((((califQ.data as (CalifResumen & { oportunidad_id: string })[] | null) ?? []).map((c) => [c.oportunidad_id, c]))),
+    [califQ.data],
+  );
   const semaforo = useQuery(() => supabase.from("salud_oportunidades").select("oportunidad_id,puntaje,nivel,razones"), [lista.length]);
   const saludDB = useMemo(() => new Map(((semaforo.data as FilaSalud[] | null) ?? []).map((f) => [f.oportunidad_id, f])), [semaforo.data]);
   const guiaDe = (et: Etapa) => ((guias.data as GuiaEtapa[] | null) ?? []).find((g) => g.etapa === et);
@@ -113,12 +137,15 @@ export default function Embudo() {
     () => [...new Set(lista.map((o) => o.entidades?.departamento?.trim() ?? "").filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")),
     [lista],
   );
+  const meses = useMemo(() => [...new Set(lista.map(mesDe).filter(Boolean))].sort(), [lista]);
 
   const filtradas = useMemo(() => {
     const b = buscar.trim().toLowerCase();
     const r = lista.filter((o) => {
       if (resp && o.responsable_id !== resp) return false;
       if (depto && (o.entidades?.departamento ?? "").trim() !== depto) return false;
+      if (mes && (mes === "sin" ? !!mesDe(o) : mesDe(o) !== mes)) return false;
+      if (tipoVenta && ((o.tipo ?? "nueva") === "nueva") !== (tipoVenta === "nueva")) return false;
       if (b && !o.titulo.toLowerCase().includes(b) && !(o.entidades?.nombre ?? "").toLowerCase().includes(b) && !(o.entidades?.ciudad ?? "").toLowerCase().includes(b)) return false;
       if (temp) {
         const sa = saludes.get(o.id);
@@ -134,7 +161,7 @@ export default function Embudo() {
     else if (orden === "valor") r.sort((a, b) => Number(b.valor_mensual) - Number(a.valor_mensual));
     else if (orden === "nombre") r.sort((a, b) => (a.entidades?.nombre ?? a.titulo).localeCompare(b.entidades?.nombre ?? b.titulo, "es"));
     return r;
-  }, [lista, resp, depto, buscar, temp, orden, saludes, proximos]);
+  }, [lista, resp, depto, mes, tipoVenta, buscar, temp, orden, saludes, proximos]);
 
   // Cuántas hay por temperatura con los demás filtros puestos (para que el selector diga cuántas encontraría).
   const conteoTemp = useMemo(() => {
@@ -151,7 +178,7 @@ export default function Embudo() {
   }, [lista, resp, depto, saludes, proximos]);
 
   const columnas = ETAPAS.filter((e) => cerradas || (e.id !== "ganada" && e.id !== "perdida"));
-  const hayFiltros = !!(resp || depto || temp || buscar.trim());
+  const hayFiltros = !!(resp || depto || mes || tipoVenta || temp || buscar.trim());
 
   const colapsar = (et: Etapa) => setColapsadas((c) => (c.includes(et) ? c.filter((x) => x !== et) : [...c, et]));
   const alternarTarjeta = (id: string) =>
@@ -164,6 +191,8 @@ export default function Embudo() {
   const limpiar = () => {
     setResp("");
     setDepto("");
+    setMes("");
+    setTipoVenta("");
     setTemp("");
     setBuscar("");
   };
@@ -345,6 +374,9 @@ export default function Embudo() {
             <button type="button" className={vista === "lista" ? "activo" : ""} aria-pressed={vista === "lista"} onClick={() => setVista("lista")}>
               Lista
             </button>
+            <button type="button" className={vista === "grafico" ? "activo" : ""} aria-pressed={vista === "grafico"} onClick={() => setVista("grafico")}>
+              Gráfico
+            </button>
           </div>
           {puede("exportar") && <button type="button" onClick={exportar}>Exportar a Excel (CSV)</button>}
           <button type="button" className="primary" onClick={() => setNueva(true)}>Nueva oportunidad</button>
@@ -378,6 +410,27 @@ export default function Embudo() {
             {depto && !departamentos.includes(depto) && <option value={depto}>{depto}</option>}
           </select>
         </label>
+        <label style={{ width: 170 }}>
+          Mes de cierre
+          <select value={mes} onChange={(e) => setMes(e.target.value)}>
+            <option value="">Todos</option>
+            {meses.map((m) => (
+              <option key={m} value={m}>
+                {nombreMes(m)}
+              </option>
+            ))}
+            {mes && mes !== "sin" && !meses.includes(mes) && <option value={mes}>{nombreMes(mes)}</option>}
+            <option value="sin">Sin fecha de cierre</option>
+          </select>
+        </label>
+        <label style={{ width: 190 }}>
+          Tipo de venta
+          <select value={tipoVenta} onChange={(e) => setTipoVenta(e.target.value as TipoVenta)}>
+            <option value="">Todas</option>
+            <option value="nueva">Ventas nuevas</option>
+            <option value="base">Base instalada (renovación y ampliación)</option>
+          </select>
+        </label>
         <label style={{ width: 210 }} title="Fría: sin próximo paso o con el doble de los días de su etapa. Enfriándose: pasó los días de la etapa o tiene el próximo paso vencido.">
           Temperatura
           <select value={temp} onChange={(e) => setTemp(e.target.value as Temperatura)}>
@@ -406,16 +459,16 @@ export default function Embudo() {
             <input type="checkbox" checked={compactas} onChange={(e) => setCompactas(e.target.checked)} /> Tarjetas compactas
           </label>
         )}
-        <label className="check">
+        {vista !== "grafico" && <label className="check">
           <input type="checkbox" checked={cerradas} onChange={(e) => setCerradas(e.target.checked)} /> Mostrar ganadas y perdidas
-        </label>
+        </label>}
         {vista === "tablero" && colapsadas.length > 0 && (
           <button type="button" className="link" onClick={() => setColapsadas([])}>
             Expandir todas las columnas
           </button>
         )}
         <span className="note grow" style={{ textAlign: "right" }}>
-          {filtradas.filter((o) => columnas.some((c) => c.id === o.etapa)).length} oportunidades
+          {vista === "grafico" ? filtradas.length : filtradas.filter((o) => columnas.some((c) => c.id === o.etapa)).length} oportunidades
           {hayFiltros && (
             <>
               {" "}con filtros ·{" "}
@@ -429,6 +482,8 @@ export default function Embudo() {
       <ErrorBox error={q.error || error} reintentar={q.reload} />
       {q.loading && !q.data ? (
         <Cargando />
+      ) : vista === "grafico" ? (
+        <EmbudoGrafico ops={filtradas} calif={calif} califError={!!califQ.error} nombre={nombre} />
       ) : vista === "lista" ? (
         <ListaEmbudo
           filas={filtradas.filter((o) => columnas.some((c) => c.id === o.etapa))}

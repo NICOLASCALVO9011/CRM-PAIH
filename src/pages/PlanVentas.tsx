@@ -30,6 +30,7 @@ import {
   type VendedorPlan,
 } from "../lib/planVentas";
 import { Cargando, ErrorBox, Panel, Pestanas } from "../components/ui";
+import { Ayuda } from "../components/Ayuda";
 import { NumeroInput } from "../components/NumeroInput";
 import { useConfirmar } from "../components/Confirmar";
 
@@ -508,7 +509,7 @@ function Equipo({
 
   const campo = (k: keyof SupuestosPlan, titulo: string, tipo: "pesos" | "entero" | "porcentaje", ayuda: string, hist?: string | null) => (
     <label className="plan-supuesto">
-      <span>{titulo}</span>
+      <span>{titulo}<Ayuda id={`plan.${k}`} /></span>
       {tipo === "pesos" ? (
         <NumeroInput tipo="pesos" value={s[k]} onChange={(n) => setS(k, n)} aria-label={titulo} />
       ) : (
@@ -553,14 +554,14 @@ function Equipo({
             <thead>
               <tr>
                 <th>Vendedor</th>
-                <th>Usuario del CRM</th>
+                <th>Usuario del sistema<Ayuda id="plan.usuario" /></th>
                 <th>Entra</th>
                 <th>Sale</th>
-                <th title="Entidades nuevas al mes cuando ya está a plena capacidad">Cuota/mes</th>
-                <th title="Meses desde que entra sin cerrar ventas">Sin cierre</th>
-                <th title="Meses que tarda en llegar a su cuota completa">Rampa</th>
-                <th title="Valor mensual promedio propio; vacío = el promedio del plan">Valor mensual</th>
-                <th title="Valor mensual de los clientes instalados que atiende al empezar el año">Cartera</th>
+                <th>Cuota/mes<Ayuda id="plan.cuota" /></th>
+                <th>Sin cierre<Ayuda id="plan.sin_cierre" /></th>
+                <th>Rampa<Ayuda id="plan.rampa" /></th>
+                <th>Valor mensual<Ayuda id="plan.valor_propio" /></th>
+                <th>Cartera<Ayuda id="plan.cartera" /></th>
                 <th>En el año</th>
                 <th />
               </tr>

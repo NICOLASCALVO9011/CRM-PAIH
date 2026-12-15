@@ -4,6 +4,7 @@ import { supabase, errorText } from "../lib/supabase";
 import { useQuery } from "../lib/useQuery";
 import { aplicarNombreSistema, nombreEmpresa, NOMBRE_POR_DEFECTO, useNombreSistema } from "../lib/nombreSistema";
 import { ErrorBox, Panel } from "./ui";
+import { Ayuda } from "./Ayuda";
 import { useConfirmar } from "./Confirmar";
 import {
   aplicarMarca, borrarLogo, COLORES_PAIH, HEX, MARCA_VACIA, MAX_LOGO, revisarColores, subirLogo, TIPOS_LOGO, urlLogo, useMarca, type Marca,
@@ -42,7 +43,7 @@ function NombreSistema() {
   return (
     <Panel titulo="Nombre del sistema" color="adm">
       <label>
-        Nombre
+        <span>Nombre<Ayuda id="sistema.nombre" /></span>
         <input value={nombre} maxLength={60} placeholder={NOMBRE_POR_DEFECTO} onChange={(e) => setNombre(e.target.value)} />
       </label>
       <p className="note">
@@ -131,6 +132,7 @@ function Colores() {
   const logo = urlLogo(marca.logo);
   return (
     <Panel titulo="Colores del sistema" color="adm">
+      <p className="note" style={{ margin: 0 }}>Cómo funcionan los colores<Ayuda id="sistema.colores" /></p>
       <div className="marca-colores">
         {CAMPOS.map((f) => (
           <label key={f.clave}>
@@ -275,7 +277,7 @@ function Logo() {
     <Panel titulo="Logo" color="adm">
       <div className="logo-vista">{mostrar ? <img src={mostrar} alt="Logo" /> : <img src="/icono-paih.webp" alt="Logo original (por defecto)" />}</div>
       <label>
-        {actual ? "Cambiar el logo" : "Subir el logo de la empresa o entidad"}
+        <span>{actual ? "Cambiar el logo" : "Subir el logo de la empresa o entidad"}<Ayuda id="sistema.logo" /></span>
         <input type="file" accept="image/png,image/jpeg,image/webp" disabled={ocupado} onChange={(e) => elegir(e.target.files?.[0] ?? null)} />
       </label>
       <p className="note">Se ve en el menú, en el ingreso, en el formulario de contacto, en la propuesta en línea y en la propuesta en Word y PDF. PNG, JPG o WEBP, hasta 512 KB. Mejor horizontal y con fondo transparente o blanco. Solo el administrador lo cambia y el cambio queda en Seguridad › Auditoría.</p>

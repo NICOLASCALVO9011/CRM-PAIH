@@ -11,6 +11,7 @@ import { LIMITES_POR_DEFECTO } from "../lib/salud";
 import { VARIABLES, type PlantillaCorreo } from "../lib/plantillas";
 import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Panel, Pestanas } from "../components/ui";
+import { Ayuda } from "../components/Ayuda";
 import { ComisionesConfig } from "../components/ComisionesConfig";
 import { AsistenteConfig } from "../components/AsistenteConfig";
 import { SistemaConfig } from "../components/SistemaConfig";
@@ -136,39 +137,39 @@ function Reglas() {
   return (
     <Panel titulo="Reglas comerciales" color="teal">
       <div className="row">
-        <label style={{ width: 140 }}>Prefijo del consecutivo<input value={c.prefijo} disabled={!puedeAprobar} onChange={(e) => setC({ ...c, prefijo: e.target.value })} /></label>
+        <label style={{ width: 140 }}><span>Prefijo del consecutivo<Ayuda id="reglas.prefijo" /></span><input value={c.prefijo} disabled={!puedeAprobar} onChange={(e) => setC({ ...c, prefijo: e.target.value })} /></label>
         <p className="note grow" style={{ paddingBottom: 8 }}>Próximas propuestas: <b>{(c.prefijo || "PAIH") + "-" + anio + "-0001"}</b>, en orden. El número no se puede repetir ni saltar.</p>
       </div>
       <div className="row">
-        <label className="grow">Cargo de quien aprueba<input value={c.cargo_director} disabled={!puedeAprobar} onChange={(e) => setC({ ...c, cargo_director: e.target.value })} /></label>
-        <label style={{ width: 170 }}>Seguimiento tras enviar (días)<NumeroInput tipo="entero" max={60} disabled={!puedeAprobar} value={c.dias_seguimiento} onChange={(n) => setC({ ...c, dias_seguimiento: n ?? 0 })} /></label>
-        <label style={{ width: 170 }} title="0 = sin segundo seguimiento">Segundo seguimiento (días)<NumeroInput tipo="entero" max={90} disabled={!puedeAprobar} value={c.dias_segundo_seguimiento ?? 10} onChange={(n) => setC({ ...c, dias_segundo_seguimiento: n ?? 0 })} /></label>
-        <label style={{ width: 170 }}>Aviso sin actividad (días)<NumeroInput tipo="entero" max={180} disabled={!puedeAprobar} value={c.dias_sin_actividad} onChange={(n) => setC({ ...c, dias_sin_actividad: Math.max(1, n ?? 1) })} /></label>
+        <label className="grow"><span>Cargo de quien aprueba<Ayuda id="reglas.cargo_director" /></span><input value={c.cargo_director} disabled={!puedeAprobar} onChange={(e) => setC({ ...c, cargo_director: e.target.value })} /></label>
+        <label style={{ width: 170 }}><span>Seguimiento tras enviar (días)<Ayuda id="reglas.dias_seguimiento" /></span><NumeroInput tipo="entero" max={60} disabled={!puedeAprobar} value={c.dias_seguimiento} onChange={(n) => setC({ ...c, dias_seguimiento: n ?? 0 })} /></label>
+        <label style={{ width: 170 }}><span>Segundo seguimiento (días)<Ayuda id="reglas.dias_segundo_seguimiento" /></span><NumeroInput tipo="entero" max={90} disabled={!puedeAprobar} value={c.dias_segundo_seguimiento ?? 10} onChange={(n) => setC({ ...c, dias_segundo_seguimiento: n ?? 0 })} /></label>
+        <label style={{ width: 170 }}><span>Aviso sin actividad (días)<Ayuda id="reglas.dias_sin_actividad" /></span><NumeroInput tipo="entero" max={180} disabled={!puedeAprobar} value={c.dias_sin_actividad} onChange={(n) => setC({ ...c, dias_sin_actividad: Math.max(1, n ?? 1) })} /></label>
       </div>
       <fieldset className="avisos-tipos" disabled={!puedeAprobar}>
         <legend>Para pasar a Propuesta, Negociación o Ganada, la entidad debe tener</legend>
         <label className="check">
           <input type="checkbox" checked={c.exigir_gerente_correo ?? true} onChange={(e) => setC({ ...c, exigir_gerente_correo: e.target.checked })} />
-          Gerente registrado con su correo (la propuesta sale a su nombre)
+          Gerente registrado con su correo (la propuesta sale a su nombre)<Ayuda id="reglas.exigir_gerente_correo" />
         </label>
         <label className="check">
           <input type="checkbox" checked={c.exigir_camas ?? true} onChange={(e) => setC({ ...c, exigir_camas: e.target.checked })} />
-          Número de camas (para dimensionar el paquete)
+          Número de camas (para dimensionar el paquete)<Ayuda id="reglas.exigir_camas" />
         </label>
       </fieldset>
       <fieldset className="avisos-tipos" disabled={!puedeAprobar}>
         <legend>Aprobación de propuestas</legend>
         <label className="check">
           <input type="checkbox" checked={!!c.aprobacion_automatica} onChange={(e) => setC({ ...c, aprobacion_automatica: e.target.checked })} />
-          Aprobar automáticamente las propuestas que usan las tarifas vigentes
+          Aprobar automáticamente las propuestas que usan las tarifas vigentes<Ayuda id="reglas.aprobacion_automatica" />
         </label>
         <div className="row">
-          <label style={{ width: 210 }} title="Descuento especial que el comercial puede dar en el cotizador sin pasar por el gerente comercial">
-            Descuento especial sin aprobación (%)
+          <label style={{ width: 210 }}>
+            <span>Descuento especial sin aprobación (%)<Ayuda id="reglas.limite_descuento" /></span>
             <NumeroInput tipo="porcentaje" max={50} value={c.limite_descuento ?? 0} onChange={(n) => setC({ ...c, limite_descuento: n ?? 0 })} />
           </label>
-          <label style={{ width: 230 }} title="0 = sin tope">
-            Tope mensual para aprobar sola (COP)
+          <label style={{ width: 230 }}>
+            <span>Tope mensual para aprobar sola (COP)<Ayuda id="reglas.tope_auto_mensual" /></span>
             <NumeroInput tipo="pesos" value={c.tope_auto_mensual ?? 0} onChange={(n) => setC({ ...c, tope_auto_mensual: n ?? 0 })} />
           </label>
         </div>
@@ -180,7 +181,7 @@ function Reglas() {
       </fieldset>
       <p className="note" style={{ marginBottom: 0 }}>
         Días máximos recomendados en cada etapa. En el embudo, la oportunidad se pone amarilla al pasarlos (o si su próximo paso está vencido) y roja
-        al doblarlos (o si no tiene próximo paso).
+        al doblarlos (o si no tiene próximo paso).<Ayuda id="reglas.limites_etapa" />
       </p>
       <div className="row">
         {ETAPAS_ABIERTAS.map((e) => (
@@ -332,7 +333,7 @@ function Reparto() {
         responsable, sigue con esa persona.
       </p>
       <fieldset className="avisos-tipos" disabled={!puedeAprobar}>
-        <legend>Cómo repartir</legend>
+        <legend>Cómo repartir<Ayuda id="reparto.modo" /></legend>
         {MODOS_REPARTO.map(([k, t, d]) => (
           <label key={k} className="check">
             <input type="radio" name="reparto_modo" checked={modo === k} onChange={() => setModo(k)} />
@@ -470,7 +471,7 @@ function Avisos() {
     <Panel titulo="Avisos por correo" color="adm">
       <label className="check">
         <input type="checkbox" checked={c.avisos_activos} onChange={(e) => setC({ ...c, avisos_activos: e.target.checked })} />
-        Enviar avisos por correo
+        Enviar avisos por correo<Ayuda id="avisos.activos" />
       </label>
       <p className="note">
         Cuando alguien llena el <a href="/contacto" target="_blank" rel="noopener">formulario de contacto</a>, el CRM crea el prospecto, le pone una tarea
@@ -484,16 +485,16 @@ function Avisos() {
         </p>
         <label className="check">
           <input type="checkbox" checked={c.aviso_aprobacion} onChange={(e) => setC({ ...c, aviso_aprobacion: e.target.checked })} />
-          Propuesta por aprobar (a la dirección) y propuesta aprobada o rechazada (a quien la envió)
+          Propuesta por aprobar (a la dirección) y propuesta aprobada o rechazada (a quien la envió)<Ayuda id="avisos.aprobacion" />
         </label>
         <label className="check">
           <input type="checkbox" checked={c.aviso_quieta} onChange={(e) => setC({ ...c, aviso_quieta: e.target.checked })} />
-          Oportunidad quieta: {c.dias_sin_actividad} días sin movimiento (se cambia en Reglas), al responsable y a la dirección
+          Oportunidad quieta: {c.dias_sin_actividad} días sin movimiento (se cambia en Reglas), al responsable y a la dirección<Ayuda id="avisos.quieta" />
         </label>
         <div className="row" style={{ alignItems: "flex-end" }}>
           <label className="check grow">
             <input type="checkbox" checked={c.aviso_sin_respuesta} onChange={(e) => setC({ ...c, aviso_sin_respuesta: e.target.checked })} />
-            Propuesta enviada al cliente sin respuesta, al responsable
+            Propuesta enviada al cliente sin respuesta, al responsable<Ayuda id="avisos.sin_respuesta" />
           </label>
           <label style={{ width: 130 }}>
             Después de (días)
@@ -503,7 +504,7 @@ function Avisos() {
         <div className="row" style={{ alignItems: "flex-end" }}>
           <label className="check grow">
             <input type="checkbox" checked={c.aviso_vigencia ?? true} onChange={(e) => setC({ ...c, aviso_vigencia: e.target.checked })} />
-            Propuesta enviada por vencer: aviso al responsable y tarea para renovarla o cerrarla
+            Propuesta enviada por vencer: aviso al responsable y tarea para renovarla o cerrarla<Ayuda id="avisos.vigencia" />
           </label>
           <label style={{ width: 130 }}>
             Días antes
@@ -513,11 +514,11 @@ function Avisos() {
       </fieldset>
       <div className="row">
         <label className="grow">
-          Remitente de los correos
+          <span>Remitente de los correos<Ayuda id="avisos.remitente" /></span>
           <input value={c.remitente_avisos} maxLength={200} placeholder={`${nombreGuardado()} <onboarding@resend.dev>`} onChange={(e) => setC({ ...c, remitente_avisos: e.target.value })} />
           {CORREO_PUBLICO.test(c.remitente_avisos) && <small className="note">Un Gmail u otro correo personal no sirve como remitente: se usará onboarding@resend.dev y las respuestas le llegarán a este correo.</small>}
         </label>
-        <label className="grow">Dirección del CRM (para el enlace)<input value={c.url_crm} placeholder="https://crm.paih.co" maxLength={200} onChange={(e) => setC({ ...c, url_crm: e.target.value })} /></label>
+        <label className="grow"><span>Dirección del sistema (para el enlace)<Ayuda id="avisos.url" /></span><input value={c.url_crm} placeholder="https://crm.paih.co" maxLength={200} onChange={(e) => setC({ ...c, url_crm: e.target.value })} /></label>
       </div>
       <ErrorBox error={error} />
       {msg && <div className="okbox">{msg}</div>}
@@ -602,18 +603,18 @@ function Guia() {
         </label>
         {g && (
           <label className="check" style={{ paddingBottom: 8 }}>
-            <input type="checkbox" checked={g.activa} onChange={(e) => setG({ ...g, activa: e.target.checked })} /> Crear los seguimientos automáticos
+            <input type="checkbox" checked={g.activa} onChange={(e) => setG({ ...g, activa: e.target.checked })} /> Crear los seguimientos automáticos<Ayuda id="guia.activa" />
           </label>
         )}
       </div>
       {g && (
         <>
           <label>
-            Consejo para el comercial
+            <span>Consejo para el comercial<Ayuda id="guia.consejo" /></span>
             <textarea value={g.consejo} maxLength={2000} onChange={(e) => setG({ ...g, consejo: e.target.value })} />
           </label>
           <label>
-            Qué debe estar listo para avanzar (uno por línea, máximo 10)
+            <span>Qué debe estar listo para avanzar (uno por línea, máximo 10)<Ayuda id="guia.criterios" /></span>
             <textarea value={criterios} onChange={(e) => setCriterios(e.target.value)} />
           </label>
           <b className="guia-sub">Seguimientos que se agendan al entrar en la etapa</b>
@@ -624,7 +625,7 @@ function Guia() {
                   <th style={{ width: 70 }}>Día</th>
                   <th>Tarea</th>
                   <th style={{ width: 120 }}>Tipo</th>
-                  <th style={{ width: 110 }} title="Se cancela sola cuando el cliente responde">Hasta que responda</th>
+                  <th style={{ width: 130 }}>Hasta que responda<Ayuda id="guia.hasta_respuesta" /></th>
                   <th style={{ width: 40 }} />
                 </tr>
               </thead>
@@ -791,7 +792,7 @@ function Postventa() {
 
   return (
     <Panel titulo="Postventa" color="rad">
-      <p className="note" style={{ marginTop: 0 }}>Al ganar una oportunidad se agendan estas tareas, contadas desde el inicio del servicio, para el responsable.</p>
+      <p className="note" style={{ marginTop: 0 }}>Al ganar una oportunidad se agendan estas tareas, contadas desde el inicio del servicio, para el responsable.<Ayuda id="postventa.pasos" /></p>
       <fieldset className="pasos-postventa" disabled={!puedeAprobar}>
         {pasos.map((p, i) => (
           <div key={i} className="paso">
@@ -818,7 +819,7 @@ function Postventa() {
           <button type="button" className="btn" onClick={() => setPasos([...pasos, { dias: (pasos.at(-1)?.dias ?? 0) + 7, titulo: "", tipo: "llamada" }])}>Agregar tarea</button>
         )}
         <label style={{ marginTop: 10, maxWidth: 320 }}>
-          Abrir la oportunidad de renovación con estos días de anticipación
+          <span>Abrir la oportunidad de renovación con estos días de anticipación<Ayuda id="postventa.renovacion" /></span>
           <NumeroInput tipo="entero" max={180} value={dias} onChange={(n) => setDias(n ?? 60)} />
         </label>
       </fieldset>
@@ -892,7 +893,7 @@ function Probabilidad() {
         </tbody>
       </table>
       <label className="check" style={{ marginTop: 10 }}>
-        <input type="checkbox" checked={real} disabled={!puedeAprobar || ocupado} onChange={(e) => cambiar(e.target.checked)} /> Usar la probabilidad real al cambiar de etapa
+        <input type="checkbox" checked={real} disabled={!puedeAprobar || ocupado} onChange={(e) => cambiar(e.target.checked)} /> Usar la probabilidad real al cambiar de etapa<Ayuda id="probabilidad.real" />
       </label>
       {real && conDatos === 0 && <div className="warnbox">Aún no hay etapas con datos suficientes: mientras tanto se usa la fija.</div>}
       {puedeAprobar && real && (
@@ -942,7 +943,7 @@ function RespuestaContacto() {
     <Panel titulo="Respuesta al formulario de contacto" color="teal">
       <label className="check">
         <input type="checkbox" checked={c.respuesta_contacto} onChange={(e) => setC({ ...c, respuesta_contacto: e.target.checked })} />
-        Responder en el momento a quien llena el formulario, a nombre del comercial que lo atiende
+        Responder en el momento a quien llena el formulario, a nombre del comercial que lo atiende<Ayuda id="respuesta.activa" />
       </label>
       <p className="note" style={{ margin: 0 }}>
         Las respuestas del prospecto le llegan al comercial. Variables: {"{{nombre}}"}, {"{{entidad}}"}, {"{{comercial}}"}, {"{{comercial_cargo}}"} y {"{{comercial_correo}}"}.

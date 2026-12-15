@@ -6,6 +6,7 @@ import { cop } from "../lib/format";
 import { TIPOS_VENTA, usePuedeVerComisiones, type ConfigComisiones, type TipoVenta } from "../lib/comisiones";
 import { NumeroInput } from "./NumeroInput";
 import { ErrorBox, Panel } from "./ui";
+import { Ayuda } from "./Ayuda";
 
 const EJEMPLO = { implementacion: 3000000, mensual: 900000 };
 
@@ -54,14 +55,14 @@ export function ComisionesConfig() {
       </p>
       <fieldset disabled={!puedeAprobar} style={{ border: 0, padding: 0, margin: 0 }}>
         <label style={{ maxWidth: 260 }}>
-          % sobre la implementación
+          <span>% sobre la implementación<Ayuda id="comisiones.implementacion" /></span>
           <NumeroInput tipo="porcentaje" max={100} value={c.pct_implementacion} onChange={(n) => set("pct_implementacion", n ?? 0)} />
         </label>
         <table className="tabla-pronostico compacta" style={{ marginTop: 8 }}>
           <thead>
             <tr>
               <th>Tipo de venta</th>
-              <th title="Porcentaje sobre 12 mensualidades">% del primer año</th>
+              <th>% del primer año<Ayuda id="comisiones.anio" /></th>
               <th title="Mensualidades completas adicionales (0 = ninguna)">Mensualidades</th>
               <th>Ejemplo</th>
             </tr>
@@ -83,17 +84,17 @@ export function ComisionesConfig() {
         </table>
         <p className="note">En la ampliación, el valor mensual es lo que se agrega al contrato. La renovación no tiene implementación.</p>
         <div className="row" style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 8 }}>
-          <label style={{ width: 230 }} title="0 = sin bono">
-            Bono por cumplir la meta del mes (%)
+          <label style={{ width: 230 }}>
+            <span>Bono por cumplir la meta del mes (%)<Ayuda id="comisiones.bono" /></span>
             <NumeroInput tipo="porcentaje" max={100} value={c.bono_meta_pct} onChange={(n) => set("bono_meta_pct", n ?? 0)} />
           </label>
           <label style={{ width: 230 }}>
-            Comisionar lo ganado desde
+            <span>Comisionar lo ganado desde<Ayuda id="comisiones.desde" /></span>
             <input type="date" value={c.desde} onChange={(e) => e.target.value && set("desde", e.target.value)} />
           </label>
         </div>
         <label className="check" style={{ marginTop: 8 }}>
-          <input type="checkbox" checked={c.exigir_pago} onChange={(e) => set("exigir_pago", e.target.checked)} /> Pagar solo cuando el cliente haya pagado el primer mes
+          <input type="checkbox" checked={c.exigir_pago} onChange={(e) => set("exigir_pago", e.target.checked)} /> Pagar solo cuando el cliente haya pagado el primer mes<Ayuda id="comisiones.exigir_pago" />
         </label>
         {c.exigir_pago && (
           <p className="note">El gerente comercial marca el pago en la oportunidad o en Comisiones. Si el cliente paga tarde, la comisión pasa al mes siguiente al pago.</p>

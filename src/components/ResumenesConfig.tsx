@@ -4,6 +4,7 @@ import { useSession } from "../lib/session";
 import { useQuery } from "../lib/useQuery";
 import type { Configuracion as Config } from "../lib/types";
 import { ErrorBox, Panel } from "./ui";
+import { Ayuda } from "./Ayuda";
 
 const DIAS = [
   { n: 1, corto: "Lun", largo: "lunes" },
@@ -131,7 +132,7 @@ export function ResumenesConfig() {
         <Panel titulo="Resumen diario a cada persona" color="adm">
           <label className="check">
             <input type="checkbox" checked={c.aviso_resumen} onChange={(e) => setC({ ...c, aviso_resumen: e.target.checked })} />
-            Enviar el resumen diario
+            Enviar el resumen diario<Ayuda id="resumen.diario" />
           </label>
           <p className="note">
             Cada persona recibe solo lo suyo: visitas de hoy (con el gerente y su teléfono), tareas vencidas y de hoy, oportunidades en riesgo
@@ -166,7 +167,7 @@ export function ResumenesConfig() {
             </div>
             <label className="check" style={{ marginTop: 8 }}>
               <input type="checkbox" checked={c.resumen_vacio ?? false} onChange={(e) => setC({ ...c, resumen_vacio: e.target.checked })} />
-              Enviarlo aunque la persona no tenga nada pendiente
+              Enviarlo aunque la persona no tenga nada pendiente<Ayuda id="resumen.vacio" />
             </label>
           </fieldset>
           <div className="actions">
@@ -183,7 +184,7 @@ export function ResumenesConfig() {
         <Panel titulo="Informe semanal a la gerencia" color="adm">
           <label className="check">
             <input type="checkbox" checked={c.informe_semanal ?? true} onChange={(e) => setC({ ...c, informe_semanal: e.target.checked })} />
-            Enviar el informe semanal
+            Enviar el informe semanal<Ayuda id="resumen.semanal" />
           </label>
           <p className="note">
             Lo ganado y lo perdido en los últimos 7 días (con motivo y competidor), oportunidades nuevas, solicitudes de la web, actividades por
