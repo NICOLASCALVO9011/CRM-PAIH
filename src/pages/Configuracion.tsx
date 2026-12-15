@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
+import { cambiarMiClave } from "../lib/identidad";
 import { useQuery } from "../lib/useQuery";
 import type { Aviso, ConversionEtapa, Configuracion as Config, Etapa, GuiaEtapa, PasoCadencia } from "../lib/types";
 import { NumeroInput } from "../components/NumeroInput";
@@ -31,9 +32,8 @@ function MiPerfil() {
     const { error } = await supabase.rpc("actualizar_mi_perfil", { p_nombre: nombre, p_cargo: cargo });
     if (error) return setError(errorText(error));
     if (clave) {
-      if (clave.length < 8) return setError("La contraseña debe tener al menos 8 caracteres.");
-      const r = await supabase.auth.updateUser({ password: clave });
-      if (r.error) return setError(errorText(r.error));
+      const problema = await cambiarMiClave(clave);
+      if (problema) return setError(problema);
       setClave("");
     }
     await recargarPerfiles();
@@ -45,7 +45,7 @@ function MiPerfil() {
         <label className="grow">Nombre completo<input value={nombre} onChange={(e) => setNombre(e.target.value)} /></label>
         <label className="grow">Cargo<input value={cargo} onChange={(e) => setCargo(e.target.value)} placeholder="Ejecutivo comercial" /></label>
       </div>
-      <label>Nueva contraseña (opcional)<input type="password" autoComplete="new-password" value={clave} onChange={(e) => setClave(e.target.value)} placeholder="Déjela vacía para no cambiarla" /></label>
+      <label>Nueva contraseña (opcional)<input type="password" autoComplete="new-password" value={clave} onChange={(e) => setClave(e.target.value)} placeholder="Déjela vacía para no cambiarla (mínimo 8, con letras y números)" /></label>
       <p className="note">Su nombre completo y su cargo aparecen en las propuestas que elabora, en el Word, en el historial y, si es gerente comercial, en la aprobación.</p>
       <ErrorBox error={error} />
       {msg && <div className="okbox">{msg}</div>}

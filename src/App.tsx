@@ -26,6 +26,7 @@ import Contacto from "./pages/Contacto";
 import PropuestaCliente from "./pages/PropuestaCliente";
 import { Cargando } from "./components/ui";
 import { CompletarPerfil, perfilIncompleto } from "./components/CompletarPerfil";
+import { CambiarClave } from "./components/CambiarClave";
 
 function SinConfigurar() {
   return (
@@ -58,7 +59,7 @@ function Con({ permiso, children }: { permiso: Permiso; children: ReactElement }
 }
 
 function Layout() {
-  const { perfil, puedeAprobar, puede, esAdmin, salir } = useSession();
+  const { perfil, puedeAprobar, puede, esAdmin, salir, recuperando } = useSession();
   const nombreSistema = useNombreSistema(true);
   const [pendientes, setPendientes] = useState(0);
   const [sinLeer, setSinLeer] = useState(0);
@@ -133,7 +134,7 @@ function Layout() {
         </div>
       </nav>
       <main className="inner">
-        {perfilIncompleto(perfil) ? <CompletarPerfil /> : (
+        {perfil?.debe_cambiar_clave || recuperando ? <CambiarClave /> : perfilIncompleto(perfil) ? <CompletarPerfil /> : (
         <Routes>
           <Route path="/" element={<Inicio />} />
           <Route path="/embudo" element={<Con permiso="embudo"><Embudo /></Con>} />

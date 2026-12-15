@@ -11,6 +11,7 @@ type Fila = {
   id: number;
   creado_en: string;
   actor_id: string | null;
+  actor_nombre?: string;
   tabla: string;
   registro_id: string;
   etiqueta: string;
@@ -125,7 +126,7 @@ export function Auditoria() {
     if (error || !data) return;
     const out: (string | number)[][] = [["Fecha", "Quién", "Acción", "Área", "Registro", "Campo", "Antes", "Después"]];
     for (const f of data as Fila[]) {
-      const quien = f.actor_id ? nombre(f.actor_id) : "Automático";
+      const quien = f.actor_id ? nombre(f.actor_id) : f.actor_nombre ? `${f.actor_nombre} (cuenta eliminada)` : "Automático";
       const campos = Object.entries(f.cambios ?? {});
       if (!campos.length) out.push([fechaHora(f.creado_en), quien, OPERACION[f.operacion], AREAS[f.tabla] ?? f.tabla, etiquetaDe(f), "", "", ""]);
       for (const [c, [a, d]] of campos)
@@ -184,7 +185,7 @@ export function Auditoria() {
                 <Fragment key={f.id}>
                   <tr className={"audit-fila" + (ab ? " abierta" : "")} onClick={() => setAbierto(ab ? null : f.id)}>
                     <td style={{ whiteSpace: "nowrap" }}>{fechaHora(f.creado_en)}</td>
-                    <td>{f.actor_id ? nombre(f.actor_id) : <span className="note">Automático</span>}</td>
+                    <td>{f.actor_id ? nombre(f.actor_id) : f.actor_nombre ? <span className="note">{f.actor_nombre} (cuenta eliminada)</span> : <span className="note">Automático</span>}</td>
                     <td><span className={"pill " + CLASE[f.operacion]}>{OPERACION[f.operacion]}</span></td>
                     <td>{AREAS[f.tabla] ?? f.tabla}</td>
                     <td>{link ? <Link to={link} onClick={(e) => e.stopPropagation()}>{etiquetaDe(f) || "ver"}</Link> : etiquetaDe(f) || <span className="note">—</span>}</td>

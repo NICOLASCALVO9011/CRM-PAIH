@@ -16,6 +16,9 @@ interface Ctx {
   recargarPermisos: () => Promise<void>;
   nombre: (id: string | null | undefined) => string;
   recargarPerfiles: () => Promise<void>;
+  /** Entró con un enlace para crear una contraseña nueva. */
+  recuperando: boolean;
+  terminarRecuperacion: () => void;
   salir: () => Promise<void>;
 }
 
@@ -26,6 +29,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [perfiles, setPerfiles] = useState<Perfil[]>([]);
   const [cargando, setCargando] = useState(true);
   const [permisos, setPermisos] = useState<Permiso[] | null>(null);
+  const [recuperando, setRecuperando] = useState(false);
 
   const recargarPermisos = useCallback(async () => {
     const { data, error } = await supabase.rpc("mis_permisos");
@@ -45,7 +49,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       if (!data.session) setCargando(false);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+      if (e === "PASSWORD_RECOVERY") setRecuperando(true);
+      setSession(s);
+    });
     return () => {
       vivo = false;
       sub.subscription.unsubscribe();
@@ -81,11 +88,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return p ? p.nombre.trim() || p.correo : "—";
       },
       recargarPerfiles,
+      recuperando,
+      terminarRecuperacion: () => setRecuperando(false),
       salir: async () => {
         await supabase.auth.signOut();
       },
     };
-  }, [session, perfiles, cargando, permisos, recargarPerfiles, recargarPermisos]);
+  }, [session, perfiles, cargando, permisos, recuperando, recargarPerfiles, recargarPermisos]);
 
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }
