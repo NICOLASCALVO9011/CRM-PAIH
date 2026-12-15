@@ -13,6 +13,7 @@ import { ErrorBox, Panel, Pestanas } from "../components/ui";
 import { ComisionesConfig } from "../components/ComisionesConfig";
 import { AsistenteConfig } from "../components/AsistenteConfig";
 import { SistemaConfig } from "../components/SistemaConfig";
+import { CalificacionConfig } from "../components/CalificacionConfig";
 import { ResumenesConfig } from "../components/ResumenesConfig";
 import { DEPARTAMENTOS } from "../lib/divipola";
 import { useConfirmar } from "../components/Confirmar";
@@ -973,7 +974,7 @@ function RespuestaContacto() {
   );
 }
 
-type PestanaConfig = "perfil" | "reglas" | "guia" | "correos" | "resumenes" | "asistente" | "comisiones" | "sistema";
+type PestanaConfig = "perfil" | "reglas" | "guia" | "calificacion" | "correos" | "resumenes" | "asistente" | "comisiones" | "sistema";
 
 export default function Configuracion() {
   const { esAdmin, puede, puedeAprobar } = useSession();
@@ -985,6 +986,7 @@ export default function Configuracion() {
       ? ([
           { id: "reglas", titulo: "Reglas y tarifas" },
           { id: "guia", titulo: "Guía de venta" },
+          { id: "calificacion", titulo: "Calificación" },
           { id: "correos", titulo: "Correos y solicitudes" },
         ] as const)
       : []),
@@ -1013,6 +1015,7 @@ export default function Configuracion() {
         {activa === "perfil" && <div className="grid2"><MiPerfil /><MiWhatsApp /></div>}
         {activa === "reglas" && <div className="grid2"><div className="stack"><Reglas /></div><div className="stack"><Probabilidad /><Postventa /></div></div>}
         {activa === "guia" && <Guia />}
+        {activa === "calificacion" && <CalificacionConfig />}
         {activa === "correos" && <div className="grid2"><div className="stack"><Plantillas /></div><div className="stack"><Reparto /><RespuestaContacto /><Avisos /></div></div>}
         {activa === "resumenes" && <ResumenesConfig />}
         {activa === "asistente" && <AsistenteConfig />}

@@ -91,6 +91,8 @@ ARCHIVOS=(
   supabase/tests/invitar_usuario.sql
   supabase/migrations/20270310000000_resumenes_automaticos.sql
   supabase/tests/resumenes_automaticos.sql
+  supabase/migrations/20270315000000_calificacion_oportunidades.sql
+  supabase/tests/calificacion_oportunidades.sql
   supabase/tests/stub_storage.sql
   supabase/migrations/20270318000000_marca_sistema.sql
   supabase/tests/marca_sistema.sql
