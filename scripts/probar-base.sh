@@ -89,6 +89,8 @@ ARCHIVOS=(
   supabase/tests/revision_seguridad.sql
   supabase/migrations/20270305000000_invitar_usuario.sql
   supabase/tests/invitar_usuario.sql
+  supabase/migrations/20270315000000_calificacion_oportunidades.sql
+  supabase/tests/calificacion_oportunidades.sql
 )
 
 # Toda migración debe estar en la lista (así nadie olvida agregar la suya).

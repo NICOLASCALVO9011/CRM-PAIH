@@ -18,6 +18,7 @@ import { ComitePanel } from "../components/ComitePanel";
 import { MarcarPago } from "../components/MarcarPago";
 import { usePuedeVerComisiones } from "../lib/comisiones";
 import { AsistentePanel } from "../components/AsistentePanel";
+import { CalificacionPanel } from "../components/CalificacionPanel";
 import type { CorreoIA } from "../lib/asistente";
 
 export default function OportunidadPage() {
@@ -199,6 +200,7 @@ export default function OportunidadPage() {
 
         <div className="stack">
           <SemaforoSalud s={salud.data as FilaSalud | null} />
+          <CalificacionPanel key={o.id} oportunidad={o} />
           <AsistentePanel
             key={o.id}
             oportunidadId={o.id}

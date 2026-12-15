@@ -464,3 +464,23 @@ dialog .wa-burbuja { max-width: 100%; margin: 6px 0; }
 .wa-checklist li { color: var(--muted); padding: 2px 0; }
 .wa-checklist li.hecho { color: var(--m-rad); font-weight: 600; }
 .pasos { padding-left: 18px; margin: 0 0 8px; } .pasos li { margin-bottom: 4px; }
+
+/* Calificación de oportunidades */
+.cal-resumen { display: flex; gap: 14px; align-items: center; border-left: 5px solid var(--c); padding: 4px 0 4px 12px; margin-bottom: 8px; }
+.cal-numero { text-align: center; min-width: 58px; }
+.cal-numero b { display: block; font-family: var(--display); font-size: 2rem; line-height: 1; color: var(--c); font-variant-numeric: tabular-nums; }
+.cal-numero span { font-size: .72rem; color: var(--muted); }
+.cal-barra { height: 8px; background: var(--chip); border-radius: 99px; overflow: hidden; margin-bottom: 4px; }
+.cal-barra i { display: block; height: 100%; background: var(--c); border-radius: 99px; }
+.cal-exigido { color: var(--warn); font-weight: 600; }
+.cal-lista { list-style: none; margin: 0; padding: 0; }
+.cal-item { border-top: 1px solid var(--line); padding: 8px 0 6px; border-left: 3px solid transparent; padding-left: 8px; }
+.cal-item.si { border-left-color: var(--m-rad); } .cal-item.parcial { border-left-color: var(--warn); } .cal-item.no { border-left-color: var(--bad); }
+.cal-fila { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+.cal-fila .segmento button { padding: 4px 10px; font-size: .82rem; }
+.cal-guia { background: var(--chip); border-radius: 8px; padding: 8px 10px; font-size: .88rem; }
+.cal-guia p { margin: 0 0 6px; } .cal-guia p:last-child { margin: 0; }
+.cal-config { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; }
+.seg-kpi[aria-pressed="true"] { outline: 2px solid var(--c); }
+button.seg-kpi { align-items: flex-start; text-align: left; white-space: normal; font: inherit; color: inherit; }
+button.seg-kpi b { font-family: var(--display); font-size: 1.35rem; color: var(--navy); }
