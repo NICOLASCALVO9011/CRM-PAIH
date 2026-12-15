@@ -27,6 +27,7 @@ import WhatsApp from "./pages/WhatsApp";
 import Cotizar from "./pages/Cotizar";
 import Configuracion from "./pages/Configuracion";
 import Erp from "./pages/Erp";
+import Agente from "./pages/Agente";
 import Contacto from "./pages/Contacto";
 import PropuestaCliente from "./pages/PropuestaCliente";
 import { Cargando } from "./components/ui";
@@ -164,6 +165,8 @@ function Layout() {
           <Route path="/whatsapp" element={<Con permiso="whatsapp"><WhatsApp /></Con>} />
           <Route path="/erp" element={<Erp />} />
           <Route path="/erp/:seccion" element={<Erp />} />
+          <Route path="/agente" element={<Agente />} />
+          <Route path="/agente/:seccion" element={<Agente />} />
           <Route path="/configuracion" element={<Configuracion />} />
           <Route path="/seguridad" element={esAdmin ? <Seguridad /> : <Navigate to="/" replace />} />
           <Route path="/tarifas" element={<Cotizar modo="tarifas" />} />

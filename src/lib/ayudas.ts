@@ -458,4 +458,108 @@ export const AYUDAS: Record<string, TextoAyuda> = {
     casos: [["Si lo quita", "Se vuelve a mostrar el logo original."]],
     consejo: "Mejor horizontal, con fondo transparente o blanco, de hasta 512 KB.",
   },
+
+  // ── Agente comercial ───────────────────────────────────────────────────────
+  "agente.activo": {
+    titulo: "Agente encendido",
+    que: "Deja que el agente busque, investigue y clasifique prospectos solo, en los días y la hora elegidos.",
+    casos: [
+      [ENCIENDE, "Corre solo en el horario y también con el botón «Ejecutar ahora». Nada entra al CRM sin que alguien lo apruebe."],
+      [APAGA, "No corre ni gasta IA. La bandeja y lo ya investigado se siguen viendo."],
+    ],
+    consejo: "Enciéndalo después de poner las claves (sección Conexión) y revisar la vista previa.",
+  },
+  "agente.ejecutar": {
+    titulo: "Ejecutar ahora y revisar resultados",
+    que: "«Ejecutar ahora» manda a investigar ya mismo los mejores prospectos, sin esperar el horario. La IA trabaja por lotes: los resultados suelen llegar en menos de una hora.",
+    casos: [["Revisar resultados", "Trae a la bandeja lo que la IA ya terminó. El sistema también lo revisa solo cada 15 minutos."]],
+  },
+  "agente.dias": {
+    titulo: "Días en que corre solo",
+    que: "Los días de la semana en que el agente busca prospectos nuevos por su cuenta.",
+    consejo: "Un día a la semana (por ejemplo, el lunes) suele bastar para que el equipo alcance a revisar todo.",
+  },
+  "agente.hora": {
+    titulo: "Hora",
+    que: "Hora de Colombia en que empieza la corrida. Si el servidor no responde a esa hora, lo intenta de nuevo durante las 3 horas siguientes.",
+    consejo: "Temprano (6 a. m.): a la hora de entrar, la bandeja ya está lista.",
+  },
+  "agente.por_corrida": {
+    titulo: "Prospectos por corrida",
+    que: "Cuántos prestadores investiga la IA cada vez que corre. Se escogen los de mayor puntaje por reglas.",
+    casos: [
+      [SUBE, "Más prospectos por revisar y más costo por corrida."],
+      [BAJA, "Menos trabajo de revisión; el agente avanza más despacio por la lista."],
+    ],
+    consejo: "Empiece con 10: es lo que una persona revisa con calma en una mañana.",
+  },
+  "agente.tope_mes": {
+    titulo: "Tope del mes",
+    que: "Máximo de prospectos que la IA investiga en el mes (todo el equipo). Al llegar, el agente para hasta el mes siguiente. Así el costo nunca se sale de lo previsto.",
+    casos: [["Si lo deja en 0", "El agente no investiga nada."]],
+  },
+  "agente.modelo": {
+    titulo: "Modelo de IA",
+    que: "Qué modelo de Claude hace la investigación.",
+    casos: [
+      ["Opus 5.5", "Investiga y redacta con más criterio. Cerca de US$0,11 por prospecto."],
+      ["Sonnet 5.5", "Más económico (cerca de US$0,07 por prospecto) y suficiente para la mayoría."],
+    ],
+  },
+  "agente.busquedas": {
+    titulo: "Búsquedas por prospecto",
+    que: "Cuántas búsquedas en internet puede hacer la IA por cada prospecto. Cada búsqueda cuesta US$0,01 más la lectura de los resultados.",
+    casos: [
+      [SUBE, "Investigación más completa y un poco más cara."],
+      [BAJA, "Más rápido y barato, con el riesgo de no encontrar el sitio web o las noticias."],
+    ],
+    consejo: "4 búsquedas alcanzan para el sitio web, noticias y contratación pública.",
+  },
+  "agente.departamentos": {
+    titulo: "Departamentos",
+    que: "Solo se buscan prestadores de estos departamentos. Sin ninguno elegido, se busca en todo el país.",
+    consejo: "Empiece por donde puede visitar en persona.",
+  },
+  "agente.min_camas": {
+    titulo: "Mínimo de camas",
+    que: "Deja por fuera los prestadores con menos camas que este número (según el REPS). Sirve para no gastar IA en consultorios y centros pequeños.",
+    casos: [["Si lo deja en 0", "Entran también los que no tienen camas, como laboratorios o centros ambulatorios."]],
+  },
+  "agente.naturalezas": {
+    titulo: "Naturaleza",
+    que: "Pública (incluye las ESE), privada o mixta. Sin ninguna marcada entran todas; las marcadas además suman puntos.",
+  },
+  "agente.complejidades": {
+    titulo: "Complejidad",
+    que: "Nivel de complejidad que reporta el REPS. Sin ninguna marcada entran todas.",
+  },
+  "agente.perfil_ideal": {
+    titulo: "Perfil del cliente ideal",
+    que: "Lo que la IA debe buscar y cómo es un buen cliente: tamaño, problemas típicos, señales a favor y en contra. Es un texto interno: no va a los clientes.",
+    consejo: "Escriba como le explicaría a un vendedor nuevo qué clínica vale la pena. Cambiarlo afecta las corridas siguientes, no las ya hechas.",
+  },
+  "agente.sistema_objetivo": {
+    titulo: "Software hospitalario del cliente ideal",
+    que: "El nombre del software de gestión (ERP o HIS) que usan sus mejores clientes. La IA averigua si el prospecto lo usa y eso sube su puntaje.",
+    casos: [["Regla fija", "Nunca aparece en los correos: si un borrador lo nombra, el sistema avisa y no deja aprobarlo hasta quitarlo."]],
+  },
+  "agente.responsable": {
+    titulo: "Responsable de lo aprobado",
+    que: "A quién quedan asignadas la entidad, la oportunidad y la tarea cuando se aprueba un prospecto. Es también quien firma los correos que redacta la IA.",
+    casos: [["Si elige «Quien aprueba»", "Queda a cargo la persona que pulsa «Aprobar»."]],
+  },
+  "agente.clave": {
+    titulo: "Clave del agente",
+    que: "Una clave que comparten la base de datos y Cloudflare para que el agente corra solo en el horario, sin que nadie tenga la sesión abierta.",
+    casos: [["Si la cambia", "Hay que pegar la nueva en Cloudflare (AGENTE_CLAVE); mientras tanto el agente no corre solo."]],
+  },
+  "agente.puntaje": {
+    titulo: "Puntaje y clasificación",
+    que: "De 0 a 100: 40 % sale de reglas del REPS (camas, complejidad, UCI y urgencias, sedes, naturaleza) y 60 % del encaje que encontró la IA. A: 70 o más. B: de 45 a 69. C: menos de 45.",
+  },
+  "agente.correo": {
+    titulo: "Correo para aprobar",
+    que: "Borrador que escribió la IA para el gerente. Puede corregirlo. «Aprobar» crea la entidad, el contacto, la oportunidad en Prospecto, una nota con la investigación y la tarea de enviar este correo.",
+    casos: [["Envío", "El correo se envía desde su propio buzón con «Abrir en mi correo»; después pulse «Ya lo envié» para dejarlo en el historial."]],
+  },
 };

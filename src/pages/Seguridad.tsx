@@ -161,6 +161,10 @@ const TIPOS: Record<string, { grupo: string; icono: string; color: string; texto
   eliminar_entidad: { grupo: "eliminaciones", icono: "✕", color: "var(--m-glo)", texto: (r) => `Eliminó la entidad ${r.objetivo}` },
   eliminar_oportunidad: { grupo: "eliminaciones", icono: "✕", color: "var(--m-glo)", texto: (r) => `Eliminó la oportunidad «${r.objetivo}»` },
   configuracion: { grupo: "configuracion", icono: "⚙", color: "var(--m-fact)", texto: (r) => `Cambió la configuración: ${r.objetivo}` },
+  agente_clave: {
+    grupo: "configuracion", icono: "🔑", color: "var(--m-fact)",
+    texto: (r) => (r.detalle.nueva ? "Creó la clave de conexión del agente comercial" : "Cambió la clave de conexión del agente comercial"),
+  },
   liquidacion_cerrada: { grupo: "comisiones", icono: "$", color: "var(--m-prod)", texto: (r) => `Cerró la liquidación de comisiones de ${r.objetivo}` },
   liquidacion_reabierta: { grupo: "comisiones", icono: "$", color: "var(--m-prod)", texto: (r) => `Reabrió la liquidación de comisiones de ${r.objetivo}` },
 };
