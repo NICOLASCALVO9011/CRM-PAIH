@@ -25,6 +25,7 @@ registro en una base de datos compartida, en lugar del navegador.
 | **Pronóstico** | Por mes y por comercial: meta, ganado, comprometido, mejor caso, embudo y ponderado, con una barra de avance frente a la meta. El director fija las metas. Cada oportunidad se marca Comprometido, Mejor caso, Embudo o Fuera del pronóstico (por defecto según la etapa). Incluye el resumen de por qué se pierde. |
 | **Visitas** | Plan de visitas por municipio: elija departamento y municipio, vea cada entidad con su gerente, oportunidad abierta, último contacto y última visita, marque las que va a visitar y agende la gira en un paso. La agenda muestra las visitas por día (atrasadas primero); al cumplir una se registra el resultado y el próximo paso. En el celular la agenda aparece arriba. |
 | **Configuración** | Equipo y roles, prefijo del consecutivo, días de seguimiento, aprobación automática (límite de descuento y tope mensual), probabilidad por etapa (la fija o la conversión real del equipo en los últimos 24 meses), plantillas de correo, postventa (tareas de implementación y aviso de renovación), y paquetes y tarifas del cotizador. **Respuesta al formulario de contacto**: el prospecto recibe en el momento un correo a nombre del comercial que lo atiende (solo con un remitente de dominio propio verificado en Resend). |
+| **WhatsApp** | Conversaciones con los clientes por el número de WhatsApp de PAIH: lo que escriben llega ligado a su contacto y oportunidad, con aviso al responsable; se responde con texto libre durante 24 horas y, después, con una plantilla aprobada por Meta. Desde la oportunidad, **WhatsApp** envía una plantilla con los datos del cliente. Los avisos del CRM también llegan por WhatsApp a quien lo active. Pestañas: Conversaciones, Plantillas, Avisos al equipo y Conexión con Meta. |
 | **Informes** | Para el periodo y el comercial elegidos: ganadas, tasa de cierre, ciclo de venta, ticket promedio, embudo de conversión por etapa, tiempo en cada etapa frente al máximo, ganadas y actividades por comercial (con % de respuesta) y motivos de pérdida. Se exporta a Excel. **Solicitudes de la web** por campaña y fuente (enlaces con utm_source y utm_campaign), con cuántas siguen en el embudo y cuántas se ganaron. **Exportar actividades** del periodo a Excel. |
 
 ### Flujo de una propuesta
@@ -121,7 +122,8 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20270110000000_permisos_roles.sql`](supabase/migrations/20270110000000_permisos_roles.sql),
    [`20270115000000_reps.sql`](supabase/migrations/20270115000000_reps.sql),
    [`20270120000000_aceptacion_en_linea.sql`](supabase/migrations/20270120000000_aceptacion_en_linea.sql) y, al final,
-   [`20270125000000_reparto_solicitudes.sql`](supabase/migrations/20270125000000_reparto_solicitudes.sql).
+   [`20270125000000_reparto_solicitudes.sql`](supabase/migrations/20270125000000_reparto_solicitudes.sql), y las que siguen en la carpeta,
+   en orden de nombre (por ejemplo [`20270215000000_whatsapp.sql`](supabase/migrations/20270215000000_whatsapp.sql)).
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -213,7 +215,97 @@ La revisión de las 7 a. m. también crea las tareas de «Retomar contacto» aun
 
 Para cambiar la clave de Resend: `select vault.update_secret((select id from vault.secrets where name = 'resend_api_key'), 're_nueva');`
 
-### 5. Conectar Power BI (opcional)
+### 5. WhatsApp (avisos y conversaciones con clientes)
+
+El CRM se conecta a WhatsApp de dos maneras (se elige en **WhatsApp › Conexión › Proveedor**): por
+**[Zernio](https://zernio.com)**, que conecta la cuenta de WhatsApp Business de Meta sin crear una app de desarrollador,
+o por la **WhatsApp Cloud API de Meta** directamente. Todo lo demás funciona igual con las dos:
+
+- **Avisos al equipo:** cada aviso que llega por correo (solicitud web nueva, propuesta por aprobar, cliente que
+  escribió…) también llega por WhatsApp a quien lo active en **Configuración › Mi perfil**.
+- **Mensajes a clientes:** en la oportunidad, **WhatsApp** envía una plantilla aprobada por Meta al contacto (con los
+  datos del cliente ya llenos) y luego abre «Registrar actividad». La primera vez pide confirmar que el contacto
+  aceptó recibir WhatsApp; queda registrado quién lo confirmó y cuándo.
+- **Conversaciones:** la sección **WhatsApp** muestra lo que escriben los clientes, ligado a su contacto, entidad y
+  oportunidad, con aviso al responsable. Se responde con texto libre durante 24 horas desde el último mensaje del
+  cliente (regla de Meta); después, solo con plantilla.
+- **Permisos:** casilla «WhatsApp» en Seguridad › Roles y permisos. Sin «Ver todo el equipo», cada vendedor solo
+  ve sus conversaciones. Plantillas y conexión: gerencia. Claves: solo el administrador.
+- **Control:** cada mensaje queda con su autor y estado (enviado, entregado, leído o el error de Meta explicado).
+  Plantillas, configuración y autorizaciones quedan en Seguridad › Auditoría; el cambio de claves, en la Bitácora.
+
+**Costos (diciembre de 2026, Colombia).** Meta no cobra mensualidad; cobra por mensaje entregado, a la tarjeta
+registrada en la cuenta. Plantilla de **utilidad** (avisos, confirmaciones, seguimiento) ≈ US$0,0008 (unos 3 pesos);
+plantilla de **marketing** (presentación, ofertas) ≈ US$0,0125 (unos 50 pesos). Desde el 1 de octubre de 2026 las
+respuestas dentro de las 24 horas también se cobran, a la tarifa de utilidad. Los mensajes que llegan de los clientes
+son gratis. Un equipo de 5 personas con avisos diarios y unas 300 plantillas al mes a clientes gasta en total menos
+de 30.000 pesos al mes. Supabase y Cloudflare no cobran nada adicional. Tarifas vigentes:
+[precios de Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing).
+
+**Límite al empezar:** una cuenta nueva puede escribir primero a 250 números distintos al día; al verificar el negocio
+sube a 2.000. Las respuestas dentro de las 24 horas no cuentan.
+
+#### Con Zernio (unos 15 minutos si ya tiene la cuenta y el número)
+
+Zernio no le suma nada a lo que cobra Meta por mensaje e incluye 10.000 mensajes salientes al mes (luego US$1 por cada
+10.000); revise en su cuenta el valor del complemento *Inbox*, que es el que habilita WhatsApp.
+
+1. **Cuenta de WhatsApp en Zernio.** Conecte o compre el número en Zernio (sirve el número de prueba). Copie el
+   **accountId** de esa cuenta de WhatsApp.
+2. **Clave de API.** En Zernio › **Settings › API Keys** cree una clave y cópiela.
+3. **En el CRM, WhatsApp › Conexión** (administrador): Proveedor **Zernio**, pegue el accountId y **Guardar**; pegue la
+   clave de API y **Guardar** (queda cifrada en el Vault). Pulse **Mostrar secreto de firma** y cópielo.
+4. **Webhook en Zernio.** En Zernio › **Webhooks** › crear: URL `https://<su-crm>/api/zernio` (en el CRM está con su
+   botón Copiar), eventos `message.received`, `message.delivered`, `message.read` y `message.failed`, y como
+   *secret* el del paso 3. Puede usar **Send test** para ver en el CRM «Zernio ya entregó eventos».
+5. **Plantillas.** Créelas en Zernio (WhatsApp › Templates) con el mismo nombre, idioma y texto que muestra el CRM en
+   **WhatsApp › Plantillas**, y actívelas en el CRM cuando Meta las apruebe.
+6. **Encender y probar.** Igual que el paso 12 de abajo. Con un **número de prueba**, Meta solo deja escribir a los
+   números que agregó como destinatarios de prueba (hasta 5) y solo con plantillas aprobadas.
+
+#### Con Meta directo (unos 60 minutos más la espera de aprobaciones)
+
+1. **Número.** Consiga un celular para el CRM que **no** tenga WhatsApp instalado (una SIM prepago sirve). Debe
+   poder recibir un SMS o una llamada para el código. Ese será el número de WhatsApp de PAIH.
+2. **Portafolio comercial.** En [business.facebook.com](https://business.facebook.com) cree el portafolio de PAIH
+   (nombre legal, sitio web, correo de la empresa). En **Configuración › Centro de seguridad** inicie la
+   **verificación del negocio** con el RUT o el certificado de Cámara de Comercio (tarda de 1 a 5 días; se puede
+   seguir con los pasos mientras tanto).
+3. **App de Meta.** En [developers.facebook.com](https://developers.facebook.com/apps) › **Crear app** › caso de uso
+   «Conectarse con clientes a través de WhatsApp», tipo **Negocio**, ligada al portafolio de PAIH.
+4. **Agregar el número.** En la app › **WhatsApp › Configuración de la API** › **Agregar número de teléfono**: nombre
+   para mostrar (por ejemplo «PAIH»), categoría, el número del paso 1 y el código que llega. Copie el
+   **Identificador del número de teléfono** y el **Identificador de la cuenta de WhatsApp Business**.
+5. **Método de pago.** En [WhatsApp Manager](https://business.facebook.com/wa/manage/home/) › **Configuración de la
+   cuenta › Método de pago**, agregue una tarjeta de crédito.
+6. **Token permanente.** En el portafolio › **Configuración › Usuarios › Usuarios del sistema** › **Agregar**
+   (rol Administrador). Pulse **Asignar activos**: la app (control total) y la cuenta de WhatsApp (control total).
+   Luego **Generar token**, elija la app, caducidad **Nunca** y los permisos `whatsapp_business_messaging` y
+   `whatsapp_business_management`. Copie el token (empieza por `EAA`); Meta no lo vuelve a mostrar.
+7. **Secreto de la app.** En la app › **Configuración de la app › Básica** › **Clave secreta de la app** › Mostrar.
+8. **En el CRM, WhatsApp › Conexión con Meta** (administrador):
+   - Pegue el identificador del número y el de la cuenta y pulse **Guardar**.
+   - Pegue el **token** y el **secreto de la app**, cada uno con su **Guardar**. Quedan cifrados en el Vault de
+     Supabase y no se vuelven a mostrar.
+   - Pulse **Mostrar token de verificación** y cópielo.
+9. **Webhook.** En la app › **WhatsApp › Configuración** › **Webhook** › Editar: en *URL de devolución de llamada*
+   pegue `https://<su-crm>/api/whatsapp` (aparece en el CRM con su botón Copiar) y en *Token de verificación* el del
+   paso 8. Pulse **Verificar y guardar** y luego **Administrar › messages › Suscribirse**.
+10. **Plantillas.** En WhatsApp Manager › **Plantillas de mensajes**, cree las cuatro que trae el CRM (en
+    **WhatsApp › Plantillas** están el nombre, la categoría y el texto exactos). Cuando Meta las apruebe, actívelas
+    en el CRM.
+11. **Publicar la app.** En la app › **Publicar** (modo Activo). Meta pide la dirección de la política de privacidad
+    (la de su página web, la misma de la Ley 1581). Mientras la app esté en desarrollo, Meta no le entrega al CRM los
+    mensajes reales de los clientes.
+12. **Encender y probar.** En **Configuración › Mi perfil** escriba su celular y marque «Recibir también por
+    WhatsApp…». En **WhatsApp › Conexión con Meta** encienda WhatsApp y pulse **Enviarme un mensaje de prueba**.
+    Escríbale algo al número de PAIH desde su celular: debe aparecer en **Conversaciones**.
+
+Nada de esto pide variables nuevas en Cloudflare: `/api/whatsapp` (Meta) y `/api/zernio` usan las que ya tiene y la base
+comprueba la firma con el secreto guardado en el Vault. Los mensajes salen cada minuto con la tarea `paih-whatsapp` (Integrations › Cron),
+igual que los correos.
+
+### 6. Conectar Power BI (opcional)
 
 La vista `v_embudo` resume cada oportunidad con su entidad, etapa, valor mensual y valor ponderado. Para un
 tablero comercial con la paleta PAIH, conecte Power BI a la base de Supabase con el conector **PostgreSQL**
@@ -354,10 +446,12 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20270201000000_seguridad_controles.sql \
                -f supabase/tests/seguridad_controles.sql \
                -f supabase/migrations/20270205000000_auditoria.sql \
-               -f supabase/tests/auditoria.sql
+               -f supabase/tests/auditoria.sql \
+               -f supabase/migrations/20270215000000_whatsapp.sql \
+               -f supabase/tests/whatsapp.sql
 ```
 
-Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK`, `COMISIONES OK`, `PERMISOS OK`, `REPS OK`, `ACEPTACION OK` y `REPARTO OK`. `avisos.sql` prueba el formulario de contacto
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK`, `COMISIONES OK`, `PERMISOS OK`, `REPS OK`, `ACEPTACION OK`, `REPARTO OK`, `SEGURIDAD CONTROLES OK`, `AUDITORIA OK` y `WHATSAPP OK`. `avisos.sql` prueba el formulario de contacto
 (sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
 de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.
@@ -370,6 +464,6 @@ src/
   components/   formularios, lista de tareas, acciones de propuesta, piezas de interfaz
   lib/          cliente de Supabase, sesión y roles, tipos, formatos y etapas
 public/cotizador/   cotizador PAIH con el puente al CRM
-functions/api/      servidor de Cloudflare: recibe el formulario de contacto
+functions/api/      servidor de Cloudflare: recibe el formulario de contacto y los webhooks de WhatsApp (Meta y Zernio)
 supabase/           migración SQL y pruebas
 ```
