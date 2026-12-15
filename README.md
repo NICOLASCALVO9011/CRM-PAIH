@@ -128,8 +128,9 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20270205000000_auditoria.sql`](supabase/migrations/20270205000000_auditoria.sql),
    [`20270210000000_asistente_ia.sql`](supabase/migrations/20270210000000_asistente_ia.sql),
    [`20270215000000_whatsapp.sql`](supabase/migrations/20270215000000_whatsapp.sql),
-   [`20270220000000_endurecer_permisos.sql`](supabase/migrations/20270220000000_endurecer_permisos.sql) y
-   [`20270225000000_nombre_sistema.sql`](supabase/migrations/20270225000000_nombre_sistema.sql), y las que siguen en la carpeta, en orden de nombre.
+   [`20270220000000_endurecer_permisos.sql`](supabase/migrations/20270220000000_endurecer_permisos.sql),
+   [`20270225000000_nombre_sistema.sql`](supabase/migrations/20270225000000_nombre_sistema.sql) y
+   [`20270301000000_revision_seguridad.sql`](supabase/migrations/20270301000000_revision_seguridad.sql), y las que siguen en la carpeta, en orden de nombre.
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo, o mejor active las
    [actualizaciones automáticas de la base](#8-actualizaciones-automáticas-de-la-base) y GitHub lo hará por usted.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
@@ -358,6 +359,8 @@ actualizaciones nuevas de [`supabase/migrations/`](supabase/migrations/), en ord
 3. **Guardarla en GitHub.** En el repositorio: **Settings › Environments › New environment**, nombre `produccion` ›
    **Configure environment**. En **Environment secrets › Add environment secret**: nombre `SUPABASE_DB_URL`, valor la cadena del
    paso 2. GitHub la guarda cifrada y nadie la vuelve a ver, ni siquiera usted.
+   En la misma pantalla del ambiente, en **Deployment branches and tags**, elija **Selected branches and tags › Add rule** y
+   escriba `main`. Así solo lo que ya está unido a `main` puede tocar la base (el flujo también lo revisa por su cuenta).
 4. **Anotar lo que ya ejecutó a mano.** En Supabase › **SQL Editor**, pegue y ejecute
    [`supabase/scripts/registrar_migraciones_aplicadas.sql`](supabase/scripts/registrar_migraciones_aplicadas.sql). Debe terminar con
    la lista de actualizaciones anotadas. Revisa que las tres más recientes estén de verdad en la base y, si falta alguna, la deja
@@ -443,88 +446,20 @@ La plantilla de Excel lo calcula con una fórmula en la columna DV.
 
 ## Pruebas de la base de datos
 
-Las reglas y el flujo de propuestas se prueban en un Postgres local:
+Las reglas y el flujo de propuestas se prueban en un Postgres local (nunca contra la base real):
 
 ```bash
-createdb crmtest
-psql -d crmtest -f supabase/tests/stub_supabase.sql \
-               -f supabase/migrations/20261203000000_crm_inicial.sql \
-               -f supabase/migrations/20261204000000_calidad_datos.sql \
-               -f supabase/migrations/20261205000000_embudo_sin_retroceso.sql \
-               -f supabase/migrations/20261206000000_nombre_completo.sql \
-               -f supabase/migrations/20261206000100_versiones_aprobadas.sql \
-               -f supabase/migrations/20261206000200_responsable_oportunidad.sql \
-               -f supabase/migrations/20261207000000_seguridad.sql \
-               -f supabase/tests/stub_avisos.sql \
-               -f supabase/migrations/20261208000000_avisos.sql \
-               -f supabase/migrations/20261209000000_actividades.sql \
-               -f supabase/migrations/20261210000000_avisos_diarios.sql \
-               -f supabase/migrations/20261211000000_dias_por_etapa.sql \
-               -f supabase/migrations/20261212000000_guia_etapas.sql \
-               -f supabase/migrations/20261213000000_comite_compra.sql \
-               -f supabase/migrations/20261214000000_avisos_diagnostico.sql \
-               -f supabase/migrations/20261215000000_plan_visitas.sql \
-               -f supabase/migrations/20261216000000_seguimiento_propuestas.sql \
-               -f supabase/migrations/20261217000000_reactivar_perdidas.sql \
-               -f supabase/migrations/20261218000000_aprobacion_automatica.sql \
-               -f supabase/migrations/20261219000000_pronostico_metas.sql \
-               -f supabase/migrations/20261220000000_salud_oportunidad.sql \
-               -f supabase/migrations/20261221000000_probabilidad_real.sql \
-               -f supabase/migrations/20261222000000_plantillas_correo.sql \
-               -f supabase/migrations/20261223000000_informes_ventas.sql \
-               -f supabase/migrations/20261224000000_postventa.sql \
-               -f supabase/migrations/20261225000000_mi_dia.sql \
-               -f supabase/migrations/20261226000000_entidades_momentos_compra.sql \
-               -f supabase/migrations/20261227000000_formulario_contacto.sql \
-               -f supabase/migrations/20261228000000_fusionar_entidades.sql \
-               -f supabase/migrations/20270101000000_comisiones.sql \
-               -f supabase/tests/flujo.sql \
-               -f supabase/tests/seguridad.sql \
-               -f supabase/tests/avisos.sql \
-               -f supabase/tests/actividades.sql \
-               -f supabase/tests/avisos_diarios.sql \
-               -f supabase/tests/dias_por_etapa.sql \
-               -f supabase/tests/guia_etapas.sql \
-               -f supabase/tests/comite_compra.sql \
-               -f supabase/tests/avisos_diagnostico.sql \
-               -f supabase/tests/plan_visitas.sql \
-               -f supabase/tests/seguimiento_propuestas.sql \
-               -f supabase/tests/reactivar_perdidas.sql \
-               -f supabase/tests/aprobacion_automatica.sql \
-               -f supabase/tests/pronostico_metas.sql \
-               -f supabase/tests/salud_oportunidad.sql \
-               -f supabase/tests/probabilidad_real.sql \
-               -f supabase/tests/plantillas_correo.sql \
-               -f supabase/tests/informes_ventas.sql \
-               -f supabase/tests/postventa.sql \
-               -f supabase/tests/mi_dia.sql \
-               -f supabase/tests/entidades_momentos_compra.sql \
-               -f supabase/tests/formulario_contacto.sql \
-               -f supabase/tests/fusionar_entidades.sql \
-               -f supabase/tests/comisiones.sql \
-               -f supabase/migrations/20270110000000_permisos_roles.sql \
-               -f supabase/tests/permisos_roles.sql \
-               -f supabase/migrations/20270115000000_reps.sql \
-               -f supabase/tests/reps.sql \
-               -f supabase/migrations/20270120000000_aceptacion_en_linea.sql \
-               -f supabase/tests/aceptacion_en_linea.sql \
-               -f supabase/migrations/20270125000000_reparto_solicitudes.sql \
-               -f supabase/tests/reparto_solicitudes.sql \
-               -f supabase/migrations/20270201000000_seguridad_controles.sql \
-               -f supabase/tests/seguridad_controles.sql \
-               -f supabase/migrations/20270205000000_auditoria.sql \
-               -f supabase/tests/auditoria.sql \
-               -f supabase/migrations/20270210000000_asistente_ia.sql \
-               -f supabase/tests/asistente_ia.sql \
-               -f supabase/migrations/20270215000000_whatsapp.sql \
-               -f supabase/tests/whatsapp.sql \
-               -f supabase/migrations/20270220000000_endurecer_permisos.sql \
-               -f supabase/tests/endurecer_permisos.sql \
-               -f supabase/migrations/20270225000000_nombre_sistema.sql \
-               -f supabase/tests/nombre_sistema.sql
+bash scripts/probar-base.sh
 ```
 
-Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK`, `COMISIONES OK`, `PERMISOS OK`, `REPS OK`, `ACEPTACION OK`, `REPARTO OK`, `SEGURIDAD CONTROLES OK`, `AUDITORIA OK`, `ASISTENTE OK`, `WHATSAPP OK`, `ENDURECER PERMISOS OK` y `NOMBRE SISTEMA OK`. `endurecer_permisos.sql` revisa que no haya procedimientos almacenados, que toda función SECURITY DEFINER fije search_path, que no haya SQL dinámico nuevo y que el visitante anónimo solo pueda llamar las 7 funciones públicas (formulario, propuesta en línea y webhooks de WhatsApp): una función nueva debe cerrarse con `revoke execute ... from public, anon`. `avisos.sql` prueba el formulario de contacto
+El script crea la base vacía `crmtest`, aplica todas las migraciones en orden con las imitaciones de Supabase y corre todas
+las pruebas; la lista de archivos está en [`scripts/probar-base.sh`](scripts/probar-base.sh) y una migración nueva debe
+agregarse ahí (si se olvida, el script lo dice). GitHub corre lo mismo, más la compilación y el lint, en cada cambio
+(flujo [`.github/workflows/pruebas.yml`](.github/workflows/pruebas.yml)).
+
+
+
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK`, `COMISIONES OK`, `PERMISOS OK`, `REPS OK`, `ACEPTACION OK`, `REPARTO OK`, `SEGURIDAD CONTROLES OK`, `AUDITORIA OK`, `ASISTENTE OK`, `WHATSAPP OK`, `ENDURECER PERMISOS OK`, `NOMBRE SISTEMA OK` y `REVISION SEGURIDAD OK`. `endurecer_permisos.sql` revisa que no haya procedimientos almacenados, que toda función SECURITY DEFINER fije search_path, que no haya SQL dinámico nuevo y que el visitante anónimo solo pueda llamar las 7 funciones públicas (formulario, propuesta en línea y webhooks de WhatsApp): una función nueva debe cerrarse con `revoke execute ... from public, anon`. `avisos.sql` prueba el formulario de contacto
 (sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
 de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.

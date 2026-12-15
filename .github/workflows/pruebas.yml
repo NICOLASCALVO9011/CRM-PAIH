@@ -1,0 +1,61 @@
+# Revisa cada cambio antes de unirlo a main: compila la página y las funciones de Cloudflare, corre el lint
+# y aplica todas las migraciones en una base vacía con todas las pruebas de seguridad y del flujo.
+# No usa ningún secreto ni toca la base real: la base de pruebas vive solo dentro de GitHub y se borra al terminar.
+name: Pruebas
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pagina:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Tipos y compilación
+        run: npm run build
+      - name: Funciones de Cloudflare
+        run: npx tsc -p functions/tsconfig.json
+      - name: Lint
+        run: npm run lint
+      - name: Dependencias con fallas conocidas
+        run: npm audit --omit=dev --audit-level=high
+
+  base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pruebas
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: pruebas
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Migraciones y pruebas de la base
+        run: bash scripts/probar-base.sh

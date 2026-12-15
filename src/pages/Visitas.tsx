@@ -76,7 +76,7 @@ export default function Visitas() {
     if (ciudad) x = x.eq("ciudad", ciudad);
     return x.order("ciudad").order("nombre").limit(1000);
   }, [depto, ciudad]);
-  const todas = (q.data as Candidata[] | null) ?? [];
+  const todas = useMemo(() => (q.data as Candidata[] | null) ?? [], [q.data]);
 
   const agenda = useQuery(() => {
     let x = supabase.from("tareas").select("*, entidades(nombre,ciudad), oportunidades(titulo)").eq("tipo", "visita").eq("hecha", false).order("vence").limit(300);

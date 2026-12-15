@@ -42,7 +42,16 @@ jobs:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       DO_NOT_TRACK: "1"
     steps:
+      # Solo lo que ya está unido a main toca la base, aunque alguien corra el flujo a mano desde otra rama.
+      - name: Solo desde main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error title=Rama no permitida::Este flujo solo aplica lo que está en main. Elija la rama main en «Use workflow from»."
+          exit 1
+
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Revisar la configuración
         id: config
