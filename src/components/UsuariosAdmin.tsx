@@ -1,11 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import type { Perfil, Rol } from "../lib/types";
 import { ROLES, ROLES_AYUDA } from "../lib/permisos";
 import { gestionarUsuario, generarClaveTemporal, problemaClave, servidorConfigurado, type AccionUsuario } from "../lib/identidad";
 import { nombreCompletoValido } from "./CompletarPerfil";
-import { Interruptor, Modal, Panel, Pestanas } from "./ui";
+import { ErrorBox, Interruptor, Modal, Panel, Pestanas } from "./ui";
+import { useConfirmar } from "./Confirmar";
 
 const ORDEN_ROLES: Rol[] = ["admin", "director", "comercial"];
 const CORREO = /^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/i;
@@ -38,35 +39,6 @@ function CampoClave({ valor, onCambio }: { valor: string; onCambio: (v: string) 
         {copiada ? "Copiada" : "Copiar"}
       </button>
     </div>
-  );
-}
-
-/** Confirmación propia del CRM (en lugar del aviso del navegador). */
-type Confirmacion = { titulo: string; mensaje: ReactNode; boton: string; accion: () => Promise<string | void> };
-
-function Confirmar({ c, onCerrar }: { c: Confirmacion | null; onCerrar: () => void }) {
-  const [ocupado, setOcupado] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => setError(""), [c]);
-  return (
-    <Modal
-      titulo={c?.titulo ?? ""}
-      abierto={!!c}
-      onCerrar={onCerrar}
-      textoEnviar={c?.boton ?? "Aceptar"}
-      ocupado={ocupado}
-      error={error}
-      onEnviar={async () => {
-        if (!c) return;
-        setOcupado(true);
-        const e = await c.accion();
-        setOcupado(false);
-        if (e) setError(e);
-        else onCerrar();
-      }}
-    >
-      <div>{c?.mensaje}</div>
-    </Modal>
   );
 }
 
@@ -353,8 +325,9 @@ export function UsuariosAdmin() {
   const [verInactivos, setVerInactivos] = useState(true);
   const [nuevo, setNuevo] = useState(false);
   const [editando, setEditando] = useState<Perfil | null>(null);
-  const [confirmar, setConfirmar] = useState<Confirmacion | null>(null);
+  const { confirmar } = useConfirmar();
   const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
   const [configurado, setConfigurado] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -365,9 +338,21 @@ export function UsuariosAdmin() {
     setMsg(m);
     recargarPerfiles();
   };
-  const accionRapida = async (accion: AccionUsuario, ok: string) => {
-    const r = await gestionarUsuario(accion);
-    if (r.error) return r.error;
+  const cambiarAcceso = async (p: Perfil, v: boolean) => {
+    setMsg("");
+    setError("");
+    const si = await confirmar({
+      titulo: v ? "Activar usuario" : "Desactivar usuario",
+      mensaje: v
+        ? `¿Permitir que ${quien(p)} vuelva a entrar al CRM?`
+        : `¿Desactivar a ${quien(p)}? Pierde el acceso de inmediato y conserva todo su historial.`,
+      textoAceptar: v ? "Activar" : "Desactivar",
+      peligro: !v,
+    });
+    if (!si) return;
+    const r = await gestionarUsuario({ accion: "editar", id: p.id, activo: v });
+    if (r.error) return setError(r.error);
+    const ok = v ? `${quien(p)} puede entrar de nuevo.` : `${quien(p)} quedó desactivado.`;
     listo(r.aviso ? `${ok} ${r.aviso}` : ok);
   };
 
@@ -395,6 +380,7 @@ export function UsuariosAdmin() {
           <label className="check"><input type="checkbox" style={{ width: "auto" }} checked={verInactivos} onChange={(e) => setVerInactivos(e.target.checked)} /> Mostrar desactivados</label>
         </div>
         {msg && <div className="okbox" role="status" style={{ marginBottom: 10 }}>{msg}</div>}
+        <ErrorBox error={error} />
         <div className="tablebox">
           <table style={{ minWidth: 640 }}>
             <thead><tr><th>Persona</th><th>Rol</th><th style={{ textAlign: "center" }}>Puede entrar</th><th /></tr></thead>
@@ -420,18 +406,7 @@ export function UsuariosAdmin() {
                         checked={p.activo}
                         disabled={yo}
                         etiqueta={`${quien(p)} puede entrar`}
-                        onChange={(v) =>
-                          setConfirmar({
-                            titulo: v ? "Activar usuario" : "Desactivar usuario",
-                            boton: v ? "Activar" : "Desactivar",
-                            mensaje: v ? (
-                              <p>¿Permitir que <b>{quien(p)}</b> vuelva a entrar al CRM?</p>
-                            ) : (
-                              <p>¿Desactivar a <b>{quien(p)}</b>? Pierde el acceso de inmediato y conserva todo su historial.</p>
-                            ),
-                            accion: () => accionRapida({ accion: "editar", id: p.id, activo: v }, v ? `${quien(p)} puede entrar de nuevo.` : `${quien(p)} quedó desactivado.`),
-                          })
-                        }
+                        onChange={(v) => cambiarAcceso(p, v)}
                       />
                     </td>
                     <td style={{ textAlign: "right", verticalAlign: "middle" }}>
@@ -459,7 +434,6 @@ export function UsuariosAdmin() {
       </Panel>
       <NuevoUsuario abierto={nuevo} onCerrar={() => setNuevo(false)} onListo={listo} />
       <EditarUsuario p={editando} onCerrar={() => setEditando(null)} onListo={listo} />
-      <Confirmar c={confirmar} onCerrar={() => setConfirmar(null)} />
     </div>
   );
 }

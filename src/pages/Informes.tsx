@@ -6,6 +6,7 @@ import { CANALES, ETAPAS_ABIERTAS, MOTIVOS_PERDIDA, RESULTADOS, cop, copCorto, d
 import { LIMITES_POR_DEFECTO, type LimitesEtapa } from "../lib/salud";
 import type { Canal, Etapa } from "../lib/types";
 import { Cargando, ErrorBox, Panel } from "../components/ui";
+import { useConfirmar } from "../components/Confirmar";
 
 interface Informe {
   desde: string;
@@ -51,6 +52,7 @@ const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : null)
 
 /** Informes de ventas: conversión, tiempos, resultado, pérdidas y actividad del equipo. */
 export default function Informes() {
+  const { avisar } = useConfirmar();
   const { perfiles, nombre, puede } = useSession();
   const [periodo, setPeriodo] = useState<Periodo>("trimestre");
   const [desde, setDesde] = useState("");
@@ -111,7 +113,7 @@ export default function Informes() {
       const { data, error } = await w;
       if (error) {
         setExportando("");
-        return alert("No se pudo exportar: " + error.message);
+        return avisar("No se pudo exportar: " + error.message, "Exportar");
       }
       for (const e of (data ?? []) as unknown as Ev[]) {
         filas.push([

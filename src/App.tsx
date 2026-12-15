@@ -4,6 +4,7 @@ import { configured, supabase } from "./lib/supabase";
 import { useSession } from "./lib/session";
 import { ROLES, type Permiso } from "./lib/permisos";
 import { useNombreSistema } from "./lib/nombreSistema";
+import { urlLogo, useMarca } from "./lib/marca";
 import Login from "./pages/Login";
 import Inicio from "./pages/Inicio";
 import Embudo from "./pages/Embudo";
@@ -19,6 +20,7 @@ import Visitas from "./pages/Visitas";
 import Pronostico from "./pages/Pronostico";
 import Informes from "./pages/Informes";
 import Comisiones from "./pages/Comisiones";
+import Calificacion from "./pages/Calificacion";
 import WhatsApp from "./pages/WhatsApp";
 import Cotizar from "./pages/Cotizar";
 import Configuracion from "./pages/Configuracion";
@@ -61,6 +63,7 @@ function Con({ permiso, children }: { permiso: Permiso; children: ReactElement }
 function Layout() {
   const { perfil, puedeAprobar, puede, esAdmin, salir, recuperando } = useSession();
   const nombreSistema = useNombreSistema(true);
+  const logo = urlLogo(useMarca(true).logo);
   const [pendientes, setPendientes] = useState(0);
   const [sinLeer, setSinLeer] = useState(0);
   const loc = useLocation();
@@ -92,7 +95,7 @@ function Layout() {
       <header className="brand">
         <div className="inner">
           <NavLink to="/" className="logo">
-            <img src="/icono-paih.webp" width={34} height={38} alt="" style={{ borderRadius: 6 }} />
+            {logo ? <img src={logo} className="logo-propio" alt="" /> : <img src="/icono-paih.webp" width={34} height={38} alt="" style={{ borderRadius: 6 }} />}
             <span>
               <b>{nombreSistema}</b>
               <small>Oportunidades y propuestas</small>
@@ -123,6 +126,7 @@ function Layout() {
           {puede("tareas") && <NavLink to="/tareas">Tareas</NavLink>}
           {puede("pronostico") && <NavLink to="/pronostico">Pronóstico</NavLink>}
           {puede("informes") && <NavLink to="/informes">Informes</NavLink>}
+          {puede("gerencia") && <NavLink to="/calificacion">Calificación</NavLink>}
           {puede("whatsapp") && (
             <NavLink to="/whatsapp">
               WhatsApp {sinLeer > 0 && <span className="count" aria-label={`${sinLeer} sin leer`}>{sinLeer}</span>}
@@ -149,6 +153,7 @@ function Layout() {
           <Route path="/visitas" element={<Con permiso="visitas"><Visitas /></Con>} />
           <Route path="/pronostico" element={<Con permiso="pronostico"><Pronostico /></Con>} />
           <Route path="/informes" element={<Con permiso="informes"><Informes /></Con>} />
+          <Route path="/calificacion" element={<Con permiso="gerencia"><Calificacion /></Con>} />
           <Route path="/comisiones" element={<Con permiso="comisiones"><Comisiones /></Con>} />
           <Route path="/whatsapp" element={<Con permiso="whatsapp"><WhatsApp /></Con>} />
           <Route path="/configuracion" element={<Configuracion />} />

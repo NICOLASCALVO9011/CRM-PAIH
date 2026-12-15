@@ -10,8 +10,10 @@ import { Cargando, ErrorBox, Panel, Pill } from "../components/ui";
 import { ContactoForm, EntidadForm, OportunidadForm, TareaForm } from "../components/forms";
 import { ubicacion } from "../lib/divipola";
 import { TaskList } from "../components/TaskList";
+import { useConfirmar } from "../components/Confirmar";
 
 export default function EntidadPage() {
+  const { confirmar } = useConfirmar();
   const { id = "" } = useParams();
   const nav = useNavigate();
   const { nombre, puede } = useSession();
@@ -28,7 +30,7 @@ export default function EntidadPage() {
   const e = ent.data as Entidad | null;
 
   const eliminar = async () => {
-    if (!e || !confirm(`¿Eliminar «${e.nombre}» con sus contactos, oportunidades y tareas?`)) return;
+    if (!e || !(await confirmar({ titulo: "Eliminar entidad", mensaje: `¿Eliminar «${e.nombre}» con sus contactos, oportunidades y tareas?`, textoAceptar: "Eliminar", peligro: true }))) return;
     const { error } = await supabase.from("entidades").delete().eq("id", e.id);
     if (error) return setError(/foreign key|violates|propuestas/i.test(error.message) ? "No se puede eliminar porque tiene propuestas con consecutivo." : errorText(error));
     nav("/entidades");

@@ -8,6 +8,7 @@ import { CATALOGO, PERMISOS_POR_DEFECTO, ROLES, ROLES_AYUDA, type Permiso } from
 import { ErrorBox, Interruptor, Panel, Pestanas } from "../components/ui";
 import { Auditoria } from "../components/Auditoria";
 import { UsuariosAdmin } from "../components/UsuariosAdmin";
+import { useConfirmar } from "../components/Confirmar";
 
 type PestanaId = "usuarios" | "roles" | "auditoria" | "bitacora" | "revision";
 type FilaPermiso = { rol: Rol; permiso: Permiso; permitido: boolean };
@@ -19,6 +20,7 @@ const ORDEN_ROLES: Rol[] = ["admin", "director", "comercial"];
 
 /* --------------------------------------------------------- Roles y permisos */
 function RolesPermisos() {
+  const { confirmar } = useConfirmar();
   const { perfiles, recargarPermisos } = useSession();
   const q = useQuery(() => supabase.from("permisos_rol").select("rol, permiso, permitido"), []);
   const [filas, setFilas] = useState<FilaPermiso[]>([]);
@@ -45,7 +47,7 @@ function RolesPermisos() {
     recargarPermisos();
   };
   const restaurar = async (rol: Rol) => {
-    if (!window.confirm(`¿Volver a los permisos por defecto de ${ROLES[rol]}?`)) return;
+    if (!(await confirmar({ titulo: "Permisos por defecto", mensaje: `¿Volver a los permisos por defecto de ${ROLES[rol]}?`, textoAceptar: "Restaurar" }))) return;
     const defecto = PERMISOS_POR_DEFECTO[rol];
     const cambios = filas.filter((f) => f.rol === rol && f.permitido !== defecto.includes(f.permiso));
     for (const f of cambios) await guardar(rol, f.permiso, !f.permitido);

@@ -14,8 +14,10 @@ import { ErrorBox, Panel, Pestanas } from "../components/ui";
 import { ComisionesConfig } from "../components/ComisionesConfig";
 import { AsistenteConfig } from "../components/AsistenteConfig";
 import { SistemaConfig } from "../components/SistemaConfig";
+import { CalificacionConfig } from "../components/CalificacionConfig";
 import { ResumenesConfig } from "../components/ResumenesConfig";
 import { DEPARTAMENTOS } from "../lib/divipola";
+import { useConfirmar } from "../components/Confirmar";
 
 function MiPerfil() {
   const { perfil, recargarPerfiles } = useSession();
@@ -832,6 +834,7 @@ function Postventa() {
 
 /** Probabilidad por etapa: la fija de siempre o la conversión real del equipo. */
 function Probabilidad() {
+  const { confirmar } = useConfirmar();
   const { puedeAprobar } = useSession();
   const conv = useQuery(() => supabase.from("conversion_etapas").select("*").order("orden"), []);
   const conf = useQuery(() => supabase.from("configuracion").select("probabilidad_real").eq("id", 1).maybeSingle(), []);
@@ -850,7 +853,7 @@ function Probabilidad() {
     conf.reload();
   };
   const aplicar = async () => {
-    if (!confirm("¿Poner la probabilidad sugerida a todas las oportunidades abiertas? Se reemplaza la que cada comercial haya escrito a mano.")) return;
+    if (!(await confirmar({ titulo: "Aplicar probabilidad sugerida", mensaje: "¿Poner la probabilidad sugerida a todas las oportunidades abiertas? Se reemplaza la que cada comercial haya escrito a mano.", textoAceptar: "Aplicar a todas" }))) return;
     setOcupado(true);
     const { data, error } = await supabase.rpc("aplicar_probabilidad_real");
     setOcupado(false);
@@ -971,7 +974,7 @@ function RespuestaContacto() {
   );
 }
 
-type PestanaConfig = "perfil" | "reglas" | "guia" | "correos" | "resumenes" | "asistente" | "comisiones" | "sistema";
+type PestanaConfig = "perfil" | "reglas" | "guia" | "calificacion" | "correos" | "resumenes" | "asistente" | "comisiones" | "sistema";
 
 export default function Configuracion() {
   const { esAdmin, puede, puedeAprobar } = useSession();
@@ -983,6 +986,7 @@ export default function Configuracion() {
       ? ([
           { id: "reglas", titulo: "Reglas y tarifas" },
           { id: "guia", titulo: "Guía de venta" },
+          { id: "calificacion", titulo: "Calificación" },
           { id: "correos", titulo: "Correos y solicitudes" },
         ] as const)
       : []),
@@ -1011,6 +1015,7 @@ export default function Configuracion() {
         {activa === "perfil" && <div className="grid2"><MiPerfil /><MiWhatsApp /></div>}
         {activa === "reglas" && <div className="grid2"><div className="stack"><Reglas /></div><div className="stack"><Probabilidad /><Postventa /></div></div>}
         {activa === "guia" && <Guia />}
+        {activa === "calificacion" && <CalificacionConfig />}
         {activa === "correos" && <div className="grid2"><div className="stack"><Plantillas /></div><div className="stack"><Reparto /><RespuestaContacto /><Avisos /></div></div>}
         {activa === "resumenes" && <ResumenesConfig />}
         {activa === "asistente" && <AsistenteConfig />}

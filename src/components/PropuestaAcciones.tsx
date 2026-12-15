@@ -5,9 +5,11 @@ import { useSession } from "../lib/session";
 import { ESTADO_CLIENTE, ESTADO_PROPUESTA, cop, fecha, fechaHora } from "../lib/format";
 import type { EstadoCliente, Propuesta, Version } from "../lib/types";
 import { Pill } from "./ui";
+import { useConfirmar } from "./Confirmar";
 
 /** Estado, aprobación del gerente comercial y respuesta del cliente de una propuesta. */
 export function PropuestaAcciones({ p, onCambio, compacto = false }: { p: Propuesta; onCambio: () => void; compacto?: boolean }) {
+  const { confirmar } = useConfirmar();
   const { puedeAprobar, nombre, puede } = useSession();
   const [revisando, setRevisando] = useState(false);
   const [comentario, setComentario] = useState("");
@@ -88,7 +90,7 @@ export function PropuestaAcciones({ p, onCambio, compacto = false }: { p: Propue
         )}
         {p.estado === "aprobada" && p.estado_cliente === "enviada" && (
           <>
-            <button type="button" className="small primary" disabled={ocupado} onClick={() => confirm("¿El cliente aceptó? La oportunidad pasa a Ganada.") && cliente("aceptada")}>
+            <button type="button" className="small primary" disabled={ocupado} onClick={async () => (await confirmar({ titulo: "Propuesta aceptada", mensaje: "¿El cliente aceptó? La oportunidad pasa a Ganada.", textoAceptar: "Sí, aceptó" })) && cliente("aceptada")}>
               Aceptada
             </button>
             <button type="button" className="small danger" disabled={ocupado} onClick={() => cliente("no_aceptada")}>
@@ -147,6 +149,7 @@ type Enlace = { token: string; vistas: number; primera_vista: string | null; ult
 
 /** Enlace privado para que el gerente vea, descargue y acepte la propuesta en línea. */
 function EnlaceCliente({ p }: { p: Propuesta }) {
+  const { confirmar } = useConfirmar();
   const [enlace, setEnlace] = useState<Enlace | null>(null);
   const [abierto, setAbierto] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -166,7 +169,7 @@ function EnlaceCliente({ p }: { p: Propuesta }) {
   }, [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const crear = async (nuevo: boolean) => {
-    if (nuevo && !confirm("El enlace actual dejará de funcionar. ¿Crear uno nuevo?")) return;
+    if (nuevo && !(await confirmar({ titulo: "Enlace nuevo", mensaje: "El enlace actual dejará de funcionar. ¿Crear uno nuevo?", textoAceptar: "Crear enlace nuevo" }))) return;
     setOcupado(true);
     setError("");
     const { error } = await supabase.rpc("enlace_propuesta", { p_propuesta: p.id, p_nuevo: nuevo });
