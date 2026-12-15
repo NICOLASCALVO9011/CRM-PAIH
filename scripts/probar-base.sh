@@ -106,6 +106,8 @@ ARCHIVOS=(
   supabase/tests/nombre_en_todo.sql
   supabase/migrations/20270410000000_plan_ventas.sql
   supabase/tests/plan_ventas.sql
+  supabase/migrations/20270420000000_agente_comercial.sql
+  supabase/tests/agente_comercial.sql
   supabase/tests/endurecer_permisos.sql
 )
 
