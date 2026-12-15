@@ -530,8 +530,10 @@ button.seg-kpi b { font-family: var(--display); font-size: 1.35rem; color: var(-
 .plan-nombre { max-width: 260px; font-weight: 600; }
 .tabla-equipo select { width: auto; max-width: 170px; }
 .tabla-equipo .plan-anio { white-space: nowrap; font-size: .8rem; }
-.tabla-equipo td:first-child input { min-width: 180px; }
-.tabla-equipo td:nth-child(8) input { width: 120px; }
+.tabla-equipo td:first-child input { min-width: 150px; }
+.tabla-equipo td:nth-child(8) input, .tabla-equipo td:nth-child(9) input { width: 118px; }
+.tabla-equipo input.corto { width: 60px; }
+.tabla-equipo th { white-space: normal; }
 .tabla-equipo td { padding: 6px 5px; }
 .plan-agregar select, .plan-agregar input { width: auto; }
 .tabla-equipo td { vertical-align: middle; }
@@ -552,3 +554,18 @@ input.corto { width: 72px; }
 .tooltip-plan .sw, th .sw, .check .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: middle; }
 .cap::first-letter { text-transform: uppercase; }
 td.cap { white-space: nowrap; }
+.plan-grupo { margin: 4px 0 8px; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.plan-grupo:not(:first-child) { margin-top: 16px; }
+.curva.vencimientos { height: 30px; }
+.curva.vencimientos i { width: 9px; background: var(--m-adm); }
+.tabla-kpis td.kpi-celda, .kpi-celda { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kpi-celda b { display: block; font-size: .85rem; }
+.kpi-celda small { color: var(--muted); font-size: .7rem; }
+.tabla-kpis td:first-child { min-width: 200px; }
+.punto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--line); vertical-align: middle; }
+.sem-bien .punto { background: #2e8b45; }
+.sem-cerca .punto { background: #c98a1b; }
+.sem-bajo .punto { background: var(--bad); }
+.kpi-celda.sem-bajo b { color: var(--bad); }
+.panel .head select { width: auto; padding: 3px 8px; font-size: .82rem; }
+.tabla-pronostico td.cartera-celda { font-size: .78rem; line-height: 1.5; }

@@ -2,7 +2,11 @@
 // Uso: npm run probar:plan   (Node 22: node --experimental-strip-types scripts/probar-plan.ts)
 import assert from "node:assert/strict";
 import {
+  cumplimiento,
   factorArranque,
+  medirCartera,
+  medirReal,
+  SIN_ASIGNAR,
   medirHistorico,
   metasDelPlan,
   proyectar,
@@ -30,7 +34,7 @@ const vend = (id: string, extra: Partial<VendedorPlan> = {}): VendedorPlan => ({
   meses_rampa: 0,
   ...extra,
 });
-const sup = { ...SUPUESTOS_BASE, ticket_mensual: 1_000_000, ticket_implementacion: 2_000_000, retiro_mensual: 0, mrr_inicial: 0, costo_vendedor: 3_000_000, comision: 5, conversion: 25, ciclo_meses: 2 };
+const sup = { ...SUPUESTOS_BASE, ticket_mensual: 1_000_000, ticket_implementacion: 2_000_000, renovacion: 100, ampliacion_mensual: 0, comision_renovacion: 2.5, mrr_inicial: 0, costo_vendedor: 3_000_000, comision: 5, conversion: 25, ciclo_meses: 2 };
 
 prueba("curva de arranque: 2 meses sin cierre y rampa de 3", () => {
   const f = [0, 1, 2, 3, 4, 5, 6].map((k) => factorArranque(k, 2, 3));
@@ -71,10 +75,68 @@ prueba("10 vendedores: 6 contratados en abril con arranque proyectan más que 4"
   assert.ok(r10.totales.mrr_final > r4.totales.mrr_final);
 });
 
-prueba("retiro mensual descuenta del MRR inicial", () => {
-  const r = proyectar({ anio: 2027, supuestos: { ...sup, mrr_inicial: 10_000_000, retiro_mensual: 10 }, vendedores: [] });
-  assert.equal(Math.round(r.meses[0].mrr), 9_000_000);
-  assert.equal(Math.round(r.meses[1].mrr), 8_100_000);
+prueba("cartera: renovación en su mes, bajas y ampliación", () => {
+  const venc = [0, 0, 6_000_000, 0, 0, 0, 0, 0, 0, 4_000_000, 0, 0];
+  const r = proyectar({
+    anio: 2027,
+    supuestos: { ...sup, mrr_inicial: 10_000_000, renovacion: 80, ampliacion_mensual: 0 },
+    vendedores: [vend("a", { entidades_mes: 0, cartera_mrr: 6_000_000, perfil_id: "p1" })],
+    vencimientos: venc,
+  });
+  // Marzo vence el 60 % de la cartera: 6 M por renovar, 20 % se va = 1,2 M de bajas.
+  assert.equal(Math.round(r.meses[2].por_renovar), 6_000_000);
+  assert.equal(Math.round(r.meses[2].mrr_perdido), 1_200_000);
+  assert.equal(Math.round(r.meses[1].mrr_perdido), 0);
+  assert.equal(Math.round(r.totales.bajas), 2_000_000);
+  assert.equal(Math.round(r.totales.mrr_final), 8_000_000);
+  // La cartera se reparte: «a» tiene 6 M, sin asignar 4 M; a «a» le toca 60 % de lo que vence.
+  assert.equal(Math.round(r.meses[2].por_vendedor.a.por_renovar), 3_600_000);
+  assert.equal(Math.round(r.totales.cartera_sin_asignar), 4_000_000);
+  assert.ok(r.meses[2].por_vendedor[SIN_ASIGNAR].por_renovar > 0);
+  const metas = metasDelPlan({ anio: 2027, supuestos: { ...sup, mrr_inicial: 10_000_000, renovacion: 80 }, vendedores: [vend("a", { entidades_mes: 0, cartera_mrr: 6_000_000, perfil_id: "p1" })], vencimientos: venc }, r, "2027-01-01");
+  assert.equal(metas.find((m) => m.mes === "2027-03-01")!.renovacion_valor, 3_600_000);
+  // Ampliación del 1 % al mes sobre la cartera.
+  const r2 = proyectar({ anio: 2027, supuestos: { ...sup, mrr_inicial: 10_000_000, renovacion: 100, ampliacion_mensual: 1 }, vendedores: [] });
+  assert.equal(Math.round(r2.meses[0].ampliacion), 100_000);
+  assert.equal(Math.round(r2.meses[0].mrr), 10_100_000);
+});
+
+prueba("medir cartera: última venta o renovación más ampliaciones, sin duplicar", () => {
+  const c = medirCartera(
+    [
+      { entidad_id: "e1", etapa: "ganada", tipo: "nueva", valor_mensual: 1_000_000, responsable_id: "a", creado_en: "2025-01-01", etapa_desde: "2025-03-01", inicio_servicio: "2025-04-01" },
+      { entidad_id: "e1", etapa: "ganada", tipo: "renovacion", valor_mensual: 1_100_000, responsable_id: "a", creado_en: "2026-02-01", etapa_desde: "2026-03-20", inicio_servicio: "2026-04-01" },
+      { entidad_id: "e1", etapa: "ganada", tipo: "ampliacion", valor_mensual: 300_000, responsable_id: "a", creado_en: "2026-05-01", etapa_desde: "2026-06-01" },
+      { entidad_id: "e2", etapa: "ganada", tipo: "nueva", valor_mensual: 2_000_000, responsable_id: "b", creado_en: "2026-08-01", etapa_desde: "2026-09-10", inicio_servicio: null },
+      { entidad_id: "e3", etapa: "perdida", tipo: "nueva", valor_mensual: 9_000_000, responsable_id: "b", creado_en: "2026-08-01", etapa_desde: "2026-09-10" },
+    ],
+    2027,
+  );
+  assert.equal(c.clientes, 2);
+  assert.equal(c.mrr, 3_400_000);
+  assert.equal(c.por_responsable.a, 1_400_000);
+  assert.equal(c.vencimientos[3], 1_400_000);
+  assert.equal(c.vencimientos[8], 2_000_000);
+});
+
+prueba("real del mes y cumplimiento", () => {
+  const ops = [
+    { entidad_id: "e1", etapa: "ganada", tipo: "nueva", valor_mensual: 1_000_000, valor_primer_anio: 15_000_000, responsable_id: "a", creado_en: "2027-01-05", etapa_desde: "2027-02-10" },
+    { entidad_id: "e2", etapa: "perdida", tipo: "nueva", valor_mensual: 1_000_000, responsable_id: "a", creado_en: "2027-02-01", etapa_desde: "2027-02-15" },
+    { entidad_id: "e3", etapa: "perdida", tipo: "renovacion", valor_mensual: 500_000, responsable_id: "b", creado_en: "2027-01-01", etapa_desde: "2027-02-20" },
+  ];
+  const real = medirReal(ops, 2027, "2027-02-01");
+  assert.equal(real.length, 2);
+  assert.equal(real[1].entidades, 1);
+  assert.equal(real[1].conversion, 50);
+  assert.equal(real[1].implementacion, 3_000_000);
+  assert.equal(real[1].bajas, 500_000);
+  assert.equal(real[1].abiertas, 1);
+  assert.equal(real[1].por_responsable.a.entidades, 1);
+  assert.equal(cumplimiento(90, 100).estado, "cerca");
+  assert.equal(cumplimiento(50, 100).estado, "bajo");
+  assert.equal(cumplimiento(130, 100, true).estado, "bajo");
+  assert.equal(cumplimiento(null, 100).estado, "sin_dato");
 });
 
 prueba("metas enteras: el redondeo acumulado cuadra con el total del año", () => {
@@ -102,12 +164,12 @@ prueba("vendedor que sale deja de vender y de costar", () => {
 prueba("histórico: conversión, ticket y ciclo de venta", () => {
   const h = medirHistorico(
     [
-      { etapa: "ganada", valor_mensual: 1_000_000, valor_primer_anio: 15_000_000, responsable_id: "a", creado_en: "2026-06-01", etapa_desde: "2026-08-01" },
-      { etapa: "ganada", valor_mensual: 2_000_000, valor_primer_anio: 27_000_000, responsable_id: "a", creado_en: "2026-07-01", etapa_desde: "2026-09-01" },
+      { entidad_id: "e1", etapa: "ganada", valor_mensual: 1_000_000, valor_primer_anio: 15_000_000, responsable_id: "a", creado_en: "2026-06-01", etapa_desde: "2026-08-01" },
+      { entidad_id: "e2", etapa: "ganada", valor_mensual: 2_000_000, valor_primer_anio: 27_000_000, responsable_id: "a", creado_en: "2026-07-01", etapa_desde: "2026-09-01" },
       { etapa: "perdida", valor_mensual: 1_000_000, responsable_id: "b", creado_en: "2026-07-01", etapa_desde: "2026-08-01" },
       { etapa: "perdida", valor_mensual: 1_000_000, responsable_id: "b", creado_en: "2026-07-01", etapa_desde: "2026-08-01" },
       { etapa: "perdida", valor_mensual: 1_000_000, responsable_id: "b", creado_en: "2026-07-01", etapa_desde: "2026-08-01" },
-      { etapa: "ganada", valor_mensual: 9_000_000, responsable_id: "a", creado_en: "2026-01-01", etapa_desde: "2026-02-01", tipo: "renovacion" },
+      { entidad_id: "e3", etapa: "ganada", valor_mensual: 9_000_000, responsable_id: "a", creado_en: "2026-01-01", etapa_desde: "2026-02-01", tipo: "renovacion" },
       { etapa: "prospecto", valor_mensual: 1_000_000, responsable_id: "a", creado_en: "2026-11-01", etapa_desde: "2026-11-01" },
     ],
     "2026-12-15",

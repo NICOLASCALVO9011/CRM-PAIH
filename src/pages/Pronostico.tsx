@@ -23,7 +23,7 @@ import type {
 import { Cargando, ErrorBox, Panel } from "../components/ui";
 import { NumeroInput } from "../components/NumeroInput";
 
-type Suma = Omit<FilaPronostico, "responsable_id" | "mes">;
+type Suma = Required<Omit<FilaPronostico, "responsable_id" | "mes">>;
 const CERO: Suma = {
   meta_valor: 0,
   meta_ganadas: 0,
@@ -35,6 +35,10 @@ const CERO: Suma = {
   ponderado: 0,
   abiertas: 0,
   atrasadas: 0,
+  meta_renovacion: 0,
+  meta_ampliacion: 0,
+  renovado: 0,
+  ampliado: 0,
 };
 const sumar = (filas: Suma[]): Suma =>
   filas.reduce<Suma>(
@@ -105,6 +109,10 @@ export default function Pronostico() {
     () =>
       ((pron.data as FilaPronostico[] | null) ?? []).map((f) => ({
         ...f,
+        meta_renovacion: Number(f.meta_renovacion ?? 0),
+        meta_ampliacion: Number(f.meta_ampliacion ?? 0),
+        renovado: Number(f.renovado ?? 0),
+        ampliado: Number(f.ampliado ?? 0),
         mes: f.mes?.slice(0, 10) ?? null,
       })),
     [pron.data],
@@ -128,6 +136,7 @@ export default function Pronostico() {
     delMes.find((f) => f.responsable_id === id) ?? CERO;
 
   const proyeccion = equipo.ganado + equipo.comprometido;
+  const conCartera = equipo.meta_renovacion + equipo.meta_ampliacion + equipo.renovado + equipo.ampliado > 0;
   const lista = (ops.data as Oportunidad[] | null) ?? [];
 
   const cambiarCategoria = async (
@@ -329,6 +338,11 @@ export default function Pronostico() {
                   <th title="Suma del valor por la probabilidad de cada oportunidad abierta del mes">
                     Ponderado
                   </th>
+                  {conCartera && (
+                    <th title="Clientes instalados: renovaciones y ampliaciones ganadas frente a la meta del plan anual">
+                      Cartera
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -411,6 +425,7 @@ export default function Pronostico() {
                       <td className="money">{cop(f.mejor_caso)}</td>
                       <td className="money">{cop(f.embudo)}</td>
                       <td className="money">{cop(f.ponderado)}</td>
+                      {conCartera && <CarteraCelda f={f} />}
                     </tr>
                   );
                 })}
@@ -434,6 +449,7 @@ export default function Pronostico() {
                   <td className="money">{cop(equipo.mejor_caso)}</td>
                   <td className="money">{cop(equipo.embudo)}</td>
                   <td className="money">{cop(equipo.ponderado)}</td>
+                  {conCartera && <CarteraCelda f={equipo} />}
                 </tr>
               </tfoot>
             </table>
@@ -651,5 +667,23 @@ function Avance({
       </div>
       <small>{p === null ? "Sin meta" : `${p} %`}</small>
     </div>
+  );
+}
+
+/** Renovado y ampliado del mes frente a la meta de la cartera (clientes instalados). */
+function CarteraCelda({ f }: { f: Suma }) {
+  const linea = (titulo: string, real: number, meta: number) =>
+    meta > 0 || real > 0 ? (
+      <div>
+        {titulo} {copCorto(real)}
+        {meta > 0 && <span className="note"> de {copCorto(meta)}{` · ${pct(real, meta)} %`}</span>}
+      </div>
+    ) : null;
+  return (
+    <td className="money cartera-celda">
+      {linea("Renovado", f.renovado, f.meta_renovacion)}
+      {linea("Ampliado", f.ampliado, f.meta_ampliacion)}
+      {!f.meta_renovacion && !f.meta_ampliacion && !f.renovado && !f.ampliado && <span className="note">—</span>}
+    </td>
   );
 }

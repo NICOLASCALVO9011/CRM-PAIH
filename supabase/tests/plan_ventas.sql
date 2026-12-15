@@ -52,5 +52,20 @@ do $$ begin
   raise notice 'OK: cambios del plan en la auditoría';
 end $$;
 delete from planes_venta where anio = 2030;
+-- 5. Metas de cartera: la gerencia fija renovación y ampliación; la vista trae meta y lo logrado.
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+insert into metas (perfil_id, mes, valor_mensual, ganadas, renovacion_valor, ampliacion_valor)
+values ('00000000-0000-0000-0000-000000000002', '2031-05-01', 1000000, 1, 3000000, 400000);
+do $$ declare r record; begin
+  select * into r from pronostico_mensual where responsable_id = '00000000-0000-0000-0000-000000000002' and mes = '2031-05-01';
+  if r.meta_renovacion <> 3000000 or r.meta_ampliacion <> 400000 or r.renovado <> 0 or r.meta_valor <> 1000000 then
+    raise exception 'FALLA: metas de cartera en la vista %', row_to_json(r); end if;
+  raise notice 'OK: metas de renovación y ampliación en el pronóstico';
+end $$;
+do $$ begin
+  update metas set renovacion_valor = -1 where mes = '2031-05-01';
+  raise exception 'FALLA: meta de renovación negativa';
+exception when check_violation then raise notice 'OK: meta de renovación negativa rechazada'; end $$;
+delete from metas where mes = '2031-05-01';
 reset role;
 do $$ begin raise notice 'PLAN VENTAS OK'; end $$;

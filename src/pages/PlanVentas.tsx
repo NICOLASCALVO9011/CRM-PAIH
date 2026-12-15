@@ -8,13 +8,21 @@ import {
   LIMITES,
   SUPUESTOS_BASE,
   limpiarSupuestos,
+  limpiarVencimientos,
   limpiarVendedor,
+  cumplimiento,
+  medirCartera,
   medirHistorico,
+  medirReal,
+  SIN_ASIGNAR,
   metasDelPlan,
   proyectar,
   sumarMeses,
   vendedorNuevo,
+  type Cartera,
   type Historico,
+  type RealMes,
+  type Semaforo,
   type OportunidadHistorica,
   type PlanVentas as Plan,
   type ResultadoPlan,
@@ -30,18 +38,19 @@ interface Escenario {
   anio: number;
   nombre: string;
   descripcion: string;
-  supuestos: Partial<SupuestosPlan>;
+  supuestos: Partial<SupuestosPlan> & { vencimientos?: number[] | null };
   vendedores: Partial<VendedorPlan>[];
   oficial: boolean;
   aplicado_en: string | null;
   actualizado_en: string;
 }
 
-type PestanaPlan = "equipo" | "proyeccion" | "comparar" | "historico";
+type PestanaPlan = "equipo" | "proyeccion" | "comparar" | "kpis" | "historico";
 const PESTANAS: { id: PestanaPlan; titulo: string }[] = [
   { id: "equipo", titulo: "Equipo y supuestos" },
   { id: "proyeccion", titulo: "Proyección mes a mes" },
   { id: "comparar", titulo: "Comparar escenarios" },
+  { id: "kpis", titulo: "KPIs: plan frente a real" },
   { id: "historico", titulo: "Histórico del embudo" },
 ];
 
@@ -82,7 +91,7 @@ export default function PlanVentas() {
     () =>
       supabase
         .from("oportunidades")
-        .select("etapa,valor_mensual,valor_primer_anio,responsable_id,creado_en,etapa_desde,tipo")
+        .select("etapa,valor_mensual,valor_primer_anio,responsable_id,creado_en,etapa_desde,tipo,entidad_id,inicio_servicio")
         .limit(5000),
     [],
   );
@@ -90,6 +99,10 @@ export default function PlanVentas() {
   const historico: Historico = useMemo(
     () => medirHistorico((ops.data as OportunidadHistorica[] | null) ?? [], hoy()),
     [ops.data],
+  );
+  const cartera: Cartera = useMemo(
+    () => medirCartera((ops.data as OportunidadHistorica[] | null) ?? [], anio),
+    [ops.data, anio],
   );
 
   // Al cargar o cambiar de año, abrir el oficial o el primero.
@@ -110,6 +123,7 @@ export default function PlanVentas() {
             anio,
             supuestos: limpiarSupuestos(borrador.supuestos),
             vendedores: borrador.vendedores.map((v, i) => limpiarVendedor(v, anio, i)),
+            vencimientos: limpiarVencimientos(borrador.supuestos.vencimientos),
           }
         : null,
     [borrador, anio],
@@ -137,17 +151,36 @@ export default function PlanVentas() {
     const cuota = historico.ganadas_mes_vendedor ? Math.max(0.5, Math.round(historico.ganadas_mes_vendedor * 2) / 2) : 1;
     return perfiles
       .filter((p) => p.activo && p.rol !== "admin")
-      .map((p, i) => ({ ...vendedorNuevo(i + 1, `${anio - 1}-01-01`, p.id, p.nombre || p.correo), entidades_mes: cuota }));
+      .map((p, i) => ({
+        ...vendedorNuevo(i + 1, `${anio - 1}-01-01`, p.id, p.nombre || p.correo),
+        entidades_mes: cuota,
+        cartera_mrr: Math.round(cartera.por_responsable[p.id] ?? 0),
+      }));
   };
 
-  const supuestosHistoricos = (): SupuestosPlan => ({
+  const supuestosHistoricos = (): Escenario["supuestos"] => ({
     ...SUPUESTOS_BASE,
+    renovacion: Math.round(historico.renovacion ?? SUPUESTOS_BASE.renovacion),
+    ampliacion_mensual: Math.round((historico.ampliacion_mensual ?? SUPUESTOS_BASE.ampliacion_mensual) * 10) / 10,
+    vencimientos: cartera.vencimientos.some((x) => x > 0) ? cartera.vencimientos.map(Math.round) : null,
     ticket_mensual: Math.round(historico.ticket_mensual ?? SUPUESTOS_BASE.ticket_mensual),
     ticket_implementacion: Math.round(historico.ticket_implementacion ?? SUPUESTOS_BASE.ticket_implementacion),
     conversion: Math.round(historico.conversion ?? SUPUESTOS_BASE.conversion),
     ciclo_meses: Math.round(historico.ciclo_meses ?? SUPUESTOS_BASE.ciclo_meses),
-    mrr_inicial: Math.round(historico.mrr_actual),
+    mrr_inicial: Math.round(cartera.mrr),
   });
+
+  /** Trae la cartera de hoy: valor por vendedor, total y meses de renovación. */
+  const cargarCartera = () =>
+    editar((b) => ({
+      ...b,
+      supuestos: {
+        ...b.supuestos,
+        mrr_inicial: Math.round(cartera.mrr),
+        vencimientos: cartera.vencimientos.some((x) => x > 0) ? cartera.vencimientos.map(Math.round) : null,
+      },
+      vendedores: b.vendedores.map((v) => (v.perfil_id ? { ...v, cartera_mrr: Math.round(cartera.por_responsable[v.perfil_id] ?? 0) } : v)),
+    }));
 
   const crear = async (copiar: boolean) => {
     const n = (nuevoNombre ?? "").trim();
@@ -176,7 +209,7 @@ export default function PlanVentas() {
       .update({
         nombre: borrador.nombre,
         descripcion: borrador.descripcion,
-        supuestos: plan.supuestos,
+        supuestos: { ...plan.supuestos, vencimientos: plan.vencimientos ?? null },
         vendedores: plan.vendedores,
       })
       .eq("id", borrador.id);
@@ -354,6 +387,14 @@ export default function PlanVentas() {
         <HistoricoPanel h={historico} cargando={ops.loading && !ops.data} error={ops.error} />
       ) : pestana === "comparar" ? (
         <Comparar anio={anio} lista={lista} borrador={borrador} />
+      ) : pestana === "kpis" ? (
+        <KpisMes
+          anio={anio}
+          escenario={oficial ?? borrador}
+          ops={(ops.data as OportunidadHistorica[] | null) ?? []}
+          cargando={ops.loading && !ops.data}
+          nombre={nombre}
+        />
       ) : !borrador || !plan || !resultado ? (
         <Panel titulo={`Plan ${anio}`} color="teal">
           <p className="empty">
@@ -370,6 +411,8 @@ export default function PlanVentas() {
           perfiles={perfiles.filter((p) => p.activo)}
           editar={editar}
           supuestosHistoricos={supuestosHistoricos}
+          cartera={cartera}
+          cargarCartera={cargarCartera}
         />
       ) : (
         <Proyeccion plan={plan} r={resultado} nombre={nombre} />
@@ -404,6 +447,11 @@ function Kpis({ r }: { r: ResultadoPlan }) {
         <b className="money">{copCorto(t.costo_equipo + t.comisiones)}</b>
         <small>Equipo {copCorto(t.costo_equipo)} · comisiones {copCorto(t.comisiones)}</small>
       </div>
+      <div className="kpi" style={{ borderTopColor: "var(--navy)" }}>
+        <span>Cartera instalada</span>
+        <b className="money">{copCorto(t.mrr_inicial)}</b>
+        <small>En el año: renovar {copCorto(t.por_renovar)}, ampliar {copCorto(t.ampliacion)}, bajas {copCorto(t.bajas)} (valor mensual)</small>
+      </div>
       <div className="kpi" style={{ borderTopColor: "var(--m-inv)" }}>
         <span>Oportunidades por abrir</span>
         <b>{Math.ceil(t.oportunidades_abrir).toLocaleString("es-CO")}</b>
@@ -421,6 +469,8 @@ function Equipo({
   perfiles,
   editar,
   supuestosHistoricos,
+  cartera,
+  cargarCartera,
 }: {
   anio: number;
   plan: Plan;
@@ -428,7 +478,9 @@ function Equipo({
   historico: Historico;
   perfiles: { id: string; nombre: string; correo: string; rol: string }[];
   editar: (f: (b: Escenario) => Escenario) => void;
-  supuestosHistoricos: () => SupuestosPlan;
+  supuestosHistoricos: () => Escenario["supuestos"];
+  cartera: Cartera;
+  cargarCartera: () => void;
 }) {
   const [cuantos, setCuantos] = useState(1);
   const [desdeNuevos, setDesdeNuevos] = useState(`${anio}-03-01`);
@@ -486,8 +538,16 @@ function Equipo({
       >
         <p className="note" style={{ marginTop: 0 }}>
           Cada vendedor tiene su cuota a plena capacidad. Quien entra nuevo pasa unos meses sin cerrar (el ciclo de
-          venta) y luego sube poco a poco hasta su cuota. Vincule cada puesto a su usuario para que reciba sus metas.
+          venta) y luego sube poco a poco hasta su cuota. La cartera es el valor mensual de los clientes instalados que
+          atiende: de ahí salen sus metas de renovación y ampliación. Vincule cada puesto a su usuario para que reciba sus metas.
         </p>
+        <div className="actions" style={{ marginBottom: 8 }}>
+          <button type="button" className="btn small" onClick={cargarCartera}>Cargar la cartera actual</button>
+          <span className="note">
+            Hoy: {cartera.clientes} clientes instalados, {cop(cartera.mrr)} al mes.
+            {resultado.totales.cartera_sin_asignar > 0 && <> Sin vendedor en este plan: <b>{cop(resultado.totales.cartera_sin_asignar)}</b> al mes.</>}
+          </span>
+        </div>
         <div className="tabla-scroll">
           <table className="tabla-pronostico tabla-equipo">
             <thead>
@@ -496,10 +556,11 @@ function Equipo({
                 <th>Usuario del CRM</th>
                 <th>Entra</th>
                 <th>Sale</th>
-                <th title="Entidades nuevas al mes cuando ya está a plena capacidad">Cuota al mes</th>
-                <th title="Meses desde que entra sin cerrar ventas">Meses sin cierre</th>
-                <th title="Meses que tarda en llegar a su cuota completa">Meses de rampa</th>
+                <th title="Entidades nuevas al mes cuando ya está a plena capacidad">Cuota/mes</th>
+                <th title="Meses desde que entra sin cerrar ventas">Sin cierre</th>
+                <th title="Meses que tarda en llegar a su cuota completa">Rampa</th>
                 <th title="Valor mensual promedio propio; vacío = el promedio del plan">Valor mensual</th>
+                <th title="Valor mensual de los clientes instalados que atiende al empezar el año">Cartera</th>
                 <th>En el año</th>
                 <th />
               </tr>
@@ -556,9 +617,13 @@ function Equipo({
                     <td>
                       <NumeroInput tipo="pesos" value={v.ticket_mensual ?? null} onChange={(n) => setV(i, { ticket_mensual: n || null })} aria-label="Valor mensual propio" />
                     </td>
+                    <td>
+                      <NumeroInput tipo="pesos" value={v.cartera_mrr ?? 0} onChange={(n) => setV(i, { cartera_mrr: n ?? 0 })} aria-label={`Cartera de ${v.nombre}`} />
+                    </td>
                     <td className="plan-anio">
                       <b>{rv.meta_entidades} entidades</b>
                       <div className="note">{copCorto(rv.mrr_nuevo)}/mes nuevo</div>
+                      {rv.por_renovar > 0 && <div className="note">Renovar {copCorto(rv.por_renovar)}</div>}
                       <Curva v={v} anio={anio} />
                     </td>
                     <td>
@@ -586,18 +651,45 @@ function Equipo({
         color="adm"
         accion={<button type="button" onClick={() => editar((b) => ({ ...b, supuestos: supuestosHistoricos() }))}>Usar el histórico</button>}
       >
+        <h4 className="plan-grupo">Ventas nuevas</h4>
         <div className="plan-supuestos">
           {campo("ticket_mensual", "Valor mensual promedio por entidad", "pesos", "Lo que paga al mes un cliente nuevo", historico.ticket_mensual ? cop(historico.ticket_mensual) : null)}
           {campo("ticket_implementacion", "Implementación promedio", "pesos", "Se cobra una vez", historico.ticket_implementacion ? cop(historico.ticket_implementacion) : null)}
           {campo("conversion", "Conversión (%)", "porcentaje", "De cada 100 oportunidades cerradas, cuántas se ganan", historico.conversion !== null ? `${Math.round(historico.conversion)} %` : null)}
           {campo("ciclo_meses", "Ciclo de venta (meses)", "entero", "Desde que se abre la oportunidad hasta que se gana", historico.ciclo_meses !== null ? `${entero(historico.ciclo_meses)} meses` : null)}
-          {campo("retiro_mensual", "Retiro mensual (%)", "porcentaje", "Parte del valor recurrente que se pierde cada mes por clientes que se van")}
-          {campo("mrr_inicial", "Valor mensual al empezar el año", "pesos", "Clientes activos el 1 de enero", historico.mrr_actual ? cop(historico.mrr_actual) : null)}
+        </div>
+        <h4 className="plan-grupo">Clientes instalados</h4>
+        <div className="plan-supuestos">
+          {campo("mrr_inicial", "Valor mensual de la cartera al empezar el año", "pesos", "Clientes instalados el 1 de enero", cartera.mrr ? cop(cartera.mrr) : null)}
+          {campo("renovacion", "Renovación (%)", "porcentaje", "De cada 100 pesos que llegan a su renovación, cuántos renuevan; el resto son bajas", historico.renovacion !== null ? `${Math.round(historico.renovacion)} %` : null)}
+          {campo("ampliacion_mensual", "Ampliación mensual (%)", "porcentaje", "Módulos y venta cruzada que se le venden a la cartera cada mes, sobre su valor", historico.ampliacion_mensual !== null ? `${entero(historico.ampliacion_mensual)} %` : null)}
+          <div className="plan-supuesto">
+            <span>Renovaciones por mes</span>
+            <Vencimientos v={limpiarVencimientos(plan.vencimientos)} anio={anio} />
+            <small>{plan.vencimientos ? "Según la fecha de renovación de cada cliente" : "Sin fechas: se reparte parejo en el año"}</small>
+          </div>
+        </div>
+        <h4 className="plan-grupo">Costos</h4>
+        <div className="plan-supuestos">
           {campo("costo_vendedor", "Costo mensual por vendedor", "pesos", "Sueldo, prestaciones y viáticos")}
-          {campo("comision", "Comisión (%)", "porcentaje", "Sobre el valor del primer año (implementación + 12 meses)")}
+          {campo("comision", "Comisión nuevas y ampliaciones (%)", "porcentaje", "Sobre el valor del primer año (implementación + 12 meses)")}
+          {campo("comision_renovacion", "Comisión renovación (%)", "porcentaje", "Sobre el valor del año renovado")}
         </div>
       </Panel>
     </>
+  );
+}
+
+/** Barras con la proporción de la cartera que renueva en cada mes. */
+function Vencimientos({ v, anio }: { v: number[] | null; anio: number }) {
+  const xs = v ?? Array(12).fill(1);
+  const max = Math.max(...xs, 1);
+  return (
+    <div className="curva vencimientos" aria-hidden="true">
+      {xs.map((x, i) => (
+        <i key={i} title={`${nombreMes(sumarMeses(`${anio}-01-01`, i))}: ${v ? cop(x) : "parejo"}`} style={{ height: `${Math.max(2, (x / max) * 28)}px` }} />
+      ))}
+    </div>
   );
 }
 
@@ -630,7 +722,9 @@ function Proyeccion({ plan, r, nombre }: { plan: Plan; r: ResultadoPlan; nombre:
                 <th>Vendedores</th>
                 <th>Entidades nuevas</th>
                 <th>Valor mensual nuevo</th>
-                <th>Retiros</th>
+                <th title="Valor mensual de la cartera que llega a su renovación">Por renovar</th>
+                <th>Bajas</th>
+                <th title="Módulos y venta cruzada a la cartera">Ampliaciones</th>
                 <th>Valor mensual al cierre</th>
                 <th>Facturación</th>
                 <th>Costo comercial</th>
@@ -644,7 +738,9 @@ function Proyeccion({ plan, r, nombre }: { plan: Plan; r: ResultadoPlan; nombre:
                   <td>{m.vendedores_activos}</td>
                   <td>{entero(m.entidades)}</td>
                   <td className="money">{cop(m.mrr_nuevo)}</td>
+                  <td className="money">{cop(m.por_renovar)}</td>
                   <td className="money">{m.mrr_perdido ? "−" + cop(m.mrr_perdido) : "—"}</td>
+                  <td className="money">{cop(m.ampliacion)}</td>
                   <td className="money"><b>{cop(m.mrr)}</b></td>
                   <td className="money">{cop(m.ingreso)}</td>
                   <td className="money">{cop(m.costo_equipo + m.comisiones)}</td>
@@ -658,7 +754,9 @@ function Proyeccion({ plan, r, nombre }: { plan: Plan; r: ResultadoPlan; nombre:
                 <td>{r.totales.vendedores_fin} al cierre</td>
                 <td>{entero(r.totales.entidades)}</td>
                 <td className="money">{cop(r.totales.mrr_nuevo)}</td>
-                <td className="money">−{cop(r.meses.reduce((a, m) => a + m.mrr_perdido, 0))}</td>
+                <td className="money">{cop(r.totales.por_renovar)}</td>
+                <td className="money">−{cop(r.totales.bajas)}</td>
+                <td className="money">{cop(r.totales.ampliacion)}</td>
                 <td className="money">{cop(r.totales.mrr_final)}</td>
                 <td className="money">{cop(r.totales.ingresos)}</td>
                 <td className="money">{cop(r.totales.costo_equipo + r.totales.comisiones)}</td>
@@ -668,10 +766,11 @@ function Proyeccion({ plan, r, nombre }: { plan: Plan; r: ResultadoPlan; nombre:
           </table>
         </div>
       </Panel>
-      <Panel titulo="Metas por vendedor (entidades nuevas al mes)" color="fact">
+      <Panel titulo="Metas por vendedor (entidades nuevas al mes y cartera del año)" color="fact">
         <p className="note" style={{ marginTop: 0 }}>
           Estas son las metas que pasan al Pronóstico al hacer oficial el escenario: entidades enteras y su valor
-          mensual. El retorno es el valor del primer año que trae cada vendedor por cada peso que cuesta.
+          mensual, más lo que debe renovar y ampliar de su cartera cada mes. El retorno es el valor del año que trae
+          cada vendedor (ventas nuevas, renovaciones y ampliaciones) por cada peso que cuesta.
         </p>
         <div className="tabla-scroll">
           <table className="tabla-pronostico compacta">
@@ -680,6 +779,8 @@ function Proyeccion({ plan, r, nombre }: { plan: Plan; r: ResultadoPlan; nombre:
                 <th>Vendedor</th>
                 {r.meses.map((m) => <th key={m.mes} className="cap">{mesCorto(m.mes)}</th>)}
                 <th>Año</th>
+                <th>Renovar</th>
+                <th>Ampliar</th>
                 <th>Valor 1er año</th>
                 <th>Costo</th>
                 <th>Retorno</th>
@@ -699,12 +800,27 @@ function Proyeccion({ plan, r, nombre }: { plan: Plan; r: ResultadoPlan; nombre:
                       return <td key={m.mes} className={f.activo ? "" : "note"}>{f.activo ? f.meta_entidades : "·"}</td>;
                     })}
                     <td><b>{rv.meta_entidades}</b></td>
+                    <td className="money">{rv.por_renovar ? copCorto(rv.por_renovar) : "—"}</td>
+                    <td className="money">{rv.ampliacion ? copCorto(rv.ampliacion) : "—"}</td>
                     <td className="money">{copCorto(rv.valor_primer_anio)}</td>
                     <td className="money">{copCorto(rv.costo)}</td>
                     <td className={rv.retorno !== null && rv.retorno < 1 ? "atrasada" : ""}>{rv.retorno === null ? "—" : `${entero(rv.retorno)}×`}</td>
                   </tr>
                 );
               })}
+              {r.totales.cartera_sin_asignar > 0 && (
+                <tr>
+                  <td>
+                    <b>Cartera sin vendedor</b>
+                    <div className="note atrasada">Asígnela en «Equipo y supuestos»</div>
+                  </td>
+                  {r.meses.map((m) => <td key={m.mes} className="note">·</td>)}
+                  <td>—</td>
+                  <td className="money">{copCorto(r.meses.reduce((a, m) => a + m.por_vendedor[SIN_ASIGNAR].por_renovar, 0))}</td>
+                  <td className="money">{copCorto(r.meses.reduce((a, m) => a + m.por_vendedor[SIN_ASIGNAR].ampliacion, 0))}</td>
+                  <td colSpan={3} />
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -733,6 +849,9 @@ function Comparar({ anio, lista, borrador }: { anio: number; lista: Escenario[];
     { titulo: "Entidades nuevas", valor: (r) => entero(r.totales.entidades) },
     { titulo: "Valor mensual a diciembre", valor: (r) => cop(r.totales.mrr_final) },
     { titulo: "Recurrente anual al cierre", valor: (r) => cop(r.totales.arr_final) },
+    { titulo: "Renovaciones (valor mensual)", valor: (r) => cop(r.totales.renovado) },
+    { titulo: "Bajas (valor mensual)", valor: (r) => cop(r.totales.bajas) },
+    { titulo: "Ampliaciones (valor mensual)", valor: (r) => cop(r.totales.ampliacion) },
     { titulo: "Facturación del año", valor: (r) => cop(r.totales.ingresos) },
     { titulo: "Costo comercial", valor: (r) => cop(r.totales.costo_equipo + r.totales.comisiones) },
     { titulo: "Facturación menos costo comercial", valor: (r) => cop(r.totales.ingresos - r.totales.costo_equipo - r.totales.comisiones) },
@@ -902,5 +1021,174 @@ function HistoricoPanel({ h, cargando, error }: { h: Historico; cargando: boolea
         plan se ajusta solo. Vea también el <Link to="/pronostico">Pronóstico</Link> y los <Link to="/informes">Informes</Link>.
       </p>
     </Panel>
+  );
+}
+
+const SEMAFORO: Record<Semaforo, string> = { bien: "Cumple", cerca: "Cerca", bajo: "Bajo", sin_dato: "Sin dato" };
+
+function Celda({ real, plan, fmt, menosEsMejor }: { real: number | null; plan: number; fmt: (n: number) => string; menosEsMejor?: boolean }) {
+  const c = cumplimiento(real, plan, menosEsMejor);
+  return (
+    <td className={"kpi-celda sem-" + c.estado} title={`Plan ${fmt(plan)} · ${SEMAFORO[c.estado]}`}>
+      <b>{real === null ? "—" : fmt(real)}</b>
+      <small>
+        <i className="punto" aria-hidden="true" /> {c.pct === null ? SEMAFORO[c.estado] : `${Math.round(c.pct)} %`} de {fmt(plan)}
+      </small>
+    </td>
+  );
+}
+
+/** KPIs del mes: lo real frente al plan oficial, mes a mes, para revisarlos y mejorarlos. */
+function KpisMes({
+  anio,
+  escenario,
+  ops,
+  cargando,
+  nombre,
+}: {
+  anio: number;
+  escenario: Escenario | null;
+  ops: OportunidadHistorica[];
+  cargando: boolean;
+  nombre: (id: string | null) => string;
+}) {
+  const mesHoy = hoy().slice(0, 8) + "01";
+  const ultimo = mesHoy < `${anio}-12-01` ? mesHoy : `${anio}-12-01`;
+  const [mesSel, setMesSel] = useState<string>(ultimo);
+  const plan: Plan | null = escenario
+    ? {
+        anio,
+        supuestos: limpiarSupuestos(escenario.supuestos),
+        vendedores: escenario.vendedores.map((v, i) => limpiarVendedor(v, anio, i)),
+        vencimientos: limpiarVencimientos(escenario.supuestos.vencimientos),
+      }
+    : null;
+  const r = plan ? proyectar(plan) : null;
+  const real: RealMes[] = useMemo(() => medirReal(ops, anio, ultimo), [ops, anio, ultimo]);
+  if (cargando) return <Cargando />;
+  if (!plan || !r)
+    return (
+      <Panel titulo="KPIs: plan frente a real" color="teal">
+        <p className="empty">Cree un escenario y hágalo oficial para comparar cada mes lo real con lo planeado.</p>
+      </Panel>
+    );
+  if (!real.length)
+    return (
+      <Panel titulo={`KPIs de ${anio}: plan frente a real`} color="teal">
+        <p className="empty">
+          {anio} todavía no empieza. Desde enero, aquí se ve cada mes lo real frente al plan «{escenario!.nombre}»: entidades
+          nuevas, valor mensual, conversión, valor promedio, ciclo de venta, oportunidades abiertas, renovaciones, bajas,
+          ampliaciones y el cumplimiento de cada vendedor. Para ver el año en curso, cambie el año arriba.
+        </p>
+      </Panel>
+    );
+  const s = plan.supuestos;
+  const pesos = (n: number) => copCorto(n);
+  const num = (n: number) => entero(n);
+  const pct = (n: number) => `${Math.round(n)} %`;
+  const mesesTxt = (n: number) => `${entero(n)} m`;
+  const filas: { titulo: string; ayuda: string; real: (x: RealMes) => number | null; plan: (i: number) => number; fmt: (n: number) => string; menos?: boolean; acumula?: boolean }[] = [
+    { titulo: "Entidades nuevas", ayuda: "Oportunidades nuevas ganadas en el mes", real: (x) => x.entidades, plan: (i) => r.meses[i].entidades, fmt: num, acumula: true },
+    { titulo: "Valor mensual nuevo", ayuda: "Suma del valor mensual de las nuevas ganadas", real: (x) => x.mrr_nuevo, plan: (i) => r.meses[i].mrr_nuevo, fmt: pesos, acumula: true },
+    { titulo: "Valor mensual de la cartera", ayuda: "Valor mensual de todos los clientes instalados al cierre del mes", real: (x) => x.mrr, plan: (i) => r.meses[i].mrr, fmt: pesos },
+    { titulo: "Oportunidades abiertas", ayuda: "Oportunidades nuevas creadas en el mes frente a las que pide el plan", real: (x) => x.abiertas, plan: (i) => r.meses[i].oportunidades_abrir, fmt: (n) => String(Math.round(n)), acumula: true },
+    { titulo: "Conversión", ayuda: "Nuevas ganadas sobre nuevas cerradas en el mes", real: (x) => x.conversion, plan: () => s.conversion, fmt: pct },
+    { titulo: "Valor mensual promedio", ayuda: "Valor mensual promedio de las nuevas ganadas", real: (x) => x.ticket, plan: () => s.ticket_mensual, fmt: pesos },
+    { titulo: "Ciclo de venta", ayuda: "Meses desde que se abrió hasta que se ganó (menos es mejor)", real: (x) => x.ciclo, plan: () => s.ciclo_meses, fmt: mesesTxt, menos: true },
+    { titulo: "Renovaciones", ayuda: "Valor mensual de renovaciones ganadas", real: (x) => x.renovado, plan: (i) => r.meses[i].renovado, fmt: pesos, acumula: true },
+    { titulo: "Bajas", ayuda: "Valor mensual de renovaciones perdidas (menos es mejor)", real: (x) => x.bajas, plan: (i) => r.meses[i].mrr_perdido, fmt: pesos, menos: true, acumula: true },
+    { titulo: "Ampliaciones", ayuda: "Valor mensual de ampliaciones y venta cruzada ganadas", real: (x) => x.ampliacion, plan: (i) => r.meses[i].ampliacion, fmt: pesos, acumula: true },
+  ];
+  const iSel = real.findIndex((x) => x.mes === mesSel);
+  const sel = real[iSel >= 0 ? iSel : real.length - 1];
+  const idx = iSel >= 0 ? iSel : real.length - 1;
+  const vendedores = plan.vendedores.filter((v) => v.perfil_id);
+  return (
+    <>
+      <Panel titulo={`KPIs de ${anio}: real frente al plan «${escenario!.nombre}»`} color="teal">
+        <p className="note" style={{ marginTop: 0 }}>
+          Cada celda muestra lo real y qué porcentaje es del plan:{" "}
+          <span className="sem-bien"><i className="punto" /> cumple</span>,{" "}
+          <span className="sem-cerca"><i className="punto" /> cerca (80 % o más)</span>,{" "}
+          <span className="sem-bajo"><i className="punto" /> bajo</span>. En ciclo de venta y bajas, menos es mejor.
+          {!escenario!.oficial && " Este escenario aún no es el oficial."}
+        </p>
+        <div className="tabla-scroll">
+          <table className="tabla-pronostico tabla-kpis">
+            <thead>
+              <tr>
+                <th>KPI</th>
+                {real.map((x) => <th key={x.mes} className="cap">{mesCorto(x.mes)}</th>)}
+                <th>Año a la fecha</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map((f) => {
+                const sumaReal = real.reduce((a, x) => a + (f.real(x) ?? 0), 0);
+                const sumaPlan = real.reduce((a, _, i) => a + f.plan(i), 0);
+                const ultimoReal = f.real(real[real.length - 1]);
+                const conDatos = real.map((x) => f.real(x)).filter((v): v is number => v !== null);
+                return (
+                  <tr key={f.titulo}>
+                    <td title={f.ayuda}><b>{f.titulo}</b><div className="note">{f.ayuda}</div></td>
+                    {real.map((x, i) => <Celda key={x.mes} real={f.real(x)} plan={f.plan(i)} fmt={f.fmt} menosEsMejor={f.menos} />)}
+                    {f.acumula ? (
+                      <Celda real={sumaReal} plan={sumaPlan} fmt={f.fmt} menosEsMejor={f.menos} />
+                    ) : f.titulo === "Valor mensual de la cartera" ? (
+                      <Celda real={ultimoReal} plan={f.plan(real.length - 1)} fmt={f.fmt} />
+                    ) : (
+                      <Celda real={conDatos.length ? conDatos.reduce((a, b) => a + b, 0) / conDatos.length : null} plan={f.plan(0)} fmt={f.fmt} menosEsMejor={f.menos} />
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+
+      <Panel
+        titulo={`Cumplimiento por vendedor · ${nombreMes(sel.mes)}`}
+        color="adm"
+        accion={
+          <select value={sel.mes} aria-label="Mes" onChange={(e) => setMesSel(e.target.value)}>
+            {real.map((x) => <option key={x.mes} value={x.mes}>{nombreMes(x.mes)}</option>)}
+          </select>
+        }
+      >
+        <div className="tabla-scroll">
+          <table className="tabla-pronostico">
+            <thead>
+              <tr>
+                <th>Vendedor</th>
+                <th>Entidades nuevas</th>
+                <th>Valor mensual nuevo</th>
+                <th>Renovaciones</th>
+                <th>Ampliaciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {vendedores.map((v) => {
+                const f = r.meses[idx].por_vendedor[v.id];
+                const x = sel.por_responsable[v.perfil_id!] ?? { entidades: 0, mrr_nuevo: 0, renovado: 0, ampliacion: 0 };
+                return (
+                  <tr key={v.id}>
+                    <td><b>{nombre(v.perfil_id)}</b></td>
+                    <Celda real={x.entidades} plan={f.meta_entidades} fmt={num} />
+                    <Celda real={x.mrr_nuevo} plan={f.meta_entidades * (v.ticket_mensual ?? s.ticket_mensual)} fmt={pesos} />
+                    <Celda real={x.renovado} plan={f.por_renovar} fmt={pesos} />
+                    <Celda real={x.ampliacion} plan={f.ampliacion} fmt={pesos} />
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="note">
+          Las metas por vendedor son las del plan; los puestos por contratar aparecen cuando se vinculan a su usuario. En
+          el <Link to="/pronostico">Pronóstico</Link> se sigue el mes en curso con lo comprometido y el embudo.
+        </p>
+      </Panel>
+    </>
   );
 }
