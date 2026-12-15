@@ -3,7 +3,7 @@ import type { Rol } from "./types";
 export type Permiso =
   | "embudo" | "entidades" | "visitas" | "propuestas" | "tareas" | "pronostico" | "informes" | "comisiones" | "configuracion"
   | "ver_todo" | "gerencia" | "reasignar" | "eliminar" | "importar" | "exportar" | "asistente"
-  | "whatsapp";
+  | "whatsapp" | "terceros" | "contabilidad";
 
 /** Descripción corta de cada rol. */
 export const ROLES_AYUDA: Record<Rol, string> = {
@@ -30,6 +30,13 @@ export const CATALOGO: { grupo: string; items: { id: Permiso; titulo: string; ay
       { id: "whatsapp", titulo: "WhatsApp", ayuda: "Conversar con los clientes y enviarles plantillas aprobadas. Sin «Ver todo el equipo», solo sus conversaciones." },
       { id: "comisiones", titulo: "Comisiones", ayuda: "Ver la liquidación de todo el equipo, marcar el pago del cliente y cerrar liquidaciones." },
       { id: "configuracion", titulo: "Configuración del negocio", ayuda: "Reglas, guía por etapa, plantillas, avisos y comisiones. «Mi perfil» siempre se ve." },
+    ],
+  },
+  {
+    grupo: "ERP",
+    items: [
+      { id: "terceros", titulo: "Terceros", ayuda: "Clientes, proveedores y empleados del ERP, con sus datos para facturar. Los clientes vienen del CRM." },
+      { id: "contabilidad", titulo: "Contabilidad", ayuda: "Plan de cuentas (y más adelante comprobantes y estados financieros). También deja ver los terceros." },
     ],
   },
   {
