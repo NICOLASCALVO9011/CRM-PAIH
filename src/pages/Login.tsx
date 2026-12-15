@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { supabase, errorText } from "../lib/supabase";
+import { useNombreSistema } from "../lib/nombreSistema";
 
 export default function Login() {
+  const nombreSistema = useNombreSistema();
   const [correo, setCorreo] = useState("");
   const [clave, setClave] = useState("");
   const [modo, setModo] = useState<"clave" | "enlace">("clave");
@@ -34,7 +36,7 @@ export default function Login() {
         <div className="marca">
           <img src="/icono-paih.webp" alt="" width={44} height={50} />
           <span>
-            <b>PAIH · CRM</b>
+            <b>{nombreSistema}</b>
             <small>Equipo comercial</small>
           </span>
         </div>
