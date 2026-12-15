@@ -2,8 +2,12 @@ import { useEffect, useState } from "react";
 import migraciones from "virtual:migraciones";
 import { supabase, errorText } from "../lib/supabase";
 import { useQuery } from "../lib/useQuery";
-import { aplicarNombreSistema, NOMBRE_POR_DEFECTO } from "../lib/nombreSistema";
+import { aplicarNombreSistema, NOMBRE_POR_DEFECTO, useNombreSistema } from "../lib/nombreSistema";
 import { ErrorBox, Panel } from "./ui";
+import { useConfirmar } from "./Confirmar";
+import {
+  aplicarMarca, borrarLogo, COLORES_PAIH, HEX, MARCA_VACIA, MAX_LOGO, revisarColores, subirLogo, TIPOS_LOGO, urlLogo, useMarca, type Marca,
+} from "../lib/marca";
 
 const NOMBRE_VALIDO = /^[^<>"\r\n]{2,60}$/;
 
@@ -53,6 +57,226 @@ function NombreSistema() {
         {actual !== NOMBRE_POR_DEFECTO && (
           <button type="button" onClick={() => setNombre(NOMBRE_POR_DEFECTO)}>Volver a «{NOMBRE_POR_DEFECTO}»</button>
         )}
+      </div>
+    </Panel>
+  );
+}
+
+type ClaveColor = "principal" | "acento" | "fondo";
+const CAMPOS: { clave: ClaveColor; titulo: string; ayuda: string }[] = [
+  { clave: "principal", titulo: "Color principal", ayuda: "Menú, encabezados de paneles y títulos" },
+  { clave: "acento", titulo: "Color de botones", ayuda: "Botones principales y pestaña activa" },
+  { clave: "fondo", titulo: "Color de fondo", ayuda: "Fondo de todas las pantallas" },
+];
+
+/** Colores del sistema: solo el administrador. Revisa el contraste antes de guardar (la base lo vuelve a revisar). */
+function Colores() {
+  const marca = useMarca();
+  const nombre = useNombreSistema();
+  const q = useQuery(() => supabase.rpc("marca_sistema"), []);
+  const actual = q.data as Partial<Marca> | null;
+  const [c, setC] = useState<Record<ClaveColor, string>>({ ...COLORES_PAIH });
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (actual) {
+      setC({
+        principal: actual.principal ?? COLORES_PAIH.principal,
+        acento: actual.acento ?? COLORES_PAIH.acento,
+        fondo: actual.fondo ?? COLORES_PAIH.fondo,
+      });
+    }
+  }, [actual]);
+  if (q.error) {
+    return (
+      <Panel titulo="Colores del sistema" color="adm">
+        <p className="note">Para cambiar los colores, primero se debe aplicar en la base la actualización 20270318000000_marca_sistema (vea «Actualizaciones de la base» aquí al lado).</p>
+      </Panel>
+    );
+  }
+  const validos = CAMPOS.every((f) => HEX.test(c[f.clave]));
+  const revision = validos ? revisarColores(c.principal, c.acento, c.fondo) : [];
+  const legible = validos && revision.every((r) => r.ok);
+  const guardados = {
+    principal: actual?.principal ?? COLORES_PAIH.principal,
+    acento: actual?.acento ?? COLORES_PAIH.acento,
+    fondo: actual?.fondo ?? COLORES_PAIH.fondo,
+  };
+  const sinCambios = CAMPOS.every((f) => c[f.clave] === guardados[f.clave]);
+  const poner = (clave: ClaveColor, valor: string) => {
+    setMsg("");
+    setC((x) => ({ ...x, [clave]: valor.trim().toLowerCase() }));
+  };
+  const guardar = async () => {
+    setMsg("");
+    setError("");
+    if (!validos) return setError("Escriba cada color como #RRGGBB, por ejemplo #1b3358.");
+    if (!legible) return setError("Con estos colores algunas letras no se leerían bien. Ajuste los que salen en rojo.");
+    // Si es igual al color PAIH se guarda vacío: así sigue los colores PAIH por defecto.
+    const valor = (k: ClaveColor) => (c[k] === COLORES_PAIH[k] ? null : c[k]);
+    const datos = { color_principal: valor("principal"), color_acento: valor("acento"), color_fondo: valor("fondo") };
+    const { error } = await supabase.from("configuracion").update({ ...datos, actualizado_en: new Date().toISOString() }).eq("id", 1);
+    if (error) return setError(errorText(error));
+    aplicarMarca({ ...marca, principal: datos.color_principal, acento: datos.color_acento, fondo: datos.color_fondo });
+    setMsg("Guardado. Todos verán los colores nuevos la próxima vez que abran o recarguen el CRM.");
+    q.reload();
+  };
+  const logo = urlLogo(marca.logo);
+  return (
+    <Panel titulo="Colores del sistema" color="adm">
+      <div className="marca-colores">
+        {CAMPOS.map((f) => (
+          <label key={f.clave}>
+            {f.titulo}
+            <span className="color">
+              <input type="color" value={HEX.test(c[f.clave]) ? c[f.clave] : "#000000"} aria-label={`${f.titulo}: selector`} onChange={(e) => poner(f.clave, e.target.value)} />
+              <input value={c[f.clave]} maxLength={7} spellCheck={false} aria-label={`${f.titulo}: código`} onChange={(e) => poner(f.clave, e.target.value)} />
+            </span>
+            <small>{f.ayuda}</small>
+          </label>
+        ))}
+      </div>
+      {validos && (
+        <div className="marca-muestra" aria-label="Vista previa" style={{ background: c.fondo }}>
+          <div className="barra" style={{ background: c.principal }}>
+            {logo && <img src={logo} className="logo-propio" alt="" />}
+            {nombre}
+          </div>
+          <div className="cuerpo">
+            <h3 style={{ color: c.principal }}>Así se verán los títulos</h3>
+            <span className="boton" style={{ background: c.acento }}>Botón principal</span>
+            <small>Y así las notas en gris sobre el fondo.</small>
+          </div>
+        </div>
+      )}
+      {validos && (
+        <ul className="marca-revision" aria-label="Revisión de legibilidad">
+          {revision.map((r) => (
+            <li key={r.texto} className={r.ok ? "ok" : "mal"}>
+              <b>{r.ok ? "✓" : "✗"} {r.valor.toFixed(1)}:1</b>
+              <span>{r.texto} (mínimo {r.minimo}:1)</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="note">
+        Los colores son del sistema (lo que ve su equipo). Lo que ven los clientes, como propuestas y cotizador, sigue con los colores PAIH. Se
+        revisa el contraste para que todo se lea bien; solo el administrador los cambia y el cambio queda en Seguridad › Auditoría.
+      </p>
+      <ErrorBox error={error} />
+      {msg && <div className="okbox">{msg}</div>}
+      <div className="actions">
+        <button type="button" className="primary" disabled={!legible || sinCambios} onClick={guardar}>Guardar colores</button>
+        <button type="button" onClick={() => setC({ ...COLORES_PAIH })}>Volver a los colores PAIH</button>
+      </div>
+    </Panel>
+  );
+}
+
+/** Lee el ancho y alto de la imagen; falla si el navegador no la puede abrir (archivo dañado o que no es imagen). */
+function medir(archivo: File): Promise<{ ancho: number; alto: number }> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(archivo);
+    const img = new Image();
+    img.onload = () => {
+      resolve({ ancho: img.naturalWidth, alto: img.naturalHeight });
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => {
+      reject(new Error("No se pudo abrir la imagen. Revise que sea un PNG, JPG o WEBP válido."));
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  });
+}
+
+/** Logo de la empresa o entidad: solo el administrador. Se ve en el menú, en el ingreso y en la pestaña del navegador. */
+function Logo() {
+  const marca = useMarca();
+  const { confirmar } = useConfirmar();
+  const q = useQuery(() => supabase.rpc("marca_sistema"), []);
+  const actual = (q.data as Partial<Marca> | null)?.logo ?? null;
+  const [archivo, setArchivo] = useState<File | null>(null);
+  const [vista, setVista] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => () => { if (vista) URL.revokeObjectURL(vista); }, [vista]);
+  if (q.error) {
+    return (
+      <Panel titulo="Logo" color="adm">
+        <p className="note">Para subir el logo, primero se debe aplicar en la base la actualización 20270318000000_marca_sistema.</p>
+      </Panel>
+    );
+  }
+  const elegir = async (f: File | null) => {
+    setMsg("");
+    setError("");
+    setArchivo(null);
+    setVista("");
+    if (!f) return;
+    if (!TIPOS_LOGO[f.type]) return setError("Use una imagen PNG, JPG o WEBP (no SVG ni PDF).");
+    if (f.size > MAX_LOGO) return setError(`La imagen pesa ${Math.ceil(f.size / 1024)} KB; el máximo es 512 KB. Redúzcala e intente de nuevo.`);
+    try {
+      const { ancho, alto } = await medir(f);
+      if (ancho < 64 || alto < 32) return setError(`La imagen es muy pequeña (${ancho}×${alto} px). Use una de al menos 64×32 px.`);
+      if (ancho > 4000 || alto > 4000) return setError(`La imagen es muy grande (${ancho}×${alto} px). Use una de hasta 4000 px de lado.`);
+    } catch (e) {
+      return setError((e as Error).message);
+    }
+    setArchivo(f);
+    setVista(URL.createObjectURL(f));
+  };
+  const cambiar = async (ruta: string | null) => {
+    const { error } = await supabase.from("configuracion").update({ logo_ruta: ruta, actualizado_en: new Date().toISOString() }).eq("id", 1);
+    if (error) throw new Error(errorText(error));
+    if (actual) await borrarLogo(actual);
+    aplicarMarca({ ...MARCA_VACIA, ...marca, logo: ruta });
+    q.reload();
+  };
+  const guardar = async () => {
+    if (!archivo) return;
+    setOcupado(true);
+    setError("");
+    let ruta = "";
+    try {
+      ruta = await subirLogo(archivo);
+      await cambiar(ruta);
+      setArchivo(null);
+      setVista("");
+      setMsg("Logo guardado. Ya se ve en el menú, en la pantalla de ingreso y en la pestaña del navegador.");
+    } catch (e) {
+      if (ruta) await borrarLogo(ruta);
+      setError((e as Error).message);
+    }
+    setOcupado(false);
+  };
+  const quitar = async () => {
+    if (!(await confirmar({ titulo: "Quitar logo", mensaje: "¿Quitar el logo? El CRM vuelve a mostrar el logo PAIH.", textoAceptar: "Quitar logo", peligro: true }))) return;
+    setOcupado(true);
+    setError("");
+    try {
+      await cambiar(null);
+      setMsg("Logo quitado. Se muestra de nuevo el logo PAIH.");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setOcupado(false);
+  };
+  const mostrar = vista || urlLogo(actual);
+  return (
+    <Panel titulo="Logo" color="adm">
+      <div className="logo-vista">{mostrar ? <img src={mostrar} alt="Logo" /> : <img src="/icono-paih.webp" alt="Logo PAIH (por defecto)" />}</div>
+      <label>
+        {actual ? "Cambiar el logo" : "Subir el logo de la empresa o entidad"}
+        <input type="file" accept="image/png,image/jpeg,image/webp" disabled={ocupado} onChange={(e) => elegir(e.target.files?.[0] ?? null)} />
+      </label>
+      <p className="note">PNG, JPG o WEBP, hasta 512 KB. Mejor horizontal y con fondo transparente o blanco. Solo el administrador lo cambia y el cambio queda en Seguridad › Auditoría.</p>
+      <ErrorBox error={error} />
+      {msg && <div className="okbox">{msg}</div>}
+      <div className="actions">
+        <button type="button" className="primary" disabled={!archivo || ocupado} onClick={guardar}>{ocupado ? "Guardando…" : "Guardar logo"}</button>
+        {actual && <button type="button" className="danger" disabled={ocupado} onClick={quitar}>Quitar logo</button>}
       </div>
     </Panel>
   );
@@ -115,8 +339,14 @@ function Actualizaciones() {
 export function SistemaConfig() {
   return (
     <div className="grid2">
-      <div className="stack"><NombreSistema /></div>
-      <div className="stack"><Actualizaciones /></div>
+      <div className="stack">
+        <NombreSistema />
+        <Colores />
+      </div>
+      <div className="stack">
+        <Logo />
+        <Actualizaciones />
+      </div>
     </div>
   );
 }

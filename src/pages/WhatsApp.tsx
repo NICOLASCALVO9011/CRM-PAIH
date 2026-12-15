@@ -20,6 +20,7 @@ import {
   type PlantillaWhatsApp,
 } from "../lib/whatsapp";
 import type { Configuracion } from "../lib/types";
+import { useConfirmar } from "../components/Confirmar";
 
 type Pestana = "conversaciones" | "plantillas" | "avisos" | "conexion";
 
@@ -203,6 +204,7 @@ function Chat({ conv, perfiles, onCambio }: { conv: Conversacion; perfiles: { id
 const VACIA: Omit<PlantillaWhatsApp, "id"> = { nombre: "", titulo: "", idioma: "es", categoria: "utility", uso: "clientes", cuerpo: "", variables: [], activa: false };
 
 function Plantillas() {
+  const { confirmar } = useConfirmar();
   const { puedeAprobar } = useSession();
   const q = useQuery(() => supabase.from("whatsapp_plantillas").select("*").order("uso").order("titulo"), []);
   const [editar, setEditar] = useState<(Omit<PlantillaWhatsApp, "id"> & { id?: string }) | null>(null);
@@ -232,7 +234,7 @@ function Plantillas() {
     q.reload();
   };
   const borrar = async (p: PlantillaWhatsApp) => {
-    if (!window.confirm(`¿Borrar la plantilla «${p.titulo}» del CRM? (En Meta sigue existiendo.)`)) return;
+    if (!(await confirmar({ titulo: "Borrar plantilla", mensaje: `¿Borrar la plantilla «${p.titulo}» del CRM? En Meta sigue existiendo.`, textoAceptar: "Borrar", peligro: true }))) return;
     const { error } = await supabase.from("whatsapp_plantillas").delete().eq("id", p.id);
     if (error) setError(errorText(error));
     q.reload();
@@ -366,6 +368,7 @@ function AvisosEquipo() {
 // Conexión con Meta
 // ---------------------------------------------------------------------------
 function Conexion() {
+  const { confirmar } = useConfirmar();
   const { esAdmin } = useSession();
   const est = useQuery(() => supabase.rpc("estado_whatsapp"), []);
   const conf = useQuery(() => supabase.from("configuracion").select("*").eq("id", 1).single(), []);
@@ -399,7 +402,7 @@ function Conexion() {
     est.reload();
   };
   const verSecreto = async (nuevo: boolean) => {
-    if (nuevo && !window.confirm(`Si lo cambia, debe pegar el nuevo en ${zernio ? "Zernio" : "Meta"}. ¿Continuar?`)) return;
+    if (nuevo && !(await confirmar({ titulo: "Cambiar clave del webhook", mensaje: `Si lo cambia, debe pegar el nuevo en ${zernio ? "Zernio" : "Meta"}. ¿Continuar?`, textoAceptar: "Cambiar" }))) return;
     const { data, error } = await supabase.rpc(zernio ? "zernio_secreto_webhook" : "whatsapp_token_verificacion", { p_nuevo: nuevo });
     if (error) return setError(errorText(error));
     setVerificacion(String(data));

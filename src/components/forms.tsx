@@ -8,6 +8,7 @@ import type { CategoriaPronostico, Contacto, Entidad, Oportunidad, Tarea } from 
 import { baseNit, dvNit, nitCompleto } from "../lib/nit";
 import { DEPARTAMENTOS, buscarDepartamento, buscarMunicipio, municipioPorCodigo, municipiosDe, normalizar } from "../lib/divipola";
 import { correoValido, limpiar, telefonoNormalizado } from "../lib/validar";
+import { useConfirmar } from "./Confirmar";
 
 /** Municipio guardado de una entidad: por su código o, en entidades antiguas, por el nombre escrito. */
 function ubicacionInicial(e?: Entidad | null) {
@@ -279,6 +280,7 @@ export function ContactoForm({
   onCerrar: () => void;
   onGuardado: Guardado<Contacto>;
 }) {
+  const { confirmar } = useConfirmar();
   const base = {
     nombre: contacto?.nombre ?? "",
     cargo: contacto?.cargo ?? "",
@@ -315,7 +317,7 @@ export function ContactoForm({
     onGuardado(data as Contacto);
   };
   const borrar = async () => {
-    if (!contacto || !confirm(`¿Eliminar a ${contacto.nombre}?`)) return;
+    if (!contacto || !(await confirmar({ titulo: "Eliminar contacto", mensaje: `¿Eliminar a ${contacto.nombre}?`, textoAceptar: "Eliminar", peligro: true }))) return;
     const { error } = await supabase.from("contactos").delete().eq("id", contacto.id);
     if (error) return f.setError(errorText(error));
     onGuardado({ ...contacto, id: "" });
@@ -388,6 +390,7 @@ export function OportunidadForm({
   onCerrar: () => void;
   onGuardado: Guardado<Oportunidad>;
 }) {
+  const { avisar } = useConfirmar();
   const { session, puede, nombre } = useSession();
   const [entidades, setEntidades] = useState<Pick<Entidad, "id" | "nombre">[]>([]);
   const base = {
@@ -490,7 +493,7 @@ export function OportunidadForm({
       if (e2) {
         f.setOcupado(false);
         // La oportunidad ya quedó creada: se avisa y se abre igual para agendar desde allí.
-        alert("La oportunidad se creó, pero no pude agendar el primer paso: " + errorText(e2) + ". Agéndelo desde la oportunidad.");
+        await avisar("La oportunidad se creó, pero no pude agendar el primer paso: " + errorText(e2) + ". Agéndelo desde la oportunidad.", "Primer paso sin agendar");
       }
     }
     f.setOcupado(false);
@@ -642,6 +645,7 @@ export function TareaForm({
   /** Tarea nueva ya llena (por ejemplo, el siguiente paso que sugiere el asistente con IA). */
   sugerida?: Pick<Tarea, "titulo" | "tipo" | "vence"> | null;
 }) {
+  const { confirmar } = useConfirmar();
   const { session } = useSession();
   const base = {
     titulo: tarea?.titulo ?? sugerida?.titulo ?? "",
@@ -669,7 +673,7 @@ export function TareaForm({
     onGuardado(data as Tarea);
   };
   const borrar = async () => {
-    if (!tarea || !confirm("¿Eliminar esta tarea?")) return;
+    if (!tarea || !(await confirmar({ titulo: "Eliminar tarea", mensaje: "¿Eliminar esta tarea?", textoAceptar: "Eliminar", peligro: true }))) return;
     const { error } = await supabase.from("tareas").delete().eq("id", tarea.id);
     if (error) return f.setError(errorText(error));
     onGuardado({ ...tarea, id: "" });
