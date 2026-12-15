@@ -631,6 +631,7 @@ export function TareaForm({
   entidadId,
   onCerrar,
   onGuardado,
+  sugerida,
 }: {
   abierto: boolean;
   tarea?: Tarea | null;
@@ -638,12 +639,14 @@ export function TareaForm({
   entidadId?: string | null;
   onCerrar: () => void;
   onGuardado: Guardado<Tarea>;
+  /** Tarea nueva ya llena (por ejemplo, el siguiente paso que sugiere el asistente con IA). */
+  sugerida?: Pick<Tarea, "titulo" | "tipo" | "vence"> | null;
 }) {
   const { session } = useSession();
   const base = {
-    titulo: tarea?.titulo ?? "",
-    tipo: tarea?.tipo ?? ("llamada" as Tarea["tipo"]),
-    vence: tarea?.vence ?? hoy(),
+    titulo: tarea?.titulo ?? sugerida?.titulo ?? "",
+    tipo: tarea?.tipo ?? sugerida?.tipo ?? ("llamada" as Tarea["tipo"]),
+    vence: tarea?.vence ?? sugerida?.vence ?? hoy(),
     responsable_id: tarea?.responsable_id ?? session?.user.id ?? null,
     resultado: tarea?.resultado ?? "",
   };

@@ -15,11 +15,14 @@ export function CorreoForm({
   oportunidad,
   onCerrar,
   onEnviado,
+  borrador,
 }: {
   abierto: boolean;
   oportunidad: Oportunidad;
   onCerrar: () => void;
   onEnviado: (r: { contactoId: string | null; asunto: string; para: string }) => void;
+  /** Texto ya redactado (por el asistente con IA): se usa en lugar de la plantilla hasta que se elija una. */
+  borrador?: { destinatario: string; asunto: string; cuerpo: string } | null;
 }) {
   const { perfil } = useSession();
   const [plantillas, setPlantillas] = useState<PlantillaCorreo[]>([]);
@@ -32,12 +35,18 @@ export function CorreoForm({
   const [asunto, setAsunto] = useState("");
   const [cuerpo, setCuerpo] = useState("");
   const [abiertoEnCorreo, setAbiertoEnCorreo] = useState(false);
+  const [conBorrador, setConBorrador] = useState(false);
   const [aviso, setAviso] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!abierto) return;
     setAbiertoEnCorreo(false);
+    setConBorrador(!!borrador);
+    if (borrador) {
+      setAsunto(borrador.asunto);
+      setCuerpo(borrador.cuerpo);
+    }
     setAviso("");
     setError("");
     let vivo = true;
@@ -66,7 +75,9 @@ export function CorreoForm({
         const { data: en } = await supabase.from("propuesta_enlaces").select("token").eq("propuesta_id", (pr.data as Propuesta).id).eq("activo", true).maybeSingle();
         if (vivo) setEnlace(en ? `${window.location.origin}/propuesta/${(en as { token: string }).token}` : "");
       } else setEnlace("");
-      const conCorreo = cl.find((c) => c.es_gerente && c.correo) ?? cl.find((c) => c.correo) ?? cl[0];
+      const nombreBorrador = borrador?.destinatario.trim().toLowerCase() ?? "";
+      const delBorrador = nombreBorrador ? cl.find((c) => nombreBorrador.includes(c.nombre.trim().toLowerCase()) || c.nombre.trim().toLowerCase().includes(nombreBorrador)) : undefined;
+      const conCorreo = delBorrador ?? cl.find((c) => c.es_gerente && c.correo) ?? cl.find((c) => c.correo) ?? cl[0];
       setContactoId(conCorreo?.id ?? "");
       // Primero la plantilla de la etapa actual; si no hay, la primera.
       setPlantillaId((lista.find((p) => p.etapa === oportunidad.etapa) ?? lista[0])?.id ?? "");
@@ -75,7 +86,7 @@ export function CorreoForm({
     return () => {
       vivo = false;
     };
-  }, [abierto, oportunidad.id, oportunidad.entidad_id, oportunidad.etapa]);
+  }, [abierto, oportunidad.id, oportunidad.entidad_id, oportunidad.etapa]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const contacto = contactos.find((c) => c.id === contactoId) ?? null;
   const datos = useMemo<Record<string, string>>(
@@ -97,10 +108,10 @@ export function CorreoForm({
   // Al cambiar de plantilla o de destinatario se vuelve a llenar el texto.
   useEffect(() => {
     const p = plantillas.find((x) => x.id === plantillaId);
-    if (!p) return;
+    if (!p || conBorrador) return;
     setAsunto(llenar(p.asunto, datos));
     setCuerpo(llenar(p.cuerpo, datos));
-  }, [plantillaId, plantillas, datos]);
+  }, [plantillaId, plantillas, datos, conBorrador]);
 
   const faltan = [...new Set([...(asunto + cuerpo).matchAll(/\[([a-z_]+)\]/g)].map((m) => m[1]))];
   const para = contacto?.correo ?? "";
@@ -135,14 +146,22 @@ export function CorreoForm({
         </button>
       }
     >
-      {!plantillas.length ? (
+      {!plantillas.length && !conBorrador && !borrador ? (
         <p className="note">No hay plantillas activas. El gerente comercial las crea en Configuración.</p>
       ) : (
         <>
+          {conBorrador && <div className="okbox">Texto redactado por el asistente con IA. Revíselo y ajústelo antes de enviarlo.</div>}
           <div className="row">
             <label className="grow">
               Plantilla
-              <select value={plantillaId} onChange={(e) => setPlantillaId(e.target.value)}>
+              <select
+                value={conBorrador ? "" : plantillaId}
+                onChange={(e) => {
+                  setConBorrador(false);
+                  setPlantillaId(e.target.value);
+                }}
+              >
+                {conBorrador && <option value="">Borrador del asistente IA</option>}
                 {plantillas.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.nombre}
