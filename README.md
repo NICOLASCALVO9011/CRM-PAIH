@@ -425,6 +425,18 @@ en un servidor propio (Docker, Azure, AWS). SQL Server no sirve sin reescribir l
 funciones y la auditoría están hechas para PostgreSQL. La página se publica en otro Cloudflare Pages (o cualquier hosting de
 archivos estáticos) con `npm run build` y las variables de `.env.example` del ambiente nuevo.
 
+### 9. ERP (fase 0: terceros y plan de cuentas)
+
+Pestaña **ERP** (permisos «Terceros» y «Contabilidad» en Seguridad › Roles y permisos):
+
+- **Terceros:** clientes, proveedores y empleados. Los clientes vienen de Entidades sin copiarse: nombre, NIT y
+  ciudad se editan en la entidad; aquí se guardan los datos para facturar. Una entidad que pasa a «Cliente»
+  aparece sola.
+- **Plan de cuentas:** base con la estructura del PUC para revisar con el contador y completar con subcuentas
+  y auxiliares.
+
+Detalle técnico y cómo se mantiene portable: `docs/erp.md`.
+
 ## Cotizador
 
 El cotizador vive en [`public/cotizador/index.html`](public/cotizador/index.html). Es el mismo cotizador

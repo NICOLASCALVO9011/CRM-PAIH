@@ -98,6 +98,8 @@ ARCHIVOS=(
   supabase/tests/marca_sistema.sql
   supabase/migrations/20270320000000_gestion_usuarios.sql
   supabase/tests/gestion_usuarios.sql
+  supabase/migrations/20270325000000_erp_bases.sql
+  supabase/tests/erp_bases.sql
   supabase/tests/endurecer_permisos.sql
 )
 
