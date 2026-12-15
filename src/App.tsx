@@ -134,7 +134,7 @@ function Layout() {
             </NavLink>
           )}
           {puede("comisiones") && <NavLink to="/comisiones">Comisiones</NavLink>}
-          {(puede("terceros") || puede("contabilidad")) && <NavLink to="/erp">ERP</NavLink>}
+          {(puede("terceros") || puede("facturacion") || puede("contabilidad")) && <NavLink to="/erp">ERP</NavLink>}
           <NavLink to="/configuracion">Configuración</NavLink>
           {esAdmin && <NavLink to="/seguridad">Seguridad</NavLink>}
         </div>
@@ -158,7 +158,7 @@ function Layout() {
           <Route path="/calificacion" element={<Con permiso="gerencia"><Calificacion /></Con>} />
           <Route path="/comisiones" element={<Con permiso="comisiones"><Comisiones /></Con>} />
           <Route path="/whatsapp" element={<Con permiso="whatsapp"><WhatsApp /></Con>} />
-          <Route path="/erp" element={<Con permiso={puede("contabilidad") ? "contabilidad" : "terceros"}><Erp /></Con>} />
+          <Route path="/erp" element={<Con permiso={puede("contabilidad") ? "contabilidad" : puede("facturacion") ? "facturacion" : "terceros"}><Erp /></Con>} />
           <Route path="/configuracion" element={<Configuracion />} />
           <Route path="/seguridad" element={esAdmin ? <Seguridad /> : <Navigate to="/" replace />} />
           <Route path="/tarifas" element={<Cotizar modo="tarifas" />} />

@@ -3,7 +3,7 @@ import type { Rol } from "./types";
 export type Permiso =
   | "embudo" | "entidades" | "visitas" | "propuestas" | "tareas" | "pronostico" | "informes" | "comisiones" | "configuracion"
   | "ver_todo" | "gerencia" | "reasignar" | "eliminar" | "importar" | "exportar" | "asistente"
-  | "whatsapp" | "terceros" | "contabilidad";
+  | "whatsapp" | "terceros" | "contabilidad" | "facturacion";
 
 /** Descripción corta de cada rol. */
 export const ROLES_AYUDA: Record<Rol, string> = {
@@ -36,6 +36,7 @@ export const CATALOGO: { grupo: string; items: { id: Permiso; titulo: string; ay
     grupo: "ERP",
     items: [
       { id: "terceros", titulo: "Terceros", ayuda: "Clientes, proveedores y empleados del ERP, con sus datos para facturar. Los clientes vienen del CRM." },
+      { id: "facturacion", titulo: "Facturación", ayuda: "Contratos, facturas del mes, emisión y datos del emisor." },
       { id: "contabilidad", titulo: "Contabilidad", ayuda: "Plan de cuentas (y más adelante comprobantes y estados financieros). También deja ver los terceros." },
     ],
   },

@@ -33,6 +33,23 @@ documento «Roadmap ERP y agente de recursos PAIH».
 - `terceros`: ver y editar terceros. `contabilidad`: plan de cuentas (y ver terceros).
 - Por defecto el gerente comercial los tiene y el vendedor no. Borrar exige además el permiso «Eliminar».
 
+## Fase 1: facturación (migración 20270330000000_erp_facturacion.sql)
+
+- **erp_emisor** (una sola fila): persona natural o empresa, documento, IVA, resolución de numeración DIAN,
+  `modo_emision` (`dian_gratuita` | `cuenta_cobro` | `alegra`), día de facturación y días para pagar. Pasar a
+  empresa o a Alegra es cambiar esta fila; las facturas emitidas guardan su propio prefijo y número.
+- **contratos**: un contrato por oportunidad ganada (`contrato_desde_oportunidad` lo crea en borrador desde la
+  propuesta aprobada, prefiriendo la aceptada). Activo exige fecha de inicio (primer día del mes) y valor.
+- **facturas** + **factura_items**: los totales los recalcula la base desde las líneas. `proteger_factura` vuelve
+  inmutable una factura emitida (salvo PDF y notas), valida el número contra el rango de la resolución y numera
+  sola las cuentas de cobro. Anular exige motivo y, si es factura, la nota crédito hecha en la DIAN.
+- **generar_facturas(mes)**: mensualidad anticipada dentro de la vigencia y cuotas de implementación (la última
+  absorbe el redondeo), sin duplicar (índice único por contrato, concepto, periodo y cuota).
+  `generar_facturas_programadas` la corre cada día (pg_cron `paih-facturacion`) y respeta el día de facturación.
+- PDF en el bucket privado `facturas` (solo PDF, 5 MB, sin borrar).
+- Mismos cálculos en `src/lib/erp/facturacion.ts`. Pruebas: `supabase/tests/erp_facturacion.sql`.
+- Permiso nuevo `facturacion`.
+
 ## Portabilidad
 
 La lógica está en SQL estándar con funciones pequeñas (`nivel_cuenta`, `padre_cuenta`, `naturaleza_clase`,

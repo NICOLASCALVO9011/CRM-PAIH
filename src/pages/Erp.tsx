@@ -20,14 +20,22 @@ import {
 import { NATURALEZAS, NIVELES, errorCodigo, naturalezaClase, nivelCuenta, padreCuenta, type Cuenta, type Naturaleza } from "../lib/erp/puc";
 import { Cargando, ErrorBox, Modal, Panel, Pestanas, Pill } from "../components/ui";
 import { useConfirmar } from "../components/Confirmar";
+import { Contratos, EmisorConfig, Facturas } from "./ErpFacturacion";
 
-type Pestana = "terceros" | "cuentas";
+type Pestana = "terceros" | "contratos" | "facturas" | "emisor" | "cuentas";
 
 export default function Erp() {
   const { puede } = useSession();
   const [params, setParams] = useSearchParams();
   const disponibles: { id: Pestana; titulo: string }[] = [
     ...(puede("terceros") || puede("contabilidad") ? [{ id: "terceros" as const, titulo: "Terceros" }] : []),
+    ...(puede("facturacion") || puede("contabilidad")
+      ? [
+          { id: "contratos" as const, titulo: "Contratos" },
+          { id: "facturas" as const, titulo: "Facturas" },
+          { id: "emisor" as const, titulo: "Emisor" },
+        ]
+      : []),
     ...(puede("contabilidad") ? [{ id: "cuentas" as const, titulo: "Plan de cuentas" }] : []),
   ];
   const pedida = params.get("pestana") as Pestana | null;
@@ -38,7 +46,11 @@ export default function Erp() {
         <h1>ERP</h1>
       </div>
       <Pestanas etiqueta="Secciones del ERP" pestanas={disponibles} activa={activa} onCambio={(id) => setParams({ pestana: id }, { replace: true })} />
-      {activa === "terceros" ? <Terceros /> : <PlanCuentas />}
+      {activa === "terceros" && <Terceros />}
+      {activa === "contratos" && <Contratos />}
+      {activa === "facturas" && <Facturas />}
+      {activa === "emisor" && <EmisorConfig />}
+      {activa === "cuentas" && <PlanCuentas />}
     </>
   );
 }
