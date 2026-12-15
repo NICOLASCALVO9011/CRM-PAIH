@@ -91,6 +91,8 @@ ARCHIVOS=(
   supabase/tests/invitar_usuario.sql
   supabase/migrations/20270310000000_resumenes_automaticos.sql
   supabase/tests/resumenes_automaticos.sql
+  supabase/migrations/20270315000000_calificacion_oportunidades.sql
+  supabase/tests/calificacion_oportunidades.sql
   supabase/tests/endurecer_permisos.sql
 )
 

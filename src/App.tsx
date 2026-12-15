@@ -19,6 +19,7 @@ import Visitas from "./pages/Visitas";
 import Pronostico from "./pages/Pronostico";
 import Informes from "./pages/Informes";
 import Comisiones from "./pages/Comisiones";
+import Calificacion from "./pages/Calificacion";
 import WhatsApp from "./pages/WhatsApp";
 import Cotizar from "./pages/Cotizar";
 import Configuracion from "./pages/Configuracion";
@@ -122,6 +123,7 @@ function Layout() {
           {puede("tareas") && <NavLink to="/tareas">Tareas</NavLink>}
           {puede("pronostico") && <NavLink to="/pronostico">Pronóstico</NavLink>}
           {puede("informes") && <NavLink to="/informes">Informes</NavLink>}
+          {puede("gerencia") && <NavLink to="/calificacion">Calificación</NavLink>}
           {puede("whatsapp") && (
             <NavLink to="/whatsapp">
               WhatsApp {sinLeer > 0 && <span className="count" aria-label={`${sinLeer} sin leer`}>{sinLeer}</span>}
@@ -148,6 +150,7 @@ function Layout() {
           <Route path="/visitas" element={<Con permiso="visitas"><Visitas /></Con>} />
           <Route path="/pronostico" element={<Con permiso="pronostico"><Pronostico /></Con>} />
           <Route path="/informes" element={<Con permiso="informes"><Informes /></Con>} />
+          <Route path="/calificacion" element={<Con permiso="gerencia"><Calificacion /></Con>} />
           <Route path="/comisiones" element={<Con permiso="comisiones"><Comisiones /></Con>} />
           <Route path="/whatsapp" element={<Con permiso="whatsapp"><WhatsApp /></Con>} />
           <Route path="/configuracion" element={<Configuracion />} />
