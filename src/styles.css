@@ -569,3 +569,4 @@ td.cap { white-space: nowrap; }
 .kpi-celda.sem-bajo b { color: var(--bad); }
 .panel .head select { width: auto; padding: 3px 8px; font-size: .82rem; }
 .tabla-pronostico td.cartera-celda { font-size: .78rem; line-height: 1.5; }
+.fila-grupo td { background: var(--chip); font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--navy); font-weight: 700; padding: 5px 8px; }

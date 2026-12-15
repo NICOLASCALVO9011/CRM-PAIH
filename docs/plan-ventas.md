@@ -49,6 +49,8 @@ Pruebas: `npm run probar:plan`.
 
 `supabase/migrations/20270410000000_plan_ventas.sql`: tabla `planes_venta` (supuestos y vendedores en JSON, un
 oficial por año, nombres únicos por año), permisos con `puede_aprobar()` y auditoría. `metas` gana `renovacion_valor`
-y `ampliacion_valor`; la vista `pronostico_mensual` agrega al final `meta_renovacion`, `meta_ampliacion`, `renovado` y
-`ampliado`, y el Pronóstico muestra la columna «Cartera» cuando hay datos. Para otra base (SQL Server)
+y `ampliacion_valor`. La vista `pronostico_mensual` separa dos tipos: las columnas de siempre (ganado, comprometido,
+embudo…) cuentan solo **ventas nuevas**, y al final agrega la **base instalada**: `meta_renovacion`, `meta_ampliacion`,
+`renovado`, `ampliado`, `renovacion_abierta`, `ampliacion_abierta` y `base_atrasadas`. El Pronóstico muestra un panel
+para cada tipo. Para otra base (SQL Server)
 basta una tabla equivalente con columnas JSON; el cálculo no cambia.

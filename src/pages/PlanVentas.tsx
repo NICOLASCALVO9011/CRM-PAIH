@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
@@ -1090,11 +1090,11 @@ function KpisMes({
   const filas: { titulo: string; ayuda: string; real: (x: RealMes) => number | null; plan: (i: number) => number; fmt: (n: number) => string; menos?: boolean; acumula?: boolean }[] = [
     { titulo: "Entidades nuevas", ayuda: "Oportunidades nuevas ganadas en el mes", real: (x) => x.entidades, plan: (i) => r.meses[i].entidades, fmt: num, acumula: true },
     { titulo: "Valor mensual nuevo", ayuda: "Suma del valor mensual de las nuevas ganadas", real: (x) => x.mrr_nuevo, plan: (i) => r.meses[i].mrr_nuevo, fmt: pesos, acumula: true },
-    { titulo: "Valor mensual de la cartera", ayuda: "Valor mensual de todos los clientes instalados al cierre del mes", real: (x) => x.mrr, plan: (i) => r.meses[i].mrr, fmt: pesos },
     { titulo: "Oportunidades abiertas", ayuda: "Oportunidades nuevas creadas en el mes frente a las que pide el plan", real: (x) => x.abiertas, plan: (i) => r.meses[i].oportunidades_abrir, fmt: (n) => String(Math.round(n)), acumula: true },
     { titulo: "Conversión", ayuda: "Nuevas ganadas sobre nuevas cerradas en el mes", real: (x) => x.conversion, plan: () => s.conversion, fmt: pct },
     { titulo: "Valor mensual promedio", ayuda: "Valor mensual promedio de las nuevas ganadas", real: (x) => x.ticket, plan: () => s.ticket_mensual, fmt: pesos },
     { titulo: "Ciclo de venta", ayuda: "Meses desde que se abrió hasta que se ganó (menos es mejor)", real: (x) => x.ciclo, plan: () => s.ciclo_meses, fmt: mesesTxt, menos: true },
+    { titulo: "Valor mensual de la cartera", ayuda: "Valor mensual de todos los clientes instalados al cierre del mes", real: (x) => x.mrr, plan: (i) => r.meses[i].mrr, fmt: pesos },
     { titulo: "Renovaciones", ayuda: "Valor mensual de renovaciones ganadas", real: (x) => x.renovado, plan: (i) => r.meses[i].renovado, fmt: pesos, acumula: true },
     { titulo: "Bajas", ayuda: "Valor mensual de renovaciones perdidas (menos es mejor)", real: (x) => x.bajas, plan: (i) => r.meses[i].mrr_perdido, fmt: pesos, menos: true, acumula: true },
     { titulo: "Ampliaciones", ayuda: "Valor mensual de ampliaciones y venta cruzada ganadas", real: (x) => x.ampliacion, plan: (i) => r.meses[i].ampliacion, fmt: pesos, acumula: true },
@@ -1123,13 +1123,20 @@ function KpisMes({
               </tr>
             </thead>
             <tbody>
-              {filas.map((f) => {
+              {filas.map((f, n) => {
                 const sumaReal = real.reduce((a, x) => a + (f.real(x) ?? 0), 0);
                 const sumaPlan = real.reduce((a, _, i) => a + f.plan(i), 0);
                 const ultimoReal = f.real(real[real.length - 1]);
                 const conDatos = real.map((x) => f.real(x)).filter((v): v is number => v !== null);
+                const grupo = n === 0 ? "Ventas nuevas" : f.titulo === "Valor mensual de la cartera" ? "Base instalada" : null;
                 return (
-                  <tr key={f.titulo}>
+                  <Fragment key={f.titulo}>
+                  {grupo && (
+                    <tr className="fila-grupo">
+                      <td colSpan={real.length + 2}>{grupo}</td>
+                    </tr>
+                  )}
+                  <tr>
                     <td title={f.ayuda}><b>{f.titulo}</b><div className="note">{f.ayuda}</div></td>
                     {real.map((x, i) => <Celda key={x.mes} real={f.real(x)} plan={f.plan(i)} fmt={f.fmt} menosEsMejor={f.menos} />)}
                     {f.acumula ? (
@@ -1140,6 +1147,7 @@ function KpisMes({
                       <Celda real={conDatos.length ? conDatos.reduce((a, b) => a + b, 0) / conDatos.length : null} plan={f.plan(0)} fmt={f.fmt} menosEsMejor={f.menos} />
                     )}
                   </tr>
+                  </Fragment>
                 );
               })}
             </tbody>

@@ -5,9 +5,9 @@
 --  src/lib/planVentas.ts para que sea el mismo en cualquier ambiente (ver docs/plan-ventas.md).
 --  Un solo escenario por año puede ser el «oficial»: es el que cargó las metas mensuales del pronóstico (tabla metas).
 --  Solo quien tiene «Funciones de gerencia» lo ve y lo edita. Todo cambio queda en Seguridad › Auditoría.
---  Clientes instalados: las metas mensuales ganan dos columnas, cuánto valor mensual de su cartera debe renovar
---  cada comercial y cuánto debe venderle en ampliaciones; la vista pronostico_mensual las trae al final, con lo
---  renovado y lo ampliado de verdad (oportunidades de tipo renovación y ampliación ganadas en el mes).
+--  Ventas nuevas y base instalada: las metas mensuales ganan dos columnas, cuánto valor mensual de su cartera debe
+--  renovar cada comercial y cuánto debe venderle en ampliaciones. La vista pronostico_mensual separa los dos tipos:
+--  las columnas de siempre cuentan solo ventas nuevas y las nuevas columnas, la base instalada.
 
 create table if not exists public.planes_venta (
   id uuid primary key default gen_random_uuid(),
@@ -77,7 +77,11 @@ alter table public.metas
 comment on column public.metas.renovacion_valor is 'Valor mensual de la cartera del comercial que debe renovarse en el mes (sale del plan anual).';
 comment on column public.metas.ampliacion_valor is 'Valor mensual que el comercial debe venderle a su cartera en ampliaciones en el mes.';
 
--- Misma vista de 20261219000000_pronostico_metas.sql con cuatro columnas nuevas al final.
+-- Vista de 20261219000000_pronostico_metas.sql separada en dos tipos (decisión de Nicolas, 2026-12-15):
+--   ventas nuevas: las columnas de siempre (meta, ganado, comprometido, mejor caso, embudo, ponderado, abiertas,
+--     atrasadas) ahora cuentan solo oportunidades de tipo «nueva»;
+--   base instalada: columnas nuevas al final con la meta y lo logrado en renovaciones y ampliaciones, lo que está
+--     abierto de cada una y las atrasadas.
 create or replace view public.pronostico_mensual
 with (security_invoker = true) as
 with mes_actual as (
@@ -94,22 +98,26 @@ ops as (
          o.valor_mensual,
          o.probabilidad,
          o.etapa <> 'ganada' and o.cierre_estimado < (select mes from mes_actual) as atrasada,
-         o.tipo
+         o.tipo,
+         coalesce(o.tipo, 'nueva') = 'nueva' as nueva
   from public.oportunidades o
   where o.etapa <> 'perdida'
 ),
 agg as (
   select responsable_id, mes,
-         coalesce(sum(valor_mensual) filter (where cat = 'ganada'), 0) as ganado,
-         count(*) filter (where cat = 'ganada') as ganadas,
-         coalesce(sum(valor_mensual) filter (where cat = 'comprometido'), 0) as comprometido,
-         coalesce(sum(valor_mensual) filter (where cat = 'mejor_caso'), 0) as mejor_caso,
-         coalesce(sum(valor_mensual) filter (where cat = 'embudo'), 0) as embudo,
-         coalesce(sum(valor_mensual * probabilidad / 100.0) filter (where cat in ('comprometido', 'mejor_caso', 'embudo')), 0) as ponderado,
-         count(*) filter (where cat in ('comprometido', 'mejor_caso', 'embudo')) as abiertas,
-         count(*) filter (where atrasada and cat <> 'omitir') as atrasadas,
+         coalesce(sum(valor_mensual) filter (where cat = 'ganada' and nueva), 0) as ganado,
+         count(*) filter (where cat = 'ganada' and nueva) as ganadas,
+         coalesce(sum(valor_mensual) filter (where cat = 'comprometido' and nueva), 0) as comprometido,
+         coalesce(sum(valor_mensual) filter (where cat = 'mejor_caso' and nueva), 0) as mejor_caso,
+         coalesce(sum(valor_mensual) filter (where cat = 'embudo' and nueva), 0) as embudo,
+         coalesce(sum(valor_mensual * probabilidad / 100.0) filter (where cat in ('comprometido', 'mejor_caso', 'embudo') and nueva), 0) as ponderado,
+         count(*) filter (where cat in ('comprometido', 'mejor_caso', 'embudo') and nueva) as abiertas,
+         count(*) filter (where atrasada and cat <> 'omitir' and nueva) as atrasadas,
          coalesce(sum(valor_mensual) filter (where cat = 'ganada' and tipo = 'renovacion'), 0) as renovado,
-         coalesce(sum(valor_mensual) filter (where cat = 'ganada' and tipo = 'ampliacion'), 0) as ampliado
+         coalesce(sum(valor_mensual) filter (where cat = 'ganada' and tipo = 'ampliacion'), 0) as ampliado,
+         coalesce(sum(valor_mensual) filter (where cat in ('comprometido', 'mejor_caso', 'embudo') and tipo = 'renovacion'), 0) as renovacion_abierta,
+         coalesce(sum(valor_mensual) filter (where cat in ('comprometido', 'mejor_caso', 'embudo') and tipo = 'ampliacion'), 0) as ampliacion_abierta,
+         count(*) filter (where atrasada and cat <> 'omitir' and not nueva) as base_atrasadas
   from ops
   group by 1, 2
 )
@@ -128,7 +136,10 @@ select coalesce(a.responsable_id, m.perfil_id) as responsable_id,
        coalesce(m.renovacion_valor, 0)::numeric(14,0) as meta_renovacion,
        coalesce(m.ampliacion_valor, 0)::numeric(14,0) as meta_ampliacion,
        coalesce(a.renovado, 0)::numeric(14,0) as renovado,
-       coalesce(a.ampliado, 0)::numeric(14,0) as ampliado
+       coalesce(a.ampliado, 0)::numeric(14,0) as ampliado,
+       coalesce(a.renovacion_abierta, 0)::numeric(14,0) as renovacion_abierta,
+       coalesce(a.ampliacion_abierta, 0)::numeric(14,0) as ampliacion_abierta,
+       coalesce(a.base_atrasadas, 0)::integer as base_atrasadas
 from agg a
 full join public.metas m on m.perfil_id = a.responsable_id and m.mes = a.mes;
 

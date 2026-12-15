@@ -67,5 +67,34 @@ do $$ begin
   raise exception 'FALLA: meta de renovación negativa';
 exception when check_violation then raise notice 'OK: meta de renovación negativa rechazada'; end $$;
 delete from metas where mes = '2031-05-01';
+
+-- 6. Dos tipos: una renovación ganada cuenta en la base instalada, no en las ventas nuevas.
+reset role;
+insert into oportunidades (entidad_id, titulo, etapa, valor_mensual, probabilidad, cierre_estimado, responsable_id, tipo)
+select id, 'Renov plan', 'prospecto', 700000, 50, (date_trunc('month', current_date) + interval '7 months')::date + 3,
+       '00000000-0000-0000-0000-000000000002', 'renovacion'
+from entidades where nombre = 'Clínica Prueba';
+do $$ declare r record; begin
+  select * into r from pronostico_mensual where responsable_id = '00000000-0000-0000-0000-000000000002'
+     and mes = (date_trunc('month', current_date) + interval '7 months')::date;
+  if r.renovacion_abierta <> 700000 or r.embudo <> 0 or r.abiertas <> 0 then
+    raise exception 'FALLA: la renovación abierta se mezcló con las ventas nuevas %', row_to_json(r); end if;
+  raise notice 'OK: renovación abierta separada de las ventas nuevas';
+end $$;
+select set_config('prueba.g0', coalesce((select ganado from pronostico_mensual where responsable_id = '00000000-0000-0000-0000-000000000002'
+         and mes = date_trunc('month', (now() at time zone 'America/Bogota'))::date), 0)::text, false),
+       set_config('prueba.r0', coalesce((select renovado from pronostico_mensual where responsable_id = '00000000-0000-0000-0000-000000000002'
+         and mes = date_trunc('month', (now() at time zone 'America/Bogota'))::date), 0)::text, false);
+set session_replication_role = replica;
+update oportunidades set etapa = 'ganada', etapa_desde = now() where titulo = 'Renov plan';
+set session_replication_role = origin;
+do $$ declare r record; begin
+  select * into r from pronostico_mensual where responsable_id = '00000000-0000-0000-0000-000000000002'
+     and mes = date_trunc('month', (now() at time zone 'America/Bogota'))::date;
+  if r.renovado <> current_setting('prueba.r0')::numeric + 700000 or r.ganado <> current_setting('prueba.g0')::numeric then
+    raise exception 'FALLA: la renovación ganada no quedó en la base instalada %', row_to_json(r); end if;
+  raise notice 'OK: renovación ganada en la base instalada, no en ventas nuevas';
+end $$;
+delete from oportunidades where titulo = 'Renov plan';
 reset role;
 do $$ begin raise notice 'PLAN VENTAS OK'; end $$;
