@@ -126,8 +126,9 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20270125000000_reparto_solicitudes.sql`](supabase/migrations/20270125000000_reparto_solicitudes.sql),
    [`20270201000000_seguridad_controles.sql`](supabase/migrations/20270201000000_seguridad_controles.sql),
    [`20270205000000_auditoria.sql`](supabase/migrations/20270205000000_auditoria.sql),
-   [`20270210000000_asistente_ia.sql`](supabase/migrations/20270210000000_asistente_ia.sql) y
-   [`20270215000000_whatsapp.sql`](supabase/migrations/20270215000000_whatsapp.sql), y las que siguen en la carpeta, en orden de nombre.
+   [`20270210000000_asistente_ia.sql`](supabase/migrations/20270210000000_asistente_ia.sql),
+   [`20270215000000_whatsapp.sql`](supabase/migrations/20270215000000_whatsapp.sql) y
+   [`20270220000000_endurecer_permisos.sql`](supabase/migrations/20270220000000_endurecer_permisos.sql), y las que siguen en la carpeta, en orden de nombre.
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
@@ -477,10 +478,12 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20270210000000_asistente_ia.sql \
                -f supabase/tests/asistente_ia.sql \
                -f supabase/migrations/20270215000000_whatsapp.sql \
-               -f supabase/tests/whatsapp.sql
+               -f supabase/tests/whatsapp.sql \
+               -f supabase/migrations/20270220000000_endurecer_permisos.sql \
+               -f supabase/tests/endurecer_permisos.sql
 ```
 
-Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK`, `COMISIONES OK`, `PERMISOS OK`, `REPS OK`, `ACEPTACION OK`, `REPARTO OK`, `SEGURIDAD CONTROLES OK`, `AUDITORIA OK`, `ASISTENTE OK` y `WHATSAPP OK`. `avisos.sql` prueba el formulario de contacto
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK`, `COMISIONES OK`, `PERMISOS OK`, `REPS OK`, `ACEPTACION OK`, `REPARTO OK`, `SEGURIDAD CONTROLES OK`, `AUDITORIA OK`, `ASISTENTE OK`, `WHATSAPP OK` y `ENDURECER PERMISOS OK`. `endurecer_permisos.sql` revisa que no haya procedimientos almacenados, que toda función SECURITY DEFINER fije search_path, que no haya SQL dinámico nuevo y que el visitante anónimo solo pueda llamar las 7 funciones públicas (formulario, propuesta en línea y webhooks de WhatsApp): una función nueva debe cerrarse con `revoke execute ... from public, anon`. `avisos.sql` prueba el formulario de contacto
 (sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
 de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.
