@@ -130,7 +130,8 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20270215000000_whatsapp.sql`](supabase/migrations/20270215000000_whatsapp.sql),
    [`20270220000000_endurecer_permisos.sql`](supabase/migrations/20270220000000_endurecer_permisos.sql),
    [`20270225000000_nombre_sistema.sql`](supabase/migrations/20270225000000_nombre_sistema.sql) y
-   [`20270301000000_revision_seguridad.sql`](supabase/migrations/20270301000000_revision_seguridad.sql), y las que siguen en la carpeta, en orden de nombre.
+   [`20270301000000_revision_seguridad.sql`](supabase/migrations/20270301000000_revision_seguridad.sql) y
+   [`20270305000000_invitar_usuario.sql`](supabase/migrations/20270305000000_invitar_usuario.sql), y las que siguen en la carpeta, en orden de nombre.
    Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo, o mejor active las
    [actualizaciones automáticas de la base](#8-actualizaciones-automáticas-de-la-base) y GitHub lo hará por usted.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
@@ -372,6 +373,16 @@ actualizaciones nuevas de [`supabase/migrations/`](supabase/migrations/), en ord
 El CRM no tiene una consola para escribir SQL a mano, a propósito: sería la puerta para dañar o extraer datos que la revisión de
 seguridad cerró. Para revisar o corregir algo puntual, siga usando el SQL Editor de Supabase.
 
+#### Invitar usuarios desde el CRM
+
+En **Seguridad › Usuarios › Invitar a alguien** el administrador escribe el correo y el CRM envía la invitación de Supabase
+(queda en la Bitácora). Se configura una sola vez:
+
+1. En Supabase, **Project Settings › API Keys**, copie la clave secreta (`service_role` o `sb_secret_…`).
+2. En Cloudflare, **Workers & Pages › crm-paih › Settings › Variables and Secrets › Add**: tipo **Secret**, nombre
+   `SUPABASE_SERVICE_ROLE_KEY`, valor la clave. Nunca la ponga en `.env.local` ni con prefijo `VITE_`: daría acceso total a la base.
+3. Vuelva a publicar (Deployments › Retry deployment) para que la función la tome.
+
 #### Llevar el CRM a otro ambiente
 
 El proceso es el mismo para una base de pruebas o para otro servidor: cree otro ambiente en **Settings › Environments** (por ejemplo
@@ -459,7 +470,7 @@ agregarse ahí (si se olvida, el script lo dice). GitHub corre lo mismo, más la
 
 
 
-Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK`, `COMISIONES OK`, `PERMISOS OK`, `REPS OK`, `ACEPTACION OK`, `REPARTO OK`, `SEGURIDAD CONTROLES OK`, `AUDITORIA OK`, `ASISTENTE OK`, `WHATSAPP OK`, `ENDURECER PERMISOS OK`, `NOMBRE SISTEMA OK` y `REVISION SEGURIDAD OK`. `endurecer_permisos.sql` revisa que no haya procedimientos almacenados, que toda función SECURITY DEFINER fije search_path, que no haya SQL dinámico nuevo y que el visitante anónimo solo pueda llamar las 7 funciones públicas (formulario, propuesta en línea y webhooks de WhatsApp): una función nueva debe cerrarse con `revoke execute ... from public, anon`. `avisos.sql` prueba el formulario de contacto
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK`, `COMISIONES OK`, `PERMISOS OK`, `REPS OK`, `ACEPTACION OK`, `REPARTO OK`, `SEGURIDAD CONTROLES OK`, `AUDITORIA OK`, `ASISTENTE OK`, `WHATSAPP OK`, `ENDURECER PERMISOS OK`, `NOMBRE SISTEMA OK`, `REVISION SEGURIDAD OK` y `INVITAR OK`. `endurecer_permisos.sql` revisa que no haya procedimientos almacenados, que toda función SECURITY DEFINER fije search_path, que no haya SQL dinámico nuevo y que el visitante anónimo solo pueda llamar las 7 funciones públicas (formulario, propuesta en línea y webhooks de WhatsApp): una función nueva debe cerrarse con `revoke execute ... from public, anon`. `avisos.sql` prueba el formulario de contacto
 (sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
 de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.
