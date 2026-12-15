@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { errorText, supabase } from "../lib/supabase";
 import { useQuery } from "../lib/useQuery";
 import { useSession } from "../lib/session";
@@ -18,16 +18,22 @@ import {
   type TipoPersona,
 } from "../lib/erp/terceros";
 import { NATURALEZAS, NIVELES, errorCodigo, naturalezaClase, nivelCuenta, padreCuenta, type Cuenta, type Naturaleza } from "../lib/erp/puc";
-import { Cargando, ErrorBox, Modal, Panel, Pestanas, Pill } from "../components/ui";
+import { Cargando, ErrorBox, Modal, Panel, Pill } from "../components/ui";
 import { useConfirmar } from "../components/Confirmar";
 import { Contratos, EmisorConfig, Facturas } from "./ErpFacturacion";
 
-type Pestana = "terceros" | "contratos" | "facturas" | "emisor" | "cuentas";
+type Seccion = "terceros" | "contratos" | "facturas" | "emisor" | "cuentas";
 
+/**
+ * Módulo ERP. Cada sección es una opción del menú del módulo (src/lib/modulos.ts) con su propia ruta: /erp/terceros,
+ * /erp/contratos, /erp/facturas, /erp/emisor y /erp/cuentas. Quien no tiene permiso para una sección va a la primera
+ * que sí puede ver.
+ */
 export default function Erp() {
   const { puede } = useSession();
-  const [params, setParams] = useSearchParams();
-  const disponibles: { id: Pestana; titulo: string }[] = [
+  const { seccion } = useParams();
+  const [params] = useSearchParams();
+  const disponibles: { id: Seccion; titulo: string }[] = [
     ...(puede("terceros") || puede("contabilidad") ? [{ id: "terceros" as const, titulo: "Terceros" }] : []),
     ...(puede("facturacion") || puede("contabilidad")
       ? [
@@ -38,19 +44,29 @@ export default function Erp() {
       : []),
     ...(puede("contabilidad") ? [{ id: "cuentas" as const, titulo: "Plan de cuentas" }] : []),
   ];
-  const pedida = params.get("pestana") as Pestana | null;
-  const activa = disponibles.find((p) => p.id === pedida)?.id ?? disponibles[0]?.id ?? "terceros";
+  if (!disponibles.length)
+    return (
+      <Panel titulo="Sin acceso">
+        <p>Su rol no tiene acceso al ERP. Si lo necesita, pídale al administrador que lo active en Seguridad › Roles y permisos.</p>
+      </Panel>
+    );
+  // Enlaces viejos con ?pestana= siguen funcionando.
+  const pedida = (seccion ?? params.get("pestana")) as Seccion | null;
+  const activa = disponibles.find((p) => p.id === pedida);
+  if (!activa) return <Navigate to={`/erp/${disponibles[0].id}`} replace />;
   return (
     <>
       <div className="page-head">
-        <h1>ERP</h1>
+        <div>
+          <div className="crumbs">ERP</div>
+          <h1>{activa.titulo}</h1>
+        </div>
       </div>
-      <Pestanas etiqueta="Secciones del ERP" pestanas={disponibles} activa={activa} onCambio={(id) => setParams({ pestana: id }, { replace: true })} />
-      {activa === "terceros" && <Terceros />}
-      {activa === "contratos" && <Contratos />}
-      {activa === "facturas" && <Facturas />}
-      {activa === "emisor" && <EmisorConfig />}
-      {activa === "cuentas" && <PlanCuentas />}
+      {activa.id === "terceros" && <Terceros />}
+      {activa.id === "contratos" && <Contratos />}
+      {activa.id === "facturas" && <Facturas />}
+      {activa.id === "emisor" && <EmisorConfig />}
+      {activa.id === "cuentas" && <PlanCuentas />}
     </>
   );
 }

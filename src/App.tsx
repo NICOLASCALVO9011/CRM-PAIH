@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactElement } from "react";
-import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { configured, supabase } from "./lib/supabase";
 import { useSession } from "./lib/session";
 import { ROLES, type Permiso } from "./lib/permisos";
 import { useNombreSistema } from "./lib/nombreSistema";
 import { urlLogo, useMarca } from "./lib/marca";
+import { entradaModulo, moduloDeRuta, modulosVisibles, opcionActiva, opcionesVisibles } from "./lib/modulos";
 import Login from "./pages/Login";
 import Inicio from "./pages/Inicio";
 import Embudo from "./pages/Embudo";
@@ -68,6 +69,10 @@ function Layout() {
   const [pendientes, setPendientes] = useState(0);
   const [sinLeer, setSinLeer] = useState(0);
   const loc = useLocation();
+  const acceso = { puede, esAdmin };
+  const modulos = modulosVisibles(acceso);
+  const modulo = moduloDeRuta(loc.pathname);
+  const opciones = opcionesVisibles(modulo, acceso);
   // Mensajes de WhatsApp sin leer (se revisa al cambiar de página y cada minuto).
   useEffect(() => {
     if (!puede("whatsapp")) return;
@@ -99,9 +104,16 @@ function Layout() {
             {logo ? <img src={logo} className="logo-propio" alt="" /> : <img src="/icono-paih.webp" width={34} height={38} alt="" style={{ borderRadius: 6 }} />}
             <span>
               <b>{nombreSistema}</b>
-              <small>Oportunidades y propuestas</small>
+              <small>{modulo.descripcion}</small>
             </span>
           </NavLink>
+          <nav className="modulos" aria-label="Módulos">
+            {modulos.map((m) => (
+              <Link key={m.id} to={entradaModulo(m, acceso)} className={m.id === modulo.id ? "activo" : ""} aria-current={m.id === modulo.id ? "true" : undefined}>
+                {m.titulo}
+              </Link>
+            ))}
+          </nav>
           <div className="user">
             <span>
               {perfil?.nombre || perfil?.correo} · {perfil ? ROLES[perfil.rol] : ""}
@@ -113,32 +125,22 @@ function Layout() {
         </div>
         <div className="stripe" />
       </header>
-      <nav className="tabs" aria-label="Secciones">
+      {opciones.length > 0 && (
+      <nav className="tabs" aria-label={`Menú de ${modulo.titulo}`}>
         <div className="inner">
-          <NavLink to="/" end>Inicio</NavLink>
-          {puede("embudo") && <NavLink to="/embudo">Embudo</NavLink>}
-          {puede("entidades") && <NavLink to="/entidades">Entidades</NavLink>}
-          {puede("visitas") && <NavLink to="/visitas">Visitas</NavLink>}
-          {puede("propuestas") && (
-            <NavLink to="/propuestas">
-              Propuestas {puedeAprobar && pendientes > 0 && <span className="count" aria-label={`${pendientes} por aprobar`}>{pendientes}</span>}
-            </NavLink>
-          )}
-          {puede("tareas") && <NavLink to="/tareas">Tareas</NavLink>}
-          {puede("pronostico") && <NavLink to="/pronostico">Pronóstico</NavLink>}
-          {puede("informes") && <NavLink to="/informes">Informes</NavLink>}
-          {puede("gerencia") && <NavLink to="/calificacion">Calificación</NavLink>}
-          {puede("whatsapp") && (
-            <NavLink to="/whatsapp">
-              WhatsApp {sinLeer > 0 && <span className="count" aria-label={`${sinLeer} sin leer`}>{sinLeer}</span>}
-            </NavLink>
-          )}
-          {puede("comisiones") && <NavLink to="/comisiones">Comisiones</NavLink>}
-          {(puede("terceros") || puede("facturacion") || puede("contabilidad")) && <NavLink to="/erp">ERP</NavLink>}
-          <NavLink to="/configuracion">Configuración</NavLink>
-          {esAdmin && <NavLink to="/seguridad">Seguridad</NavLink>}
+          <span className="modulo-actual" aria-hidden="true">{modulo.titulo}</span>
+          {opciones.map((o) => {
+            const n = o.aviso === "propuestas" ? (puedeAprobar ? pendientes : 0) : o.aviso === "whatsapp" ? sinLeer : 0;
+            const etiqueta = o.aviso === "propuestas" ? `${n} por aprobar` : `${n} sin leer`;
+            return (
+              <Link key={o.ruta} to={o.ruta} className={opcionActiva(o, loc.pathname) ? "active" : ""} aria-current={opcionActiva(o, loc.pathname) ? "page" : undefined}>
+                {o.titulo} {n > 0 && <span className="count" aria-label={etiqueta}>{n}</span>}
+              </Link>
+            );
+          })}
         </div>
       </nav>
+      )}
       <main className="inner">
         {perfil?.debe_cambiar_clave || recuperando ? <CambiarClave /> : perfilIncompleto(perfil) ? <CompletarPerfil /> : (
         <Routes>
@@ -158,7 +160,8 @@ function Layout() {
           <Route path="/calificacion" element={<Con permiso="gerencia"><Calificacion /></Con>} />
           <Route path="/comisiones" element={<Con permiso="comisiones"><Comisiones /></Con>} />
           <Route path="/whatsapp" element={<Con permiso="whatsapp"><WhatsApp /></Con>} />
-          <Route path="/erp" element={<Con permiso={puede("contabilidad") ? "contabilidad" : puede("facturacion") ? "facturacion" : "terceros"}><Erp /></Con>} />
+          <Route path="/erp" element={<Erp />} />
+          <Route path="/erp/:seccion" element={<Erp />} />
           <Route path="/configuracion" element={<Configuracion />} />
           <Route path="/seguridad" element={esAdmin ? <Seguridad /> : <Navigate to="/" replace />} />
           <Route path="/tarifas" element={<Cotizar modo="tarifas" />} />
