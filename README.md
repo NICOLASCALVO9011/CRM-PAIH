@@ -127,9 +127,11 @@ escriben, las propuestas solo cambian con las funciones del flujo y solo directo
    [`20270201000000_seguridad_controles.sql`](supabase/migrations/20270201000000_seguridad_controles.sql),
    [`20270205000000_auditoria.sql`](supabase/migrations/20270205000000_auditoria.sql),
    [`20270210000000_asistente_ia.sql`](supabase/migrations/20270210000000_asistente_ia.sql),
-   [`20270215000000_whatsapp.sql`](supabase/migrations/20270215000000_whatsapp.sql) y
-   [`20270220000000_endurecer_permisos.sql`](supabase/migrations/20270220000000_endurecer_permisos.sql), y las que siguen en la carpeta, en orden de nombre.
-   Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo.
+   [`20270215000000_whatsapp.sql`](supabase/migrations/20270215000000_whatsapp.sql),
+   [`20270220000000_endurecer_permisos.sql`](supabase/migrations/20270220000000_endurecer_permisos.sql) y
+   [`20270225000000_nombre_sistema.sql`](supabase/migrations/20270225000000_nombre_sistema.sql), y las que siguen en la carpeta, en orden de nombre.
+   Cuando llegue una versión nueva con otro archivo en esa carpeta, ejecute solo el archivo nuevo, o mejor active las
+   [actualizaciones automáticas de la base](#8-actualizaciones-automáticas-de-la-base) y GitHub lo hará por usted.
 3. En **Authentication › Sign In / Providers**, desactive **Allow new users to sign up**. Así solo entra quien usted invite.
 4. En **Authentication › URL Configuration**, ponga en *Site URL* la dirección donde publicará el CRM (por ejemplo `https://crm.paih.co`) y agregue `http://localhost:5173` en *Redirect URLs* para trabajar en su computador.
 5. En **Authentication › Users › Invite user**, invítese primero a usted (quedará como administrador) y luego al resto del equipo.
@@ -340,6 +342,43 @@ Con el tope por defecto de 300 consultas al mes, el máximo es cerca de US$15 (u
 tareas, propuestas y nombre y cargo de los contactos). No se envían correos ni teléfonos de los contactos. Anthropic no
 usa para entrenar lo que se envía por su API. El asistente solo funciona en el sitio publicado (no con `npm run dev`).
 
+### 8. Actualizaciones automáticas de la base
+
+Con esto ya no hay que pegar cada SQL en el SQL Editor: al unir un cambio a `main`, GitHub aplica en la base las
+actualizaciones nuevas de [`supabase/migrations/`](supabase/migrations/), en orden, y anota cuáles quedaron aplicadas
+(flujo [`.github/workflows/base-de-datos.yml`](.github/workflows/base-de-datos.yml)). El estado se ve en el CRM, en
+**Configuración › Sistema › Actualizaciones de la base** (solo administrador). Se hace una sola vez, unos 10 minutos:
+
+1. **Contraseña de la base.** En Supabase, **Project Settings › Database › Database password › Reset database password**.
+   Use una contraseña larga **solo con letras y números** (sin símbolos, para que no haya que codificarla). Guárdela en su gestor de
+   contraseñas. Cambiarla no afecta al CRM publicado: la página y Cloudflare usan otras claves.
+2. **Cadena de conexión.** En Supabase, botón **Connect** (arriba) › pestaña **Connection String** › tipo **URI** › método
+   **Session pooler**. Copie el texto, que empieza por `postgresql://postgres.xxxx:[YOUR-PASSWORD]@aws-...pooler.supabase.com:5432/postgres`,
+   y cambie `[YOUR-PASSWORD]` (con los corchetes) por la contraseña del paso 1.
+3. **Guardarla en GitHub.** En el repositorio: **Settings › Environments › New environment**, nombre `produccion` ›
+   **Configure environment**. En **Environment secrets › Add environment secret**: nombre `SUPABASE_DB_URL`, valor la cadena del
+   paso 2. GitHub la guarda cifrada y nadie la vuelve a ver, ni siquiera usted.
+4. **Anotar lo que ya ejecutó a mano.** En Supabase › **SQL Editor**, pegue y ejecute
+   [`supabase/scripts/registrar_migraciones_aplicadas.sql`](supabase/scripts/registrar_migraciones_aplicadas.sql). Debe terminar con
+   la lista de actualizaciones anotadas. Revisa que las tres más recientes estén de verdad en la base y, si falta alguna, la deja
+   para que GitHub la aplique. No cambia datos del CRM.
+5. **Probar.** En GitHub, **Actions › Base de datos › Run workflow** (deje `produccion` y marque *Solo mostrar*). En el registro del
+   paso «Qué se va a aplicar» verá lo pendiente. Desde ahora, cada vez que una al `main` un cambio con un SQL nuevo, se aplica solo
+   en uno o dos minutos; si algo falla, GitHub le envía un correo y la base queda como estaba antes de esa actualización.
+
+El CRM no tiene una consola para escribir SQL a mano, a propósito: sería la puerta para dañar o extraer datos que la revisión de
+seguridad cerró. Para revisar o corregir algo puntual, siga usando el SQL Editor de Supabase.
+
+#### Llevar el CRM a otro ambiente
+
+El proceso es el mismo para una base de pruebas o para otro servidor: cree otro ambiente en **Settings › Environments** (por ejemplo
+`pruebas`) con su propio `SUPABASE_DB_URL` y corra **Actions › Base de datos › Run workflow** escribiendo ese nombre. Si la base
+está vacía, el flujo aplica todas las actualizaciones en orden (no ejecute ahí `registrar_migraciones_aplicadas.sql`). La base debe ser PostgreSQL con lo que el CRM
+usa de Supabase (usuarios y acceso, Vault, `pg_net`, `pg_cron`): un proyecto Supabase en otra región o cuenta, o Supabase instalado
+en un servidor propio (Docker, Azure, AWS). SQL Server no sirve sin reescribir la base: las reglas de seguridad por fila, las
+funciones y la auditoría están hechas para PostgreSQL. La página se publica en otro Cloudflare Pages (o cualquier hosting de
+archivos estáticos) con `npm run build` y las variables de `.env.example` del ambiente nuevo.
+
 ## Cotizador
 
 El cotizador vive en [`public/cotizador/index.html`](public/cotizador/index.html). Es el mismo cotizador
@@ -480,10 +519,12 @@ psql -d crmtest -f supabase/tests/stub_supabase.sql \
                -f supabase/migrations/20270215000000_whatsapp.sql \
                -f supabase/tests/whatsapp.sql \
                -f supabase/migrations/20270220000000_endurecer_permisos.sql \
-               -f supabase/tests/endurecer_permisos.sql
+               -f supabase/tests/endurecer_permisos.sql \
+               -f supabase/migrations/20270225000000_nombre_sistema.sql \
+               -f supabase/tests/nombre_sistema.sql
 ```
 
-Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK`, `COMISIONES OK`, `PERMISOS OK`, `REPS OK`, `ACEPTACION OK`, `REPARTO OK`, `SEGURIDAD CONTROLES OK`, `AUDITORIA OK`, `ASISTENTE OK`, `WHATSAPP OK` y `ENDURECER PERMISOS OK`. `endurecer_permisos.sql` revisa que no haya procedimientos almacenados, que toda función SECURITY DEFINER fije search_path, que no haya SQL dinámico nuevo y que el visitante anónimo solo pueda llamar las 7 funciones públicas (formulario, propuesta en línea y webhooks de WhatsApp): una función nueva debe cerrarse con `revoke execute ... from public, anon`. `avisos.sql` prueba el formulario de contacto
+Debe terminar con `PRUEBAS OK`, `SEGURIDAD OK`, `AVISOS OK`, `ACTIVIDADES OK`, `AVISOS DIARIOS OK`, `DIAS POR ETAPA OK`, `GUIA OK`, `COMITE OK`, `DIAGNOSTICO OK`, `VISITAS OK`, `SEGUIMIENTO PROPUESTAS OK`, `PERDIDAS OK`, `APROBACION AUTOMATICA OK`, `PRONOSTICO OK`, `SALUD OK`, `PROBABILIDAD OK`, `PLANTILLAS OK`, `INFORMES OK`, `POSTVENTA OK`, `MI DIA OK`, `MOMENTOS OK`, `FORMULARIO OK`, `FUSION OK`, `COMISIONES OK`, `PERMISOS OK`, `REPS OK`, `ACEPTACION OK`, `REPARTO OK`, `SEGURIDAD CONTROLES OK`, `AUDITORIA OK`, `ASISTENTE OK`, `WHATSAPP OK`, `ENDURECER PERMISOS OK` y `NOMBRE SISTEMA OK`. `endurecer_permisos.sql` revisa que no haya procedimientos almacenados, que toda función SECURITY DEFINER fije search_path, que no haya SQL dinámico nuevo y que el visitante anónimo solo pueda llamar las 7 funciones públicas (formulario, propuesta en línea y webhooks de WhatsApp): una función nueva debe cerrarse con `revoke execute ... from public, anon`. `avisos.sql` prueba el formulario de contacto
 (sin clave no entra nada, entidad nueva o existente, freno contra abuso) y el envío de correos con una imitación
 de Resend; `stub_avisos.sql` imita pg_net y el Vault. `seguridad.sql` intenta abusos por la API (registrarse sin
 invitación, borrar oportunidades siendo comercial, textos gigantes, tarifas con código) y comprueba que la base los rechaza. `stub_supabase.sql` imita lo mínimo de Supabase (usuarios y roles) y no se usa en producción.

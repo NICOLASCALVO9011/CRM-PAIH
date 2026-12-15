@@ -19,6 +19,7 @@
     "read-excel-file": "9.3.20"
   },
   "devDependencies": {
+    "@types/node": "22.20.8",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
     "@vitejs/plugin-react": "4.7.0",

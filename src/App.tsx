@@ -3,6 +3,7 @@ import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { configured, supabase } from "./lib/supabase";
 import { useSession } from "./lib/session";
 import { ROLES, type Permiso } from "./lib/permisos";
+import { useNombreSistema } from "./lib/nombreSistema";
 import Login from "./pages/Login";
 import Inicio from "./pages/Inicio";
 import Embudo from "./pages/Embudo";
@@ -58,6 +59,7 @@ function Con({ permiso, children }: { permiso: Permiso; children: ReactElement }
 
 function Layout() {
   const { perfil, puedeAprobar, puede, esAdmin, salir } = useSession();
+  const nombreSistema = useNombreSistema(true);
   const [pendientes, setPendientes] = useState(0);
   const [sinLeer, setSinLeer] = useState(0);
   const loc = useLocation();
@@ -91,7 +93,7 @@ function Layout() {
           <NavLink to="/" className="logo">
             <img src="/icono-paih.webp" width={34} height={38} alt="" style={{ borderRadius: 6 }} />
             <span>
-              <b>PAIH · CRM</b>
+              <b>{nombreSistema}</b>
               <small>Oportunidades y propuestas</small>
             </span>
           </NavLink>

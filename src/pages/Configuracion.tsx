@@ -12,6 +12,7 @@ import { nombreCompletoValido } from "../components/CompletarPerfil";
 import { ErrorBox, Panel, Pestanas } from "../components/ui";
 import { ComisionesConfig } from "../components/ComisionesConfig";
 import { AsistenteConfig } from "../components/AsistenteConfig";
+import { SistemaConfig } from "../components/SistemaConfig";
 import { DEPARTAMENTOS } from "../lib/divipola";
 
 function MiPerfil() {
@@ -970,7 +971,7 @@ function RespuestaContacto() {
   );
 }
 
-type PestanaConfig = "perfil" | "reglas" | "guia" | "correos" | "asistente" | "comisiones";
+type PestanaConfig = "perfil" | "reglas" | "guia" | "correos" | "asistente" | "comisiones" | "sistema";
 
 export default function Configuracion() {
   const { esAdmin, puede } = useSession();
@@ -987,6 +988,7 @@ export default function Configuracion() {
         ] as const)
       : []),
     ...(negocio && puede("comisiones") ? ([{ id: "comisiones", titulo: "Comisiones" }] as const) : []),
+    ...(esAdmin ? ([{ id: "sistema", titulo: "Sistema" }] as const) : []),
   ];
   const pedida = params.get("pestana") as PestanaConfig | null;
   const activa = pestanas.some((p) => p.id === pedida) ? pedida! : negocio ? "reglas" : "perfil";
@@ -1011,6 +1013,7 @@ export default function Configuracion() {
         {activa === "correos" && <div className="grid2"><div className="stack"><Plantillas /></div><div className="stack"><Reparto /><RespuestaContacto /><Avisos /></div></div>}
         {activa === "asistente" && <AsistenteConfig />}
         {activa === "comisiones" && <div className="grid2"><ComisionesConfig /><div /></div>}
+        {activa === "sistema" && <SistemaConfig />}
       </div>
     </>
   );
