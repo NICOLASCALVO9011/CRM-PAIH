@@ -66,7 +66,7 @@ export function ResumenesConfig() {
   if (c.resumen_hora === undefined) {
     return (
       <Panel titulo="Resúmenes automáticos" color="adm">
-        <p className="note">Falta aplicar en la base la actualización 20270305000000_resumenes_automaticos (vea el README, «Actualizaciones de la base»).</p>
+        <p className="note">Falta aplicar en la base la actualización 20270310000000_resumenes_automaticos (vea el README, «Actualizaciones de la base»).</p>
       </Panel>
     );
   }
@@ -125,7 +125,7 @@ export function ResumenesConfig() {
         <div className="warnbox">Los avisos por correo están apagados en Correos y solicitudes › Avisos por correo: mientras sigan así no sale ningún resumen.</div>
       )}
       {estado && estado.programada === false && (
-        <div className="warnbox">La tarea programada «paih-automatizaciones» no existe en la base. Vuelva a ejecutar 20270305000000_resumenes_automaticos.sql.</div>
+        <div className="warnbox">La tarea programada «paih-automatizaciones» no existe en la base. Vuelva a ejecutar 20270310000000_resumenes_automaticos.sql.</div>
       )}
       <div className="grid2">
         <Panel titulo="Resumen diario a cada persona" color="adm">

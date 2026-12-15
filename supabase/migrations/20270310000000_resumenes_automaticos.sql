@@ -1,5 +1,5 @@
 -- Resúmenes automáticos por correo (y por WhatsApp a quien lo tenga activado en Mi perfil).
--- Ejecutar después de 20270301000000_revision_seguridad.sql.
+-- Ejecutar después de 20270305000000_invitar_usuario.sql.
 --
 --  1. Resumen diario a cada persona del equipo, a la hora y los días que elija el gerente comercial
 --     (por defecto 7 a. m., lunes a viernes, hora de Colombia): sus tareas vencidas y de hoy, sus visitas de

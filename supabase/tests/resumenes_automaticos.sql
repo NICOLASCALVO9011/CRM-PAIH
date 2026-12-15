@@ -1,4 +1,4 @@
--- Pruebas del resumen diario y el informe semanal. Correr con 20270305000000_resumenes_automaticos.sql aplicada.
+-- Pruebas del resumen diario y el informe semanal. Correr con 20270310000000_resumenes_automaticos.sql aplicada.
 \set ON_ERROR_STOP on
 reset role;
 delete from avisos;

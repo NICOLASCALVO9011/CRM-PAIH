@@ -87,7 +87,9 @@ ARCHIVOS=(
   supabase/tests/nombre_sistema.sql
   supabase/migrations/20270301000000_revision_seguridad.sql
   supabase/tests/revision_seguridad.sql
-  supabase/migrations/20270305000000_resumenes_automaticos.sql
+  supabase/migrations/20270305000000_invitar_usuario.sql
+  supabase/tests/invitar_usuario.sql
+  supabase/migrations/20270310000000_resumenes_automaticos.sql
   supabase/tests/resumenes_automaticos.sql
   supabase/tests/endurecer_permisos.sql
 )
