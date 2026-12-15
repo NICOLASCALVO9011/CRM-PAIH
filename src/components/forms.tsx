@@ -10,6 +10,7 @@ import { DEPARTAMENTOS, buscarDepartamento, buscarMunicipio, municipioPorCodigo,
 import { correoValido, limpiar, telefonoNormalizado } from "../lib/validar";
 import { useConfirmar } from "./Confirmar";
 import { useNombreEmpresa } from "../lib/nombreSistema";
+import { useTratamientos } from "../lib/tratamientos";
 
 /** Municipio guardado de una entidad: por su código o, en entidades antiguas, por el nombre escrito. */
 function ubicacionInicial(e?: Entidad | null) {
@@ -282,7 +283,9 @@ export function ContactoForm({
   onGuardado: Guardado<Contacto>;
 }) {
   const { confirmar } = useConfirmar();
+  const tratamientos = useTratamientos();
   const base = {
+    tratamiento: contacto?.tratamiento ?? "",
     nombre: contacto?.nombre ?? "",
     cargo: contacto?.cargo ?? "",
     correo: contacto?.correo ?? "",
@@ -334,9 +337,21 @@ export function ContactoForm({
       extra={contacto ? <button type="button" className="danger" onClick={borrar}>Eliminar</button> : undefined}
     >
       <div className="row">
+        <label style={{ width: 150 }}>
+          Tratamiento
+          <select value={f.v.tratamiento} onChange={(e) => f.set("tratamiento", e.target.value)} title="Va en la carta de la propuesta y en los correos: «Doctora Ana Pérez», «Estimada Dra. Pérez»">
+            <option value="">Ninguno</option>
+            {tratamientos.map((t) => (
+              <option key={t.titulo} value={t.titulo}>
+                {t.titulo} ({t.abrev})
+              </option>
+            ))}
+            {f.v.tratamiento && !tratamientos.some((t) => t.titulo === f.v.tratamiento) && <option value={f.v.tratamiento}>{f.v.tratamiento}</option>}
+          </select>
+        </label>
         <label className="grow">
           Nombre
-          <input value={f.v.nombre} onChange={(e) => f.set("nombre", e.target.value)} required autoFocus />
+          <input value={f.v.nombre} onChange={(e) => f.set("nombre", e.target.value)} required autoFocus placeholder="Sin «Dr.» ni «Dra.»: eso va en Tratamiento" />
         </label>
         <label className="grow">
           Cargo

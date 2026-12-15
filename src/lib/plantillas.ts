@@ -12,7 +12,10 @@ export interface PlantillaCorreo {
 
 /** Variables que se pueden usar en una plantilla, con su explicación. */
 export const VARIABLES: [string, string][] = [
+  ["saludo", "Saludo con el tratamiento: «Estimada Dra. Ana Pérez» (sin tratamiento: «Estimado(a) Ana Pérez»)"],
   ["gerente", "Nombre del gerente (o del contacto elegido)"],
+  ["gerente_con_tratamiento", "Nombre con su tratamiento: «Dra. Ana Pérez»"],
+  ["tratamiento", "Solo el tratamiento abreviado: «Dra.» (vacío si el contacto no tiene)"],
   ["gerente_cargo", "Cargo del contacto"],
   ["entidad", "Nombre de la entidad"],
   ["ciudad", "Municipio de la entidad"],

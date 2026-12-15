@@ -44,6 +44,8 @@ export interface Contacto {
   id: string;
   entidad_id: string;
   nombre: string;
+  /** Título completo («Doctora»); vacío = sin tratamiento. Ver src/lib/tratamientos.ts. */
+  tratamiento: string;
   cargo: string;
   correo: string;
   telefono: string;
@@ -221,6 +223,7 @@ export interface Evento {
 export interface Configuracion {
   id: 1;
   tarifas: Record<string, number>;
+  tratamientos?: import("./tratamientos").Tratamiento[];
   prefijo: string;
   cargo_director: string;
   dias_seguimiento: number;

@@ -111,6 +111,8 @@ ARCHIVOS=(
   supabase/migrations/20270415000000_erp_tesoreria.sql
   supabase/tests/erp_tesoreria.sql
   supabase/tests/endurecer_permisos.sql
+  supabase/migrations/20270416000000_tratamiento_contactos.sql
+  supabase/tests/tratamiento_contactos.sql
 )
 
 # Toda migración debe estar en la lista (así nadie olvida agregar la suya).

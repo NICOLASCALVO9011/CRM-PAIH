@@ -18,12 +18,14 @@ import { ComitePanel } from "../components/ComitePanel";
 import { MarcarPago } from "../components/MarcarPago";
 import { usePuedeVerComisiones } from "../lib/comisiones";
 import { AsistentePanel } from "../components/AsistentePanel";
+import { buscarTratamiento, nombreConTratamiento, useTratamientos } from "../lib/tratamientos";
 import { CalificacionPanel } from "../components/CalificacionPanel";
 import type { CorreoIA } from "../lib/asistente";
 import { useConfirmar } from "../components/Confirmar";
 
 export default function OportunidadPage() {
   const { confirmar, avisar } = useConfirmar();
+  const tratamientos = useTratamientos();
   const { id = "" } = useParams();
   const nav = useNavigate();
   const { nombre, puedeAprobar, puede } = useSession();
@@ -216,7 +218,7 @@ export default function OportunidadPage() {
               <dt>Entidad</dt>
               <dd><Link to={`/entidades/${o.entidad_id}`}>{o.entidades?.nombre}</Link>{o.entidades?.ciudad ? ` · ${o.entidades.ciudad}` : ""}</dd>
               <dt>Gerente</dt>
-              <dd>{gerente ? `${gerente.nombre}${gerente.cargo ? ", " + gerente.cargo : ""}` : <Link to={`/entidades/${o.entidad_id}`}>Agregar gerente</Link>}</dd>
+              <dd>{gerente ? `${nombreConTratamiento(gerente.nombre, buscarTratamiento(gerente.tratamiento, tratamientos))}${gerente.cargo ? ", " + gerente.cargo : ""}` : <Link to={`/entidades/${o.entidad_id}`}>Agregar gerente</Link>}</dd>
               <dt>Valor mensual</dt>
               <dd className="money">{cop(o.valor_mensual)}</dd>
               <dt>Valor año 1</dt>

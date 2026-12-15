@@ -12,7 +12,7 @@ import { Cargando, ErrorBox, Pill } from "../components/ui";
 import { EntidadForm } from "../components/forms";
 import { useConfirmar } from "../components/Confirmar";
 
-type Fila = Entidad & { contactos: Pick<Contacto, "nombre" | "cargo" | "es_gerente" | "correo" | "telefono">[]; oportunidades: { id: string; etapa: string }[] };
+type Fila = Entidad & { contactos: Pick<Contacto, "nombre" | "tratamiento" | "cargo" | "es_gerente" | "correo" | "telefono">[]; oportunidades: { id: string; etapa: string }[] };
 
 export default function Entidades() {
   const nav = useNavigate();
@@ -24,7 +24,7 @@ export default function Entidades() {
   const [momento, setMomento] = useState("");
   const [nueva, setNueva] = useState(false);
   const q = useQuery(
-    () => supabase.from("entidades").select("*, contactos(nombre,cargo,es_gerente,correo,telefono), oportunidades(id,etapa)").order("nombre"),
+    () => supabase.from("entidades").select("*, contactos(nombre,tratamiento,cargo,es_gerente,correo,telefono), oportunidades(id,etapa)").order("nombre"),
     [],
   );
   const filas = useMemo(() => {
@@ -54,10 +54,10 @@ export default function Entidades() {
 
   const exportar = () =>
     descargarCSV(`entidades-paih-${new Date().toISOString().slice(0, 10)}.csv`, [
-      ["Entidad", "NIT", "Tipo", "Complejidad", "Municipio", "Departamento", "Código DANE", "Sedes", "Camas", "Estado", "Origen", "Gerente", "Cargo", "Correo", "Teléfono", "Responsable", "Sistema de información", "Versión", "Informes hoy", "Contrato vence", "Mes de presupuesto", "Último contacto"],
+      ["Entidad", "NIT", "Tipo", "Complejidad", "Municipio", "Departamento", "Código DANE", "Sedes", "Camas", "Estado", "Origen", "Tratamiento", "Gerente", "Cargo", "Correo", "Teléfono", "Responsable", "Sistema de información", "Versión", "Informes hoy", "Contrato vence", "Mes de presupuesto", "Último contacto"],
       ...filas.map((e) => {
         const g = e.contactos.find((c) => c.es_gerente);
-        return [e.nombre, e.nit, e.tipo === "ese" ? "ESE" : "Privada", e.complejidad, e.ciudad, e.departamento, e.municipio_codigo ?? "", e.sedes, e.camas ?? "", ESTADO_ENTIDAD[e.estado], ORIGENES[e.origen] ?? "", g?.nombre ?? "", g?.cargo ?? "", g?.correo ?? "", g?.telefono ?? "", nombre(e.responsable_id), e.sistema_informacion, e.sistema_version, INFORMES_ACTUALES[e.informes_actuales] ?? "", e.informes_vencen ?? "", e.mes_presupuesto ? MESES[e.mes_presupuesto - 1] : "", e.ultimo_contacto ? e.ultimo_contacto.slice(0, 10) : ""];
+        return [e.nombre, e.nit, e.tipo === "ese" ? "ESE" : "Privada", e.complejidad, e.ciudad, e.departamento, e.municipio_codigo ?? "", e.sedes, e.camas ?? "", ESTADO_ENTIDAD[e.estado], ORIGENES[e.origen] ?? "", g?.tratamiento ?? "", g?.nombre ?? "", g?.cargo ?? "", g?.correo ?? "", g?.telefono ?? "", nombre(e.responsable_id), e.sistema_informacion, e.sistema_version, INFORMES_ACTUALES[e.informes_actuales] ?? "", e.informes_vencen ?? "", e.mes_presupuesto ? MESES[e.mes_presupuesto - 1] : "", e.ultimo_contacto ? e.ultimo_contacto.slice(0, 10) : ""];
       }),
     ]);
 

@@ -8,6 +8,7 @@ import { ESTADO_PROPUESTA } from "../lib/format";
 import { nitLegible } from "../lib/nit";
 import { useLogoEmbebido, useMarca } from "../lib/marca";
 import { useNombreEmpresa } from "../lib/nombreSistema";
+import { buscarTratamiento, useTratamientos } from "../lib/tratamientos";
 
 interface Datos {
   op: (Oportunidad & { entidades: Entidad | null }) | null;
@@ -26,6 +27,7 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
   const [sp, setSp] = useSearchParams();
   const empresa = useNombreEmpresa();
   const logoEmbebido = useLogoEmbebido(useMarca().logo);
+  const tratamientos = useTratamientos();
   const propuestaId = sp.get("propuesta");
   const { perfil, perfiles, puedeAprobar, nombre } = useSession();
   const frame = useRef<HTMLIFrameElement>(null);
@@ -93,6 +95,7 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
     const w = frame.current?.contentWindow;
     if (!w || !datos || !listo.current) return;
     const e = datos.op?.entidades;
+    const trat = buscarTratamiento(datos.gerente?.tratamiento, tratamientos);
     w.postMessage(
       {
         type: "paih:load",
@@ -101,6 +104,7 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
         director: firmanteNombre || `Director comercial ${empresa}`,
         directorRole: firmanteCargo || datos.config.cargo_director,
         rates: datos.config.tarifas,
+        tratamientos,
         canEditRates: modo === "tarifas" && puedeAprobar,
         entity: e
           ? {
@@ -110,6 +114,9 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
               "ent-type": e.tipo,
               "ent-level": e.complejidad,
               "ent-sites": String(e.sedes || 1),
+              "ent-manager-trat": trat?.titulo ?? "",
+              "ent-manager-trat-abrev": trat?.abrev ?? "",
+              "ent-manager-genero": trat?.genero ?? "",
               "ent-manager": datos.gerente?.nombre ?? "",
               "ent-manager-role": datos.gerente?.cargo || "Gerente general",
               seller: elaboradaPor,
@@ -119,7 +126,7 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
       },
       window.location.origin,
     );
-  }, [datos, modo, puedeAprobar, aPropuestaCotizador, firmanteNombre, firmanteCargo, elaboradaPor, empresa, logoEmbebido]);
+  }, [datos, tratamientos, modo, puedeAprobar, aPropuestaCotizador, firmanteNombre, firmanteCargo, elaboradaPor, empresa, logoEmbebido]);
 
   useEffect(() => {
     enviarCarga();

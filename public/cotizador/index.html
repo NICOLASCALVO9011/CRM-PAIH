@@ -220,7 +220,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
           <label>Sedes<input id="ent-sites" type="number" min="1" value="1" style="width:76px"></label>
         </div>
         <div class="row">
-          <label class="field-grow">Nombre del gerente<input id="ent-manager" value="Dr(a). Nombre Apellido"></label>
+          <label>Tratamiento<select id="ent-manager-trat" style="width:150px"><option value="">Ninguno</option></select></label>
+          <input type="hidden" id="ent-manager-trat-abrev"><input type="hidden" id="ent-manager-genero">
+          <label class="field-grow">Nombre del gerente<input id="ent-manager" value="Nombre Apellido"></label>
           <label>Cargo<input id="ent-manager-role" value="Gerente general" style="width:170px"></label>
           <label class="field-grow">Elaborada por<input id="seller" value="Equipo comercial PAIH"></label>
         </div>
@@ -416,11 +418,29 @@ const IVA_PCT=19;
 const ivaDe=v=>Math.round(Math.round(v)*IVA_PCT/100);
 const conIva=v=>Math.round(v)+ivaDe(v);
 const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const ENT_FIELDS=["ent-name","ent-nit","ent-city","ent-type","ent-level","ent-sites","ent-manager","ent-manager-role","seller","desc-esp"];
+const ENT_FIELDS=["ent-name","ent-nit","ent-city","ent-type","ent-level","ent-sites","ent-manager-trat","ent-manager-trat-abrev","ent-manager-genero","ent-manager","ent-manager-role","seller","desc-esp"];
 const CHECKS=["annual","pilot","resell","iva"];
+// Tratamiento del gerente (Doctora, Señor…): el CRM manda su lista (Configuración › Reglas › Tratamientos).
+// Se guarda el título y, al lado, su abreviatura y género, para que la propuesta salga igual aunque la lista cambie.
+let TRATAMIENTOS=[["Doctor","Dr.","m"],["Doctora","Dra.","f"],["Señor","Sr.","m"],["Señora","Sra.","f"],["Ingeniero","Ing.","m"],
+  ["Ingeniera","Ing.","f"],["Licenciado","Lic.","m"],["Licenciada","Lic.","f"]].map(([titulo,abrev,genero])=>({titulo,abrev,genero}));
+const TRAT_FIELDS=["ent-manager-trat","ent-manager-trat-abrev","ent-manager-genero"];
+function setEnt(k,v){const el=$(k); v=v==null?"":String(v);
+  if(el.tagName==="SELECT"&&v!==""&&![...el.options].some(o=>o.value===v)){const o=document.createElement("option");o.value=o.textContent=v;el.appendChild(o);}
+  el.value=v;}
+function tratOpciones(){const sel=$("ent-manager-trat"), v=sel.value;
+  sel.innerHTML='<option value="">Ninguno</option>'+TRATAMIENTOS.map(t=>`<option value="${esc(t.titulo)}">${esc(t.titulo)} (${esc(t.abrev)})</option>`).join("");
+  setEnt("ent-manager-trat",v);}
+function tratDeLista(){const v=$("ent-manager-trat").value, t=TRATAMIENTOS.find(x=>x.titulo===v);
+  $("ent-manager-trat-abrev").value=t?t.abrev:v; $("ent-manager-genero").value=t?t.genero:"";}
+// «Doctora», «Dra. Ana Pérez» y «Estimada Dra. Ana Pérez» (vacíos si no tiene tratamiento).
+function trato(){const titulo=$("ent-manager-trat").value.trim(), abrev=$("ent-manager-trat-abrev").value.trim()||titulo, g=$("ent-manager-genero").value, nombre=$("ent-manager").value.trim();
+  const con=titulo&&nombre?abrev+" "+nombre:nombre;
+  return {titulo,nombre,con,saludo:titulo&&nombre?(g==="f"?"Estimada":g==="m"?"Estimado":"Estimado(a)")+" "+con:""};}
+tratOpciones();
 
 const saved = store.get("paih-entity");
-if(saved){ for(const k of ENT_FIELDS) if(saved[k]!=null) $(k).value=saved[k];
+if(saved){ for(const k of ENT_FIELDS) if(saved[k]!=null) setEnt(k,saved[k]);
   for(const k of CHECKS) if(saved[k]!=null) $(k).checked=saved[k]; }
 
 function areaOptions(sel){return Object.keys(AREAS).map(a=>`<option${a===sel?" selected":""}>${esc(a)}</option>`).join("")}
@@ -557,11 +577,12 @@ $("send").onclick=()=>{
   $("copy-msg").textContent=`Propuesta ${r.num} enviada a aprobación. El director la aprueba en la pestaña Propuestas.`;
 };
 $("new-prop").onclick=()=>{currentId=null;saveReg();users=[];renderRows();
-  ["ent-name","ent-nit","ent-city","ent-manager"].forEach(k=>$(k).value="");$("ent-sites").value=1;calc();$("ent-name").focus();
+  ["ent-name","ent-nit","ent-city","ent-manager",...TRAT_FIELDS].forEach(k=>setEnt(k,""));$("ent-sites").value=1;calc();$("ent-name").focus();
   $("copy-msg").textContent="Nueva propuesta en blanco. Llene la entidad y los usuarios.";};
 function openProp(id){const r=reg.find(x=>x.id===id); if(!r) return;
   currentId=id; users=JSON.parse(JSON.stringify(r.snap.users));
-  ENT_FIELDS.forEach(k=>{if(r.snap.ent[k]!=null)$(k).value=r.snap.ent[k]}); CHECKS.forEach(k=>{if(r.snap.ent[k]!=null)$(k).checked=r.snap.ent[k]});
+  TRAT_FIELDS.forEach(k=>setEnt(k,""));
+  ENT_FIELDS.forEach(k=>{if(r.snap.ent[k]!=null)setEnt(k,r.snap.ent[k])}); CHECKS.forEach(k=>{if(r.snap.ent[k]!=null)$(k).checked=r.snap.ent[k]});
   if(!sameSnap(r.snap.rates,rates)){rates=Object.assign({},rates,r.snap.rates);store.set("paih-rates-v3",rates);renderRates();}
   saveReg(); renderRows(); calc(); location.hash="cotizar";}
 let openBox=null;
@@ -751,14 +772,15 @@ function renderDoc(q){
   const mods=MODULES.map(m=>{const on=TIER_ORDER[m.t]<=TIER_ORDER[q.pkg];const u=ups.find(x=>x.id===m.t);
     return `<div class="mod ${on?"":"opt"}"><b style="background:var(${m.c})">${m.n}${on?"":" · Opción de compra"}</b><span>${m.d}</span>${on?"":`<span class="up">Con paquete ${u.short}: + ${fmt(u.impl)} y + ${fmt(u.mes)}/mes${q.iva?" más IVA":""}</span>`}</div>`;}).join("");
   const upRows=ups.map(u=>`<tr><td>Pasar a paquete <b>${u.name}</b>: agrega ${u.adds}</td><td class="r money">${opc(u.impl)}</td><td class="r money">${opc(u.mes)}</td></tr>`).join("");
-  const vend=vendedor(), parr=p=>`<p>${p.map(([t,b])=>b?`<b>${esc(t)}</b>`:esc(t)).join("")}</p>`;
+  const vend=vendedor(), tr=trato(), parr=p=>`<p>${p.map(([t,b])=>b?`<b>${esc(t)}</b>`:esc(t)).join("")}</p>`;
   docPrintCss();
   $("doc").innerHTML=`
   <div class="doc-carta">
     <div class="carta-membrete"><img src="${LOGO}" alt="${esc(EMPRESA)}"><div class="stripe"></div></div>
     <p class="carta-fecha">${fmtDate(docDate())}</p>
-    <p class="carta-dest">Señor(a)<br><b>${esc($("ent-manager").value)||"Gerente"}</b><br>${esc($("ent-manager-role").value)}<br>${esc(name)}${$("ent-city").value?`<br>${esc($("ent-city").value)}`:""}</p>
+    <p class="carta-dest">${esc(tr.titulo||"Señor(a)")}<br><b>${esc(tr.nombre)||"Gerente"}</b><br>${esc($("ent-manager-role").value)}<br>${esc(name)}${$("ent-city").value?`<br>${esc($("ent-city").value)}`:""}</p>
     <p class="carta-asunto"><b>Asunto:</b> propuesta comercial ${esc(docNo())} de tableros de analítica hospitalaria</p>
+    ${tr.saludo?`<p>${esc(tr.saludo)}:</p>`:""}
     ${cartaParrafos(q).map(parr).join("")}
     <p style="margin-top:22px">Cordialmente,</p>
     <p class="carta-firma"><b>${esc(vend.nombre)}</b>${vend.cargo?`<br>${esc(vend.cargo)}`:""}<br>${esc(FIRMA())}</p>
@@ -775,7 +797,7 @@ function renderDoc(q){
       <h4>1. Destinatario</h4>
       <p><b>${esc(name)}</b>${$("ent-nit").value?` · NIT ${esc($("ent-nit").value)}`:""}${$("ent-city").value?` · ${esc($("ent-city").value)}`:""}<br>
       ${type}, complejidad ${esc($("ent-level").value.toLowerCase())}, ${q.sites} sede(s).<br>
-      Atención: <b>${esc($("ent-manager").value)}</b>, ${esc($("ent-manager-role").value)}</p>
+      Atención: <b>${esc(tr.con)}</b>, ${esc($("ent-manager-role").value)}</p>
     </section>
     <section class="quienes">
       <h4>2. Quiénes somos</h4>
@@ -848,12 +870,13 @@ function renderDoc(q){
     </section>
     <div class="sign">
       <div>${esc($("seller").value)}<br>${esc(FIRMA())}${apprLine()}</div>
-      <div>${esc($("ent-manager").value)}<br>${esc($("ent-manager-role").value)} · ${esc(name)}</div>
+      <div>${esc(tr.con)}<br>${esc($("ent-manager-role").value)} · ${esc(name)}</div>
     </div>
   </div>`;
 }
 
 ENT_FIELDS.forEach(id=>$(id).addEventListener("input",calc));
+$("ent-manager-trat").addEventListener("change",()=>{tratDeLista();calc();});
 CHECKS.forEach(id=>$(id).addEventListener("change",calc));
 
 $("copy").onclick=()=>{
@@ -904,7 +927,7 @@ async function buildWord(){
   const dest=[H("1. Destinatario"),
     P([T(name,{bold:true}),T(($("ent-nit").value?" · NIT "+$("ent-nit").value:"")+($("ent-city").value?" · "+$("ent-city").value:""))]),
     P(`${type}, complejidad ${$("ent-level").value.toLowerCase()}, ${q.sites} sede(s).`),
-    P([T("Atención: "),T($("ent-manager").value,{bold:true}),T(", "+$("ent-manager-role").value)])];
+    P([T("Atención: "),T(trato().con,{bold:true}),T(", "+$("ent-manager-role").value)])];
   const runs=p=>p.map(([t,b])=>T(t,b?{bold:true}:{}));
   const topB=c=>({top:{style:BorderStyle.SINGLE,size:24,color:c},bottom:{style:BorderStyle.SINGLE,size:4,color:HEX.line},left:{style:BorderStyle.SINGLE,size:4,color:HEX.line},right:{style:BorderStyle.SINGLE,size:4,color:HEX.line}});
   const pilares=new Table({width:full,rows:[new TableRow({children:PILARES.map(([t,d,c])=>cell([P([T(t,{bold:true,color:HEX.navy})],{spacing:{after:40}}),P([T(d,{size:18,color:"3A4A60"})],{spacing:{after:0}})],{borders:topB(HEX[c]),width:{size:33,type:WidthType.PERCENTAGE}}))})]});
@@ -922,8 +945,9 @@ async function buildWord(){
     new Paragraph({children:[new ImageRun({data:logo.data,transformation:{width:170,height:Math.round(170*logo.h/logo.w)}})],spacing:{after:80}}),
     stripe,
     LP([T(fmtDate(docDate()),{color:HEX.muted})],{spacing:{before:360,after:240}}),
-    LP([T("Señor(a)"),new TextRun({break:1}),T($("ent-manager").value||"Gerente",{bold:true}),new TextRun({break:1}),T($("ent-manager-role").value),new TextRun({break:1}),T(name),...($("ent-city").value?[new TextRun({break:1}),T($("ent-city").value)]:[])],{spacing:{after:240}}),
+    LP([T(trato().titulo||"Señor(a)"),new TextRun({break:1}),T(trato().nombre||"Gerente",{bold:true}),new TextRun({break:1}),T($("ent-manager-role").value),new TextRun({break:1}),T(name),...($("ent-city").value?[new TextRun({break:1}),T($("ent-city").value)]:[])],{spacing:{after:240}}),
     LP([T("Asunto: ",{bold:true}),T(`propuesta comercial ${docNo()} de tableros de analítica hospitalaria`)],{spacing:{after:240}}),
+    ...(trato().saludo?[LP(trato().saludo+":")]:[]),
     ...cartaParrafos(q).map(p=>LP(runs(p),{alignment:AlignmentType.JUSTIFIED})),
     LP("Cordialmente,",{spacing:{before:240,after:720}}),
     LP([T(vend.nombre,{bold:true}),...(vend.cargo?[new TextRun({break:1}),T(vend.cargo)]:[]),new TextRun({break:1}),T(FIRMA())]),
@@ -992,7 +1016,7 @@ async function buildWord(){
   const sign=new Table({width:full,borders:noB,rows:[new TableRow({children:[
     cell([P($("seller").value),P([T(FIRMA(),{size:18,color:HEX.muted})]),...(cur()&&cur().approvedAt?[P([T(`Aprobó: ${cur().approvedBy} · ${cfg.directorRole} · ${stamp(cur().approvedAt)}`,{size:16,color:HEX.muted,italics:true})])]:[])],{borders:signB,width:{size:45,type:WidthType.PERCENTAGE}}),
     cell(P(""),{borders:noB,width:{size:10,type:WidthType.PERCENTAGE}}),
-    cell([P($("ent-manager").value),P([T($("ent-manager-role").value+" · "+name,{size:18,color:HEX.muted})])],{borders:signB,width:{size:45,type:WidthType.PERCENTAGE}})]})]});
+    cell([P(trato().con),P([T($("ent-manager-role").value+" · "+name,{size:18,color:HEX.muted})])],{borders:signB,width:{size:45,type:WidthType.PERCENTAGE}})]})]});
 
   const doc=new Document({creator:EMPRESA,title:"Propuesta comercial "+docNo(),styles:{default:{document:{run:{font:FONT,size:20}}}},
     numbering:{config:[{reference:"paih-bullets",levels:[{level:0,format:D.LevelFormat.BULLET,text:"◆",alignment:AlignmentType.LEFT,style:{run:{color:HEX.teal,size:16},paragraph:{indent:{left:420,hanging:280}}}}]}]},
@@ -1072,6 +1096,11 @@ renderRows(); renderRates(); calc(); renderReg(); route();
         setEmpresa(m.brand.empresa);
         if(typeof m.brand.logo==="string"&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(m.brand.logo)&&m.brand.logo.length<1000000) LOGO=m.brand.logo;
       }
+      if(Array.isArray(m.tratamientos)){
+        const l=m.tratamientos.filter(t=>t&&typeof t.titulo==="string"&&t.titulo.trim()).slice(0,30)
+          .map(t=>({titulo:t.titulo.trim().slice(0,30),abrev:String(t.abrev||t.titulo).trim().slice(0,12),genero:t.genero==="f"||t.genero==="m"?t.genero:""}));
+        if(l.length){TRATAMIENTOS=l;tratOpciones();}
+      }
       cfg.director=m.director||cfg.director; cfg.directorRole=m.directorRole||cfg.directorRole;
       $("cfg-director").value=cfg.director; $("cfg-director-role").value=cfg.directorRole;
       canEditRates=!!m.canEditRates&&MODE!=="cliente";
@@ -1084,12 +1113,20 @@ renderRows(); renderRates(); calc(); renderReg(); route();
         const s=m.proposal.snap;
         applyProposal(m.proposal);
         users=cleanUsers(s.users); $("desc-esp").value="0";
-        ENT_FIELDS.forEach(k=>{if(s.ent&&s.ent[k]!=null)$(k).value=s.ent[k]}); CHECKS.forEach(k=>{if(s.ent&&s.ent[k]!=null)$(k).checked=s.ent[k]});
+        TRAT_FIELDS.forEach(k=>setEnt(k,""));
+        ENT_FIELDS.forEach(k=>{if(s.ent&&s.ent[k]!=null)setEnt(k,s.ent[k])});
+        // Propuesta hecha antes de que existiera el tratamiento: se toma el del gerente actual si es la misma persona.
+        const me=m.entity||{};
+        if(s.ent&&s.ent["ent-manager-trat"]==null&&me["ent-manager-trat"]&&String(me["ent-manager"]||"").trim()===String(s.ent["ent-manager"]||"").trim()){
+          setEnt("ent-manager-trat",me["ent-manager-trat"]);
+          if(me["ent-manager-trat-abrev"]!=null){setEnt("ent-manager-trat-abrev",me["ent-manager-trat-abrev"]);setEnt("ent-manager-genero",me["ent-manager-genero"]||"");}
+          else tratDeLista();
+        } CHECKS.forEach(k=>{if(s.ent&&s.ent[k]!=null)$(k).checked=s.ent[k]});
         rates=Object.assign({},baseRates,cleanRates(s.rates));
       }else{
         applyProposal(null);
         entDefaults=m.entity||{}; $("desc-esp").value="0";
-        ENT_FIELDS.forEach(k=>{if(entDefaults[k]!=null)$(k).value=entDefaults[k]});
+        ENT_FIELDS.forEach(k=>{if(entDefaults[k]!=null)setEnt(k,entDefaults[k])});
         users=[]; rates=baseRates;
       }
       renderRates(); setRatesEditable(); renderRows(); calc(); route();

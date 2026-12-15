@@ -626,3 +626,10 @@ td.cap { white-space: nowrap; }
 .eg-pista { margin: 0; text-align: center; }
 .eg-detalle .eg-sub { padding: 10px 14px 0; }
 .eg-detalle .tablebox { border: 0; border-radius: 0; }
+
+/* Configuración › Reglas › Tratamientos */
+.tabla-tratamientos { width: 100%; border-collapse: collapse; }
+.tabla-tratamientos td { padding: 4px 6px; vertical-align: middle; }
+.tabla-tratamientos td.note { font-size: .82rem; }
+.tabla-tratamientos input, .tabla-tratamientos select { width: 100%; }
+@media (max-width: 600px) { .tabla-tratamientos td.note, .tabla-tratamientos th:nth-child(4) { display: none; } }
