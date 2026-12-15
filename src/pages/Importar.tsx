@@ -7,6 +7,7 @@ import { nitLegible } from "../lib/nit";
 import { leerPlantilla, normalizarNombre, type FilaCliente, type Hoja, type Lectura } from "../lib/importar";
 import { ubicacion } from "../lib/divipola";
 import { ErrorBox, Panel } from "../components/ui";
+import { useNombreEmpresa } from "../lib/nombreSistema";
 
 // Límites para que un archivo muy grande no bloquee el navegador ni la base de datos.
 const MAX_MB = 5;
@@ -66,6 +67,7 @@ function camposPorCompletar(c: FilaCliente, e: Existente | undefined): { patch: 
 }
 
 export default function Importar() {
+  const empresa = useNombreEmpresa();
   const { perfil, perfiles, puedeAprobar } = useSession();
   const nav = useNavigate();
   const [archivo, setArchivo] = useState("");
@@ -230,7 +232,7 @@ export default function Importar() {
         .filter((c) => id(c.nombre))
         .map((c) => ({
           entidad_id: id(c.nombre)!,
-          titulo: "Tableros PAIH",
+          titulo: `Tableros ${empresa}`,
           etapa: c.etapa,
           valor_mensual: c.valorMensual,
           responsable_id: c.responsableId,

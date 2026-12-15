@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import migraciones from "virtual:migraciones";
 import { supabase, errorText } from "../lib/supabase";
 import { useQuery } from "../lib/useQuery";
-import { aplicarNombreSistema, NOMBRE_POR_DEFECTO, useNombreSistema } from "../lib/nombreSistema";
+import { aplicarNombreSistema, nombreEmpresa, NOMBRE_POR_DEFECTO, useNombreSistema } from "../lib/nombreSistema";
 import { ErrorBox, Panel } from "./ui";
 import { useConfirmar } from "./Confirmar";
 import {
@@ -36,7 +36,7 @@ function NombreSistema() {
     const { error } = await supabase.from("configuracion").update({ nombre_sistema: limpio, actualizado_en: new Date().toISOString() }).eq("id", 1);
     if (error) return setError(errorText(error));
     aplicarNombreSistema(limpio);
-    setMsg("Guardado. Ya se ve en el menú, en la pestaña del navegador y en los próximos correos de aviso.");
+    setMsg("Guardado. Ya se ve en el menú, en la pestaña del navegador, en las propuestas y en los próximos correos y avisos.");
     q.reload();
   };
   return (
@@ -46,9 +46,16 @@ function NombreSistema() {
         <input value={nombre} maxLength={60} placeholder={NOMBRE_POR_DEFECTO} onChange={(e) => setNombre(e.target.value)} />
       </label>
       <p className="note">
-        Aparece en el menú, en la pantalla de ingreso, en la pestaña del navegador y en los correos de aviso del equipo (asunto, firma y
-        remitente, si el remitente usaba el nombre anterior). Lo que ven los clientes (propuestas, formulario de contacto) sigue diciendo PAIH.
-        Solo el administrador lo cambia y el cambio queda en Seguridad › Auditoría.
+        Se usa en todo el sistema de dos formas. Como <b>nombre del sistema</b> («{limpio || NOMBRE_POR_DEFECTO}»): menú, ingreso, pestaña del
+        navegador, resúmenes y correos de aviso del equipo. Como <b>nombre de la empresa</b> («{nombreEmpresa(limpio || NOMBRE_POR_DEFECTO)}», el mismo
+        sin «CRM» al inicio): lo que ven los clientes (propuesta en Word y PDF, propuesta en línea, formulario de contacto, respuesta automática,
+        plantillas de correo y WhatsApp) y textos como «Tableros {nombreEmpresa(limpio || NOMBRE_POR_DEFECTO)}».
+      </p>
+      <p className="note">
+        Al guardar, las plantillas, la guía de etapas, la calificación y las instrucciones del asistente que traen el nombre anterior se
+        actualizan solas. Las plantillas de WhatsApp ya aprobadas por Meta no cambian su texto: con un nombre nuevo hay que crearlas de nuevo
+        en Meta. Los datos legales de quien factura (razón social, NIT) están en ERP › Emisor, y el prefijo del número de las propuestas, en
+        Configuración › Propuestas. Solo el administrador cambia el nombre y el cambio queda en Seguridad › Auditoría.
       </p>
       <ErrorBox error={error} />
       {msg && <div className="okbox">{msg}</div>}
@@ -160,14 +167,14 @@ function Colores() {
         </ul>
       )}
       <p className="note">
-        Los colores son del sistema (lo que ve su equipo). Lo que ven los clientes, como propuestas y cotizador, sigue con los colores PAIH. Se
+        Los colores son del sistema (lo que ve su equipo). Lo que ven los clientes, como propuestas y cotizador, sigue con los colores originales de los tableros. Se
         revisa el contraste para que todo se lea bien; solo el administrador los cambia y el cambio queda en Seguridad › Auditoría.
       </p>
       <ErrorBox error={error} />
       {msg && <div className="okbox">{msg}</div>}
       <div className="actions">
         <button type="button" className="primary" disabled={!legible || sinCambios} onClick={guardar}>Guardar colores</button>
-        <button type="button" onClick={() => setC({ ...COLORES_PAIH })}>Volver a los colores PAIH</button>
+        <button type="button" onClick={() => setC({ ...COLORES_PAIH })}>Volver a los colores originales</button>
       </div>
     </Panel>
   );
@@ -252,12 +259,12 @@ function Logo() {
     setOcupado(false);
   };
   const quitar = async () => {
-    if (!(await confirmar({ titulo: "Quitar logo", mensaje: "¿Quitar el logo? El CRM vuelve a mostrar el logo PAIH.", textoAceptar: "Quitar logo", peligro: true }))) return;
+    if (!(await confirmar({ titulo: "Quitar logo", mensaje: "¿Quitar el logo? El sistema vuelve a mostrar el logo original.", textoAceptar: "Quitar logo", peligro: true }))) return;
     setOcupado(true);
     setError("");
     try {
       await cambiar(null);
-      setMsg("Logo quitado. Se muestra de nuevo el logo PAIH.");
+      setMsg("Logo quitado. Se muestra de nuevo el logo original.");
     } catch (e) {
       setError((e as Error).message);
     }
@@ -266,12 +273,12 @@ function Logo() {
   const mostrar = vista || urlLogo(actual);
   return (
     <Panel titulo="Logo" color="adm">
-      <div className="logo-vista">{mostrar ? <img src={mostrar} alt="Logo" /> : <img src="/icono-paih.webp" alt="Logo PAIH (por defecto)" />}</div>
+      <div className="logo-vista">{mostrar ? <img src={mostrar} alt="Logo" /> : <img src="/icono-paih.webp" alt="Logo original (por defecto)" />}</div>
       <label>
         {actual ? "Cambiar el logo" : "Subir el logo de la empresa o entidad"}
         <input type="file" accept="image/png,image/jpeg,image/webp" disabled={ocupado} onChange={(e) => elegir(e.target.files?.[0] ?? null)} />
       </label>
-      <p className="note">PNG, JPG o WEBP, hasta 512 KB. Mejor horizontal y con fondo transparente o blanco. Solo el administrador lo cambia y el cambio queda en Seguridad › Auditoría.</p>
+      <p className="note">Se ve en el menú, en el ingreso, en el formulario de contacto, en la propuesta en línea y en la propuesta en Word y PDF. PNG, JPG o WEBP, hasta 512 KB. Mejor horizontal y con fondo transparente o blanco. Solo el administrador lo cambia y el cambio queda en Seguridad › Auditoría.</p>
       <ErrorBox error={error} />
       {msg && <div className="okbox">{msg}</div>}
       <div className="actions">

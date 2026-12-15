@@ -135,3 +135,32 @@ export function useMarca(consultar = false): Marca {
   }, [consultar]);
   return marca;
 }
+
+/** El logo como imagen embebida (data:…), para el cotizador y la propuesta en Word/PDF. Sin logo propio, null. */
+export function useLogoEmbebido(ruta: string | null): string | null {
+  const [data, setData] = useState<string | null>(null);
+  useEffect(() => {
+    const url = urlLogo(ruta);
+    setData(null);
+    if (!url) return;
+    let vivo = true;
+    fetch(url)
+      .then((r) => (r.ok ? r.blob() : null))
+      .then(
+        (b) =>
+          b &&
+          new Promise<string | null>((res) => {
+            const f = new FileReader();
+            f.onload = () => res(typeof f.result === "string" ? f.result : null);
+            f.onerror = () => res(null);
+            f.readAsDataURL(b);
+          }),
+      )
+      .then((d) => vivo && setData(d ?? null))
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [ruta]);
+  return data;
+}

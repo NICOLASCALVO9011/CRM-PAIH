@@ -7,6 +7,7 @@ import { gestionarUsuario, generarClaveTemporal, problemaClave, servidorConfigur
 import { nombreCompletoValido } from "./CompletarPerfil";
 import { ErrorBox, Interruptor, Modal, Panel, Pestanas } from "./ui";
 import { useConfirmar } from "./Confirmar";
+import { useNombreEmpresa } from "../lib/nombreSistema";
 
 const ORDEN_ROLES: Rol[] = ["admin", "director", "comercial"];
 const CORREO = /^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/i;
@@ -110,6 +111,7 @@ type PestanaEditar = "datos" | "acceso" | "clave" | "eliminar";
 type Datos = { oportunidades: number; oportunidades_abiertas: number; entidades: number; tareas_pendientes: number; propuestas: number };
 
 function EditarUsuario({ p, onCerrar, onListo }: { p: Perfil | null; onCerrar: () => void; onListo: (msg: string) => void }) {
+  const empresa = useNombreEmpresa();
   const { perfil: yo, perfiles } = useSession();
   const [pestana, setPestana] = useState<PestanaEditar>("datos");
   const [f, setF] = useState({ nombre: "", cargo: "", correo: "", rol: "comercial" as Rol });
@@ -255,7 +257,7 @@ function EditarUsuario({ p, onCerrar, onListo }: { p: Perfil | null; onCerrar: (
             <Interruptor checked={activo} onChange={setActivo} etiqueta={`${quien(p)} puede entrar`} /> {activo ? "Puede entrar al CRM" : "No puede entrar al CRM"}
           </label>
           <p className="note" style={{ margin: 0 }}>
-            Desactivar es lo recomendado cuando alguien deja de trabajar con PAIH: pierde el acceso de inmediato, su historial y su nombre se
+            Desactivar es lo recomendado cuando alguien deja de trabajar con {empresa}: pierde el acceso de inmediato, su historial y su nombre se
             conservan en oportunidades, propuestas y auditoría, y puede volver a activarlo cuando quiera.
           </p>
         </>
@@ -320,6 +322,7 @@ function EditarUsuario({ p, onCerrar, onListo }: { p: Perfil | null; onCerrar: (
 
 /* ------------------------------------------------------------------ Lista */
 export function UsuariosAdmin() {
+  const empresa = useNombreEmpresa();
   const { perfiles, perfil, recargarPerfiles } = useSession();
   const [buscar, setBuscar] = useState("");
   const [verInactivos, setVerInactivos] = useState(true);
@@ -424,7 +427,7 @@ export function UsuariosAdmin() {
         <ol style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 }}>
           <li><b>Nuevo usuario</b>: por invitación (le llega un correo) o con una contraseña inicial que usted le entrega. Al entrar crea la suya.</li>
           <li><b>Editar</b>: nombre, cargo, correo, rol, acceso, restablecer la contraseña o eliminar. Lo que ve cada rol se define en <b>Roles y permisos</b>.</li>
-          <li>Desactive a quien ya no trabaje con PAIH: pierde el acceso de inmediato y conserva su historial. Elimine solo cuentas creadas por error.</li>
+          <li>Desactive a quien ya no trabaje con {empresa}: pierde el acceso de inmediato y conserva su historial. Elimine solo cuentas creadas por error.</li>
         </ol>
         <p className="note" style={{ marginTop: 8 }}>
           Nadie puede desactivarse, eliminarse ni cambiarse el rol a sí mismo, y siempre queda al menos un administrador activo. Cada acción queda

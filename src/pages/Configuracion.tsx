@@ -18,6 +18,7 @@ import { CalificacionConfig } from "../components/CalificacionConfig";
 import { ResumenesConfig } from "../components/ResumenesConfig";
 import { DEPARTAMENTOS } from "../lib/divipola";
 import { useConfirmar } from "../components/Confirmar";
+import { nombreGuardado, useNombreEmpresa } from "../lib/nombreSistema";
 
 function MiPerfil() {
   const { perfil, recargarPerfiles } = useSession();
@@ -58,6 +59,7 @@ function MiPerfil() {
 
 /** Mi WhatsApp: número y si quiero recibir mis avisos por WhatsApp. */
 function MiWhatsApp() {
+  const empresa = useNombreEmpresa();
   const q = useQuery(() => supabase.rpc("mi_whatsapp"), []);
   const [numero, setNumero] = useState("");
   const [avisos, setAvisos] = useState(false);
@@ -87,7 +89,7 @@ function MiWhatsApp() {
         <input type="checkbox" checked={avisos} onChange={(e) => setAvisos(e.target.checked)} />
         Recibir también por WhatsApp los avisos que me llegan por correo
       </label>
-      <p className="note">Llegan desde el número de WhatsApp de PAIH. Funciona cuando el administrador conecta WhatsApp y la plantilla de avisos está aprobada.</p>
+      <p className="note">Llegan desde el número de WhatsApp de {empresa}. Funciona cuando el administrador conecta WhatsApp y la plantilla de avisos está aprobada.</p>
       <ErrorBox error={error} />
       {msg && <div className="okbox">{msg}</div>}
       <div className="actions"><button type="button" className="primary" onClick={guardar}>Guardar</button></div>
@@ -512,7 +514,7 @@ function Avisos() {
       <div className="row">
         <label className="grow">
           Remitente de los correos
-          <input value={c.remitente_avisos} maxLength={200} placeholder="CRM PAIH <onboarding@resend.dev>" onChange={(e) => setC({ ...c, remitente_avisos: e.target.value })} />
+          <input value={c.remitente_avisos} maxLength={200} placeholder={`${nombreGuardado()} <onboarding@resend.dev>`} onChange={(e) => setC({ ...c, remitente_avisos: e.target.value })} />
           {CORREO_PUBLICO.test(c.remitente_avisos) && <small className="note">Un Gmail u otro correo personal no sirve como remitente: se usará onboarding@resend.dev y las respuestas le llegarán a este correo.</small>}
         </label>
         <label className="grow">Dirección del CRM (para el enlace)<input value={c.url_crm} placeholder="https://crm.paih.co" maxLength={200} onChange={(e) => setC({ ...c, url_crm: e.target.value })} /></label>

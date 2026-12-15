@@ -6,6 +6,8 @@ import type { Configuracion, Contacto, Entidad, Oportunidad, Propuesta } from ".
 import { Cargando, ErrorBox, Pill } from "../components/ui";
 import { ESTADO_PROPUESTA } from "../lib/format";
 import { nitLegible } from "../lib/nit";
+import { useLogoEmbebido, useMarca } from "../lib/marca";
+import { useNombreEmpresa } from "../lib/nombreSistema";
 
 interface Datos {
   op: (Oportunidad & { entidades: Entidad | null }) | null;
@@ -15,13 +17,15 @@ interface Datos {
 }
 
 /**
- * Abre el cotizador PAIH dentro del CRM. El cotizador conserva su lógica y su propuesta en Word;
+ * Abre el cotizador dentro del CRM. El cotizador conserva su lógica y su propuesta en Word;
  * el CRM le entrega la entidad, el gerente y las tarifas, y guarda la propuesta con su consecutivo.
  * Con modo="tarifas" solo muestra paquetes y tarifas (las edita el gerente comercial).
  */
 export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "tarifas" }) {
   const { id = "" } = useParams();
   const [sp, setSp] = useSearchParams();
+  const empresa = useNombreEmpresa();
+  const logoEmbebido = useLogoEmbebido(useMarca().logo);
   const propuestaId = sp.get("propuesta");
   const { perfil, perfiles, puedeAprobar, nombre } = useSession();
   const frame = useRef<HTMLIFrameElement>(null);
@@ -83,7 +87,7 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
   const firmanteCargo = firmante?.cargo.trim() ?? "";
   // Quien elabora: el que envió la propuesta (si ya existe) o quien la está haciendo ahora.
   const autor = (datos?.propuesta?.enviada_por && perfiles.find((p) => p.id === datos.propuesta?.enviada_por)) || perfil;
-  const elaboradaPor = autor ? [autor.nombre.trim() || autor.correo, autor.cargo.trim()].filter(Boolean).join(" · ") : "Equipo comercial PAIH";
+  const elaboradaPor = autor ? [autor.nombre.trim() || autor.correo, autor.cargo.trim()].filter(Boolean).join(" · ") : `Equipo comercial ${empresa}`;
 
   const enviarCarga = useCallback(() => {
     const w = frame.current?.contentWindow;
@@ -93,7 +97,8 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
       {
         type: "paih:load",
         // Quien aprobó la propuesta o, si aún no se aprueba, el gerente comercial del equipo.
-        director: firmanteNombre || "Director comercial PAIH",
+        brand: { empresa, logo: logoEmbebido },
+        director: firmanteNombre || `Director comercial ${empresa}`,
         directorRole: firmanteCargo || datos.config.cargo_director,
         rates: datos.config.tarifas,
         canEditRates: modo === "tarifas" && puedeAprobar,
@@ -114,7 +119,7 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
       },
       window.location.origin,
     );
-  }, [datos, modo, puedeAprobar, aPropuestaCotizador, firmanteNombre, firmanteCargo, elaboradaPor]);
+  }, [datos, modo, puedeAprobar, aPropuestaCotizador, firmanteNombre, firmanteCargo, elaboradaPor, empresa, logoEmbebido]);
 
   useEffect(() => {
     enviarCarga();
@@ -207,7 +212,7 @@ export default function Cotizar({ modo = "propuesta" }: { modo?: "propuesta" | "
       {aviso && <div className="okbox" role="status">{aviso}</div>}
       <iframe
         ref={frame}
-        title="Cotizador PAIH"
+        title={`Cotizador ${empresa}`}
         className="cotizador-frame"
         src={`/cotizador/index.html?crm=${modo === "tarifas" ? "tarifas" : "1"}`}
         style={{ height: alto }}

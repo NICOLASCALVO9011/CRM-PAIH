@@ -3,6 +3,8 @@ import { useParams } from "react-router-dom";
 import { configured, supabase } from "../lib/supabase";
 import { fecha } from "../lib/format";
 import { nitLegible } from "../lib/nit";
+import { urlLogo, useLogoEmbebido } from "../lib/marca";
+import { useIdentidadPublica } from "../lib/nombreSistema";
 
 // Página pública de una propuesta (no pide inicio de sesión). El gerente la abre con el enlace privado
 // que le envía su asesor: la ve como en Word, la descarga, la acepta o deja una pregunta.
@@ -43,6 +45,9 @@ const mensajeError = (e: unknown) => {
 
 export default function PropuestaCliente() {
   const { token = "" } = useParams();
+  const identidad = useIdentidadPublica();
+  const logo = urlLogo(identidad.logo);
+  const logoEmbebido = useLogoEmbebido(identidad.logo);
   const [p, setP] = useState<Publica | null>(null);
   const [error, setError] = useState("");
   const [alto, setAlto] = useState(1200);
@@ -67,6 +72,7 @@ export default function PropuestaCliente() {
     w.postMessage(
       {
         type: "paih:load",
+        brand: { empresa: identidad.empresa, logo: logoEmbebido },
         director: p.firma,
         directorRole: p.firma_cargo,
         rates: {},
@@ -88,7 +94,7 @@ export default function PropuestaCliente() {
       },
       window.location.origin,
     );
-  }, [p]);
+  }, [p, identidad.empresa, logoEmbebido]);
 
   useEffect(() => {
     enviarCarga();
@@ -115,9 +121,13 @@ export default function PropuestaCliente() {
       <header className="brand">
         <div className="inner">
           <span className="logo">
-            <img src="/icono-paih.webp" width={34} height={38} alt="" style={{ borderRadius: 6 }} />
+            {logo ? (
+              <img src={logo} height={38} alt="" style={{ borderRadius: 6, maxWidth: 140, objectFit: "contain" }} />
+            ) : (
+              <img src="/icono-paih.webp" width={34} height={38} alt="" style={{ borderRadius: 6 }} />
+            )}
             <span>
-              <b>PAIH</b>
+              <b>{identidad.empresa}</b>
               <small>Plataforma de Analítica e Inteligencia Hospitalaria</small>
             </span>
           </span>
@@ -131,7 +141,7 @@ export default function PropuestaCliente() {
           <section className="panel" style={{ maxWidth: 560, margin: "40px auto" }}>
             <div className="head">Enlace no disponible</div>
             <div className="body">
-              <p>Este enlace no es válido o fue reemplazado por uno nuevo. Pídale a su asesor de PAIH el enlace actualizado de la propuesta.</p>
+              <p>Este enlace no es válido o fue reemplazado por uno nuevo. Pídale a su asesor de {identidad.empresa} el enlace actualizado de la propuesta.</p>
             </div>
           </section>
         )}
@@ -148,7 +158,7 @@ export default function PropuestaCliente() {
             {aceptada && (
               <div className="okbox" role="status" style={{ marginBottom: 14 }}>
                 <b>Propuesta aceptada{p.aceptada_nombre ? ` por ${p.aceptada_nombre}${p.aceptada_cargo ? ` (${p.aceptada_cargo})` : ""}` : ""}
-                {p.aceptada_en ? ` el ${fecha(p.aceptada_en)}` : ""}.</b> {p.comercial} le contactará para coordinar el inicio. ¡Gracias por confiar en PAIH!
+                {p.aceptada_en ? ` el ${fecha(p.aceptada_en)}` : ""}.</b> {p.comercial} le contactará para coordinar el inicio. ¡Gracias por confiar en {identidad.empresa}!
               </div>
             )}
             {p.estado !== "aprobada" && (

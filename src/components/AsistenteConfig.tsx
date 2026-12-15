@@ -8,6 +8,7 @@ import { useQuery } from "../lib/useQuery";
 import { MODELOS_IA } from "../lib/asistente";
 import { nombreMes } from "../lib/format";
 import type { Configuracion as Config } from "../lib/types";
+import { useNombreEmpresa } from "../lib/nombreSistema";
 
 /** Pesos por dólar para mostrar el costo aproximado. */
 const DOLAR = 4000;
@@ -29,6 +30,7 @@ const pesos = (usdN: number) => "$ " + Math.round(usdN * DOLAR).toLocaleString("
 
 /** Configuración › Asistente IA: encender, modelo, topes, lo que debe saber del negocio y el consumo del mes. */
 export function AsistenteConfig() {
+  const empresa = useNombreEmpresa();
   const { puedeAprobar } = useSession();
   const q = useQuery(
     () => supabase.from("configuracion").select("asistente_activo,asistente_modelo,asistente_tope_mes,asistente_tope_dia,asistente_instrucciones").eq("id", 1).maybeSingle(),
@@ -133,7 +135,7 @@ export function AsistenteConfig() {
             Con el tope de {c.asistente_tope_mes.toLocaleString("es-CO")} consultas, el gasto máximo del mes sería cerca de {usd(maximo)} (unos {pesos(maximo)}).
           </p>
           <label>
-            Lo que la IA debe saber de PAIH
+            Lo que la IA debe saber de {empresa}
             <textarea rows={6} maxLength={3000} value={c.asistente_instrucciones} disabled={!puedeAprobar} onChange={(e) => setC({ ...c, asistente_instrucciones: e.target.value })} />
             <span className="note">Oferta, tono, qué no decir. Se le da a la IA en cada consulta.</span>
           </label>

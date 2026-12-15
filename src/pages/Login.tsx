@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { supabase, errorText } from "../lib/supabase";
-import { useNombreSistema } from "../lib/nombreSistema";
+import { nombreEmpresa, useNombreSistema } from "../lib/nombreSistema";
 import { urlLogo, useMarca } from "../lib/marca";
 
 export default function Login() {
@@ -76,7 +76,7 @@ export default function Login() {
         {logo ? (
           <img className="logo" src={logo} alt={nombreSistema} style={{ objectFit: "contain", maxHeight: 180 }} />
         ) : (
-          <img className="logo" src="/logo-paih.webp" alt="PAIH · Plataforma de Analítica e Inteligencia Hospitalaria" width={444} height={258} />
+          <img className="logo" src="/logo-paih.webp" alt={`${nombreEmpresa(nombreSistema)} · Plataforma de Analítica e Inteligencia Hospitalaria`} width={444} height={258} />
         )}
         <form className="auth-card" onSubmit={enviar}>
           <h2>Ingresar</h2>
@@ -100,7 +100,7 @@ export default function Login() {
             {modo === "clave" ? "Ingresar con un enlace por correo" : "Ingresar con contraseña"}
           </button>
         </form>
-        <p className="auth-foot">Acceso solo para el equipo de PAIH. Si no tiene cuenta, pídala al administrador.</p>
+        <p className="auth-foot">Acceso solo para el equipo de {nombreEmpresa(nombreSistema)}. Si no tiene cuenta, pídala al administrador.</p>
       </main>
     </div>
   );
