@@ -3,7 +3,7 @@ import type { Rol } from "./types";
 export type Permiso =
   | "embudo" | "entidades" | "visitas" | "propuestas" | "tareas" | "pronostico" | "informes" | "comisiones" | "configuracion"
   | "ver_todo" | "gerencia" | "reasignar" | "eliminar" | "importar" | "exportar" | "asistente"
-  | "whatsapp" | "terceros" | "contabilidad" | "facturacion" | "tesoreria";
+  | "whatsapp" | "terceros" | "contabilidad" | "facturacion" | "tesoreria" | "agente";
 
 /** Descripción corta de cada rol. */
 export const ROLES_AYUDA: Record<Rol, string> = {
@@ -39,6 +39,12 @@ export const CATALOGO: { grupo: string; items: { id: Permiso; titulo: string; ay
       { id: "facturacion", titulo: "Facturación", ayuda: "Contratos, facturas del mes, emisión y datos del emisor. También deja ver la cartera." },
       { id: "tesoreria", titulo: "Tesorería", ayuda: "Cuentas (banco, Nequi, caja), ingresos y egresos, pagos de las facturas, conciliación y flujo de caja." },
       { id: "contabilidad", titulo: "Contabilidad", ayuda: "Plan de cuentas (y más adelante comprobantes y estados financieros). También deja ver los terceros." },
+    ],
+  },
+  {
+    grupo: "Agente comercial",
+    items: [
+      { id: "agente", titulo: "Agente comercial con IA", ayuda: "Ver los prospectos que investigó la IA, aprobarlos (se crean en el CRM) o descartarlos, y ejecutar el agente. Su configuración pide además «Funciones de gerencia»." },
     ],
   },
   {

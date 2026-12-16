@@ -3,7 +3,7 @@ import type { Permiso } from "./permisos";
 /**
  * Módulos del sistema y el menú de cada uno.
  *
- * El sistema crece por módulos (CRM, ERP, Administración y, más adelante, el agente comercial). Cada módulo tiene su
+ * El sistema crece por módulos (CRM, ERP, Agente comercial y Administración). Cada módulo tiene su
  * propio menú de opciones; la barra superior muestra los módulos y la segunda barra, las opciones del módulo activo.
  *
  * Para agregar una opción o un módulo nuevo basta agregarlo aquí (y su ruta en App.tsx). Una opción se ve solo si el
@@ -11,7 +11,7 @@ import type { Permiso } from "./permisos";
  * de datos: es portable a cualquier ambiente.
  */
 
-export type ModuloId = "crm" | "erp" | "admin";
+export type ModuloId = "crm" | "erp" | "agente" | "admin";
 
 /** Lo que se necesita saber del usuario para decidir qué ve. */
 export interface Acceso {
@@ -79,6 +79,16 @@ export const MODULOS: Modulo[] = [
     ],
   },
   {
+    id: "agente",
+    titulo: "Agente",
+    descripcion: "Agente comercial con IA",
+    opciones: [
+      { ruta: "/agente/prospectos", titulo: "Prospectos", visible: con("agente") },
+      { ruta: "/agente/corridas", titulo: "Corridas", visible: con("agente") },
+      { ruta: "/agente/configuracion", titulo: "Configuración del agente", visible: con("gerencia") },
+    ],
+  },
+  {
     id: "admin",
     titulo: "Administración",
     descripcion: "Configuración y seguridad",
@@ -109,6 +119,7 @@ export function opcionActiva(o: Opcion, ruta: string): boolean {
 /** Módulo al que pertenece la ruta (por defecto el CRM, que es el inicio). */
 export function moduloDeRuta(ruta: string): Modulo {
   if (bajo(ruta, "/erp")) return MODULOS.find((m) => m.id === "erp")!;
+  if (bajo(ruta, "/agente")) return MODULOS.find((m) => m.id === "agente")!;
   return MODULOS.find((m) => m.opciones.some((o) => opcionActiva(o, ruta))) ?? MODULOS[0];
 }
 

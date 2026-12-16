@@ -6,7 +6,8 @@ do $$
 declare
   v_publicas constant text[] := array['registrar_solicitud_contacto(jsonb,text)', 'propuesta_publica(text,boolean)',
     'propuesta_aceptar(text,text,text,boolean)', 'propuesta_preguntar(text,text,text)',
-    'whatsapp_verificar_suscripcion(text)', 'registrar_whatsapp_webhook(text,text)', 'registrar_zernio_webhook(text,text)', 'identidad_publica()'];
+    'whatsapp_verificar_suscripcion(text)', 'registrar_whatsapp_webhook(text,text)', 'registrar_zernio_webhook(text,text)', 'identidad_publica()',
+    'agente_servidor(text,text,jsonb)'];
   v text;
 begin
   -- 1. No hay procedimientos almacenados (CREATE PROCEDURE).
@@ -18,7 +19,7 @@ begin
    where pronamespace = 'public'::regnamespace and prosecdef
      and not exists (select 1 from unnest(coalesce(proconfig, '{}')) c where c like 'search_path=%');
   if v is not null then raise exception 'FALLA: SECURITY DEFINER sin search_path: %', v; end if;
-  -- 3. El visitante anónimo solo ejecuta las 8 funciones públicas a propósito.
+  -- 3. El visitante anónimo solo ejecuta las 9 funciones públicas a propósito.
   select string_agg(p.oid::regprocedure::text, ', ') into v from pg_proc p
    where p.pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'execute')
      and not (p.oid::regprocedure::text = any (v_publicas));
@@ -42,7 +43,7 @@ begin
   select string_agg(relname, ', ') into v from pg_class
    where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity;
   if v is not null then raise exception 'FALLA: tablas sin RLS: %', v; end if;
-  raise notice 'OK: sin procedimientos, search_path fijo, anon solo en 8 funciones, sin SQL dinámico con datos';
+  raise notice 'OK: sin procedimientos, search_path fijo, anon solo en 9 funciones, sin SQL dinámico con datos';
 end $$;
 
 -- Intento de inyección por los parámetros: el texto viaja como dato, nunca como SQL.

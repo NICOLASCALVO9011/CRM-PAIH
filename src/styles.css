@@ -627,6 +627,24 @@ td.cap { white-space: nowrap; }
 .eg-detalle .eg-sub { padding: 10px 14px 0; }
 .eg-detalle .tablebox { border: 0; border-radius: 0; }
 
+/* Agente comercial */
+.agente-lista { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 70vh; overflow-y: auto; }
+.agente-lista button { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; width: 100%; text-align: left; white-space: normal; font-weight: 400; gap: 10px; }
+.agente-lista button.activa { border-color: var(--teal); box-shadow: inset 3px 0 0 var(--teal); }
+.agente-lista .num { font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
+.agente-item { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.agente-item b { color: var(--navy); }
+.agente-item small { color: var(--muted); }
+.agente-clase { flex: none; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; border: 1px solid; }
+.clase-A { color: #1e6b33; background: #e5f4ea; border-color: #8cc79e; }
+.clase-B { color: #8a5a00; background: #fff4dc; border-color: #f0c66b; }
+.clase-C, .clase-x { color: #5a6a80; background: #eef2f7; border-color: #cdd6e2; }
+.agente-sub { margin: 14px 0 4px; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.agente-puntos { margin: 0; padding-left: 18px; font-size: .9rem; }
+.agente-puntos li { margin: 2px 0; }
+.agente-correo { gap: 8px; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 4px; }
+.agente-dias { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.agente-dias legend { font-size: .8rem; color: var(--muted); padding: 0 4px; }
 /* Configuración › Reglas › Tratamientos */
 .tabla-tratamientos { width: 100%; border-collapse: collapse; }
 .tabla-tratamientos td { padding: 4px 6px; vertical-align: middle; }
