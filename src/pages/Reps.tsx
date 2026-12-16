@@ -15,11 +15,13 @@ import {
   resumir,
   tipoDeTabla,
   type ArchivoLeido,
+  type InformeCalidad,
   type Prestador,
   type Tabla,
   type TipoArchivo,
 } from "../lib/reps";
-import { ErrorBox, Panel } from "../components/ui";
+import { ErrorBox, Modal, Panel } from "../components/ui";
+import { Ayuda } from "../components/Ayuda";
 
 const MAX_MB = 80;
 const TIPOS: Record<TipoArchivo, string> = { prestadores: "Prestadores", capacidad: "Capacidad instalada", servicios: "Servicios" };
@@ -94,7 +96,12 @@ export default function Reps() {
       if (error) setError(/reps_resumen|schema cache/.test(error.message) ? "Falta ejecutar en Supabase la migración 20270115000000_reps.sql." : errorText(error));
       else setResumen(data as Resumen);
     });
-  useEffect(() => { cargarResumen(); }, []);
+  type Carga = { cargado_en: string; informe: InformeCalidad };
+  const [ultima, setUltima] = useState<Carga | null>(null);
+  const cargarUltima = () =>
+    supabase.from("reps_cargas").select("cargado_en,informe").order("id", { ascending: false }).limit(1)
+      .then(({ data }) => setUltima((data?.[0] as Carga | undefined) ?? null));
+  useEffect(() => { cargarResumen(); cargarUltima(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
@@ -116,7 +123,13 @@ export default function Reps() {
         </div>
       )}
       <div className="stack" style={{ marginTop: 16 }}>
-        {resumen && puede("importar") && <Cargar onListo={cargarResumen} vacio={!resumen.prestadores} />}
+        {resumen && puede("importar") && <Cargar onListo={() => { cargarResumen(); cargarUltima(); }} vacio={!resumen.prestadores} />}
+        {ultima && (
+          <details className="panel-detalle">
+            <summary>Calidad de la última carga ({fechaHora(ultima.cargado_en)}) <Ayuda id="reps.calidad" /></summary>
+            <Informe informe={ultima.informe} />
+          </details>
+        )}
         {!!resumen?.prestadores && (
           <>
             <Completar />
@@ -192,6 +205,7 @@ function Cargar({ onListo, vacio }: { onListo: () => void; vacio: boolean }) {
         if (error) throw error;
         quitados = Number(data) || 0;
       }
+      await supabase.rpc("reps_registrar_carga", { p_informe: resultado.informe }); // el informe es un extra: si falla, la carga ya quedó
       setOk(`Listo: ${filas.length.toLocaleString("es-CO")} prestadores guardados${quitados ? ` y ${quitados.toLocaleString("es-CO")} quitados porque ya no aparecen` : ""}.`);
       setTablas([]);
       setArchivos([]);
@@ -241,9 +255,9 @@ function Cargar({ onListo, vacio }: { onListo: () => void; vacio: boolean }) {
         <>
           <div className="okbox" style={{ margin: "8px 0" }}>
             {resultado.prestadores.length.toLocaleString("es-CO")} prestadores listos para guardar, {resultado.conCamas.toLocaleString("es-CO")} con camas.
-            {resultado.omitidos > 0 && ` Se dejan fuera ${resultado.omitidos.toLocaleString("es-CO")} que no son IPS o no están habilitados.`}
-            {resultado.sinCodigo > 0 && ` ${resultado.sinCodigo.toLocaleString("es-CO")} filas sin código de habilitación válido.`}
+            Revise el informe de calidad antes de guardar. <Ayuda id="reps.calidad" />
           </div>
+          <Informe informe={resultado.informe} conCapacidad={tablas.some((t) => t.tipo === "capacidad")} />
           <div className="row" style={{ gap: 16 }}>
             <label className="check">
               <input type="checkbox" checked={soloIPS} onChange={(e) => setSoloIPS(e.target.checked)} />
@@ -462,6 +476,14 @@ function Completar() {
 // ---------------------------------------------------------------------------
 // 3. Prospectar: prestadores que todavía no están en el CRM
 // ---------------------------------------------------------------------------
+/** Prestador depurado: uno por NIT, con los otros códigos del mismo NIT y la entidad parecida que ya existe. */
+type Fila = Prestador & {
+  otros_codigos: { codigo: string; nombre: string; municipio: string; camas: number | null }[];
+  camas_total: number | null;
+  parecida: { id: string; nombre: string } | null;
+};
+type EntidadMuni = { id: string; nombre: string; municipio_codigo: string | null; ciudad: string; nit: string };
+
 function Prospectar({ yo, perfiles, puedeAsignar }: { yo: string; perfiles: { id: string; nombre: string; correo: string }[]; puedeAsignar: boolean }) {
   const [depto, setDepto] = useState("");
   const [muni, setMuni] = useState("");
@@ -469,7 +491,13 @@ function Prospectar({ yo, perfiles, puedeAsignar }: { yo: string; perfiles: { id
   const [complejidad, setComplejidad] = useState("");
   const [minCamas, setMinCamas] = useState("");
   const [texto, setTexto] = useState("");
-  const [lista, setLista] = useState<Prestador[] | null>(null);
+  const [conCamas, setConCamas] = useState(true);
+  const [lista, setLista] = useState<Fila[] | null>(null);
+  const [excluyendo, setExcluyendo] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [errorExcluir, setErrorExcluir] = useState("");
+  const [version, setVersion] = useState(0);
+  const { puede } = useSession();
   const [elegidos, setElegidos] = useState<Set<string>>(new Set());
   const [responsable, setResponsable] = useState(yo);
   const [buscando, setBuscando] = useState(false);
@@ -481,19 +509,51 @@ function Prospectar({ yo, perfiles, puedeAsignar }: { yo: string; perfiles: { id
   const buscar = async () => {
     setBuscando(true);
     setError("");
-    const { data, error } = await supabase.rpc("reps_prospectos", {
+    const { data, error } = await supabase.rpc("reps_prospectos_depurados", {
       p_departamento: depto || null,
       p_municipio: muni || null,
-      p_min_camas: minCamas ? Number(minCamas) : null,
+      p_min_camas: minCamas ? Math.max(Number(minCamas), conCamas ? 1 : 0) : conCamas ? 1 : null,
       p_naturaleza: naturaleza || null,
       p_complejidad: complejidad || null,
       p_buscar: texto.trim() || null,
       p_limite: LIMITE,
     });
+    if (error) {
+      setBuscando(false);
+      return setError(errorText(error));
+    }
+    const filas = (data ?? []) as Fila[];
+    // La base compara el nombre clave exacto; aquí además se buscan nombres parecidos (mismo criterio de «Duplicados»).
+    try {
+      const munis = [...new Set(filas.map((f) => f.municipio_codigo).filter(Boolean))] as string[];
+      const entidades: EntidadMuni[] = [];
+      for (let i = 0; i < munis.length; i += 100) {
+        const r = await supabase.from("entidades").select("id,nombre,municipio_codigo,ciudad,nit").in("municipio_codigo", munis.slice(i, i + 100)).limit(5000);
+        if (r.error) throw r.error;
+        entidades.push(...((r.data ?? []) as EntidadMuni[]));
+      }
+      for (const f of filas) {
+        if (f.parecida) continue;
+        const e = masParecida(f.nombre, f.municipio_codigo, entidades.filter((x) => !x.nit || !f.nit_base));
+        if (e) f.parecida = { id: e.id, nombre: e.nombre };
+      }
+    } catch (e) {
+      setError("No se pudo revisar si hay entidades parecidas: " + errorText(e));
+    }
     setBuscando(false);
-    if (error) return setError(errorText(error));
-    setLista((data ?? []) as Prestador[]);
+    setLista(filas);
     setElegidos(new Set());
+  };
+
+  const excluir = async () => {
+    setErrorExcluir("");
+    const { error } = await supabase.rpc("reps_excluir", { p_codigos: [...elegidos], p_motivo: motivo });
+    if (error) return setErrorExcluir(errorText(error));
+    setLista((l) => (l ?? []).filter((p) => !elegidos.has(p.codigo_habilitacion)));
+    setElegidos(new Set());
+    setExcluyendo(false);
+    setMotivo("");
+    setVersion((v) => v + 1);
   };
 
   const crear = async () => {
@@ -595,6 +655,10 @@ function Prospectar({ yo, perfiles, puedeAsignar }: { yo: string; perfiles: { id
           Mínimo de camas
           <input inputMode="numeric" value={minCamas} onChange={(e) => setMinCamas(e.target.value.replace(/\D/g, ""))} placeholder="Ej. 20" />
         </label>
+        <label className="check" style={{ alignSelf: "end" }}>
+          <input type="checkbox" checked={conCamas} onChange={(e) => setConCamas(e.target.checked)} />
+          Solo con camas <Ayuda id="reps.con_camas" />
+        </label>
         <label className="search grow">
           Nombre o NIT
           <input value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => e.key === "Enter" && buscar()} />
@@ -622,8 +686,8 @@ function Prospectar({ yo, perfiles, puedeAsignar }: { yo: string; perfiles: { id
                     <input
                       type="checkbox"
                       aria-label="Marcar todos"
-                      checked={lista.every((p) => elegidos.has(p.codigo_habilitacion))}
-                      onChange={(e) => setElegidos(new Set(e.target.checked ? lista.map((p) => p.codigo_habilitacion) : []))}
+                      checked={lista.every((p) => p.parecida || elegidos.has(p.codigo_habilitacion))}
+                      onChange={(e) => setElegidos(new Set(e.target.checked ? lista.filter((p) => !p.parecida).map((p) => p.codigo_habilitacion) : []))}
                     />
                   </th>
                   <th>Prestador</th>
@@ -637,7 +701,7 @@ function Prospectar({ yo, perfiles, puedeAsignar }: { yo: string; perfiles: { id
               </thead>
               <tbody>
                 {lista.map((p) => (
-                  <tr key={p.codigo_habilitacion}>
+                  <tr key={p.codigo_habilitacion} className={p.parecida ? "reps-aviso" : ""}>
                     <td>
                       <input
                         type="checkbox"
@@ -654,12 +718,23 @@ function Prospectar({ yo, perfiles, puedeAsignar }: { yo: string; perfiles: { id
                     <td>
                       <b>{nombrePresentable(p.nombre)}</b>
                       <div className="note">{p.nit_base ? `NIT ${nitDe(p)}` : "Sin NIT"}{p.telefono ? ` · ${p.telefono}` : ""}</div>
+                      {p.otros_codigos.length > 0 && (
+                        <div className="note" title={p.otros_codigos.map((o) => `${o.codigo} ${o.nombre} (${o.municipio}${o.camas ? `, ${o.camas} camas` : ""})`).join("\n")}>
+                          Mismo NIT que {p.otros_codigos.length} código(s) más: se crea una sola entidad <Ayuda id="reps.mismo_nit" />
+                        </div>
+                      )}
+                      {p.parecida && (
+                        <div className="reps-parecida">
+                          ⚠ ¿Ya está en el CRM como <Link to={`/entidades/${p.parecida.id}`}>{p.parecida.nombre}</Link>? <Ayuda id="reps.parecida" />
+                        </div>
+                      )}
                     </td>
                     <td>{ubicacion(p.municipio, p.departamento)}</td>
                     <td>{p.es_ese ? "ESE" : p.naturaleza ? NATURALEZAS[p.naturaleza] : "—"}</td>
                     <td className="money" style={{ textAlign: "right" }}>
-                      {p.camas ?? "—"}
+                      {p.camas_total ?? p.camas ?? "—"}
                       {!!p.camas_uci && <div className="note">{p.camas_uci} UCI</div>}
+                      {p.otros_codigos.length > 0 && p.camas_total !== p.camas && <div className="note">todo el NIT</div>}
                     </td>
                     <td>{p.complejidad || "—"}</td>
                     <td style={{ fontSize: ".8rem" }}>{p.servicios_clave.join(", ") || (p.servicios ? `${p.servicios} servicios` : "—")}</td>
@@ -681,9 +756,102 @@ function Prospectar({ yo, perfiles, puedeAsignar }: { yo: string; perfiles: { id
             <button type="button" className="primary" disabled={guardando || !elegidos.size} onClick={crear}>
               {guardando ? "Creando…" : `Crear ${elegidos.size || ""} en el CRM como prospectos`}
             </button>
+            <button type="button" disabled={!elegidos.size} onClick={() => setExcluyendo(true)}>
+              Excluir {elegidos.size || ""}
+            </button>
+            <Ayuda id="reps.excluir" />
           </div>
         </>
       )}
+      <Excluidos version={version} puedeRestaurar={puede("importar")} />
+      <Modal titulo="Excluir del REPS" abierto={excluyendo} onCerrar={() => setExcluyendo(false)} onEnviar={excluir} textoEnviar={`Excluir ${elegidos.size}`} error={errorExcluir}>
+        <p className="note">
+          No volverán a salir aquí ni en el agente comercial, aunque se cargue el REPS otra vez. Si tienen NIT, se excluyen también sus otros códigos.
+          Quien carga el REPS puede restaurarlos.
+        </p>
+        <label>
+          Motivo
+          <input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} required minLength={3} placeholder="Ej. Es un consultorio, no una clínica" autoFocus />
+        </label>
+      </Modal>
     </Panel>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Informe de calidad de una carga
+// ---------------------------------------------------------------------------
+function Informe({ informe: i, conCapacidad = true }: { informe: InformeCalidad; conCapacidad?: boolean }) {
+  const n = (x: number | undefined) => (x ?? 0).toLocaleString("es-CO");
+  const filas: [string, number | undefined, string, "fuera" | "aviso" | "dato"][] = [
+    ["Filas leídas del archivo de Prestadores", i.filas, "", "dato"],
+    ["Quedan para guardar", i.prestadores, "Son la copia del REPS; ninguno entra al CRM hasta que alguien lo elija.", "dato"],
+    ["No son IPS", i.no_ips, "Profesionales independientes, transporte especial u objeto social diferente: se dejan fuera.", "fuera"],
+    ["Cerrados o inactivos", i.inactivos, "Se dejan fuera.", "fuera"],
+    ["Sin código de habilitación o sin nombre", i.sin_codigo, "Se dejan fuera.", "fuera"],
+    ["Código repetido en varias filas", i.repetidos, "Se guarda una sola vez.", "fuera"],
+    ["Correos mal escritos", i.correos_descartados, "No se guardan; el prestador sí.", "fuera"],
+    ["Mismo NIT con varios códigos", i.nit_varios_codigos, "Al prospectar salen juntos, como una sola entidad.", "aviso"],
+    ["Sin NIT", i.sin_nit, "Se pueden crear, pero revise que no estén ya en el CRM con otro nombre.", "aviso"],
+    ["Municipio sin reconocer", i.sin_municipio, "No salen al filtrar por departamento o municipio.", "aviso"],
+    ["Sin gerente ni representante legal", i.sin_gerente, "Se crean sin contacto. Si no hay gerente, se usa el representante legal.", "aviso"],
+    ["Sin complejidad", i.sin_complejidad, "Se estima por las camas al crear la entidad.", "aviso"],
+  ];
+  if (conCapacidad)
+    filas.push(["IPS sin camas", i.sin_camas, "Casi siempre consultorios, laboratorios u odontología. Al prospectar, «Solo con camas» los deja fuera.", "aviso"]);
+  return (
+    <div className="tablebox" style={{ margin: "8px 0" }}>
+      <table className="reps-informe">
+        <tbody>
+          {filas.map(([t, v, que, tipo]) => (
+            <tr key={t} className={(v ?? 0) > 0 && tipo !== "dato" ? `reps-${tipo}` : ""}>
+              <td>{t}</td>
+              <td className="money" style={{ textAlign: "right" }}>{n(v)}</td>
+              <td className="note">{que}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Excluidos: no vuelven a salir al prospectar ni en el agente comercial
+// ---------------------------------------------------------------------------
+type Excluido = { codigo: string; nit_base: string; nombre: string; motivo: string; excluido_en: string; excluido_por: string };
+
+function Excluidos({ version, puedeRestaurar }: { version: number; puedeRestaurar: boolean }) {
+  const [lista, setLista] = useState<Excluido[] | null>(null);
+  const [error, setError] = useState("");
+  const cargar = () =>
+    supabase.rpc("reps_excluidos_lista").then(({ data, error }) => (error ? setError(errorText(error)) : setLista((data ?? []) as Excluido[])));
+  useEffect(() => { cargar(); }, [version]);
+  const restaurar = async (c: string) => {
+    const { error } = await supabase.rpc("reps_restaurar", { p_codigo: c });
+    if (error) return setError(errorText(error));
+    cargar();
+  };
+  if (!lista?.length && !error) return null;
+  return (
+    <details className="panel-detalle">
+      <summary>Excluidos del REPS ({lista?.length ?? 0}) <Ayuda id="reps.excluir" /></summary>
+      <ErrorBox error={error} />
+      <div className="tablebox">
+        <table>
+          <thead><tr><th>Prestador</th><th>Motivo</th><th>Quién y cuándo</th>{puedeRestaurar && <th />}</tr></thead>
+          <tbody>
+            {(lista ?? []).map((x) => (
+              <tr key={x.codigo}>
+                <td><b>{nombrePresentable(x.nombre)}</b><div className="note">Código {x.codigo}{x.nit_base ? ` · NIT ${x.nit_base} (todos sus códigos)` : ""}</div></td>
+                <td>{x.motivo}</td>
+                <td className="note">{x.excluido_por || "—"} · {fecha(x.excluido_en)}</td>
+                {puedeRestaurar && <td><button type="button" onClick={() => restaurar(x.codigo)}>Restaurar</button></td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }

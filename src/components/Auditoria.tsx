@@ -39,6 +39,7 @@ export const AREAS: Record<string, string> = {
   liquidaciones: "Liquidaciones de comisiones",
   asistente_uso: "Asistente IA",
   agente_config: "Agente comercial",
+  reps_excluidos: "Excluidos del REPS",
   agente_prospectos: "Prospectos del agente",
   whatsapp_plantillas: "Plantillas de WhatsApp",
   vault: "Claves de conexión",

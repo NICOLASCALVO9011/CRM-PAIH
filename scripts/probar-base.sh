@@ -114,6 +114,8 @@ ARCHIVOS=(
   supabase/tests/tratamiento_contactos.sql
   supabase/migrations/20270420000000_agente_comercial.sql
   supabase/tests/agente_comercial.sql
+  supabase/migrations/20270425000000_reps_depuracion.sql
+  supabase/tests/reps_depuracion.sql
   supabase/tests/endurecer_permisos.sql
 )
 
