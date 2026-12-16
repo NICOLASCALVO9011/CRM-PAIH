@@ -27,6 +27,7 @@ import {
 import { Cargando, ErrorBox, Interruptor, Modal, Panel, Pill } from "../components/ui";
 import { Ayuda } from "../components/Ayuda";
 import { NumeroInput } from "../components/NumeroInput";
+import { reconocerTratamiento, useTratamientos } from "../lib/tratamientos";
 
 type Seccion = "prospectos" | "corridas" | "configuracion";
 
@@ -249,6 +250,13 @@ function Detalle({ p, sistema, alCambiar }: { p: Prospecto; sistema: string; alC
   const [nombre, setNombre] = useState(p.correo?.destinatario || inv?.contacto?.nombre || String(p.datos_reps?.gerente ?? ""));
   const [cargo, setCargo] = useState(p.correo?.cargo || inv?.contacto?.cargo || (p.datos_reps?.gerente ? "Gerente" : ""));
   const [correo, setCorreo] = useState(p.correo?.correo || inv?.contacto?.correo || String(p.datos_reps?.correo ?? ""));
+  const tratamientos = useTratamientos();
+  const tratamientoIA = p.correo?.tratamiento ?? inv?.contacto?.tratamiento ?? "";
+  const [tratamiento, setTratamiento] = useState(tratamientoIA);
+  // La IA escribe el título completo («Doctora»); si coincide con la lista de Configuración se usa ese, tal cual.
+  useEffect(() => {
+    if (tratamientoIA && tratamientos.length) setTratamiento((t) => (t === tratamientoIA ? reconocerTratamiento(t, tratamientos) ?? "" : t));
+  }, [tratamientoIA, tratamientos]);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
@@ -270,6 +278,7 @@ function Detalle({ p, sistema, alCambiar }: { p: Prospecto; sistema: string; alC
     accion(
       () => supabase.rpc("agente_aprobar", {
         p_prospecto: p.id, p_asunto: asunto, p_cuerpo: cuerpo, p_contacto_nombre: nombre, p_contacto_cargo: cargo, p_contacto_correo: correo,
+        p_contacto_tratamiento: tratamiento,
       }),
       "Aprobado: se crearon la entidad, el contacto, la oportunidad y la tarea de enviar el correo.",
     );
@@ -331,6 +340,13 @@ function Detalle({ p, sistema, alCambiar }: { p: Prospecto; sistema: string; alC
         <div className="stack agente-correo">
           <h4 className="agente-sub">Correo para aprobar <Ayuda id="agente.correo" /></h4>
           <div className="row">
+            <label>Tratamiento
+              <select value={tratamiento} onChange={(e) => setTratamiento(e.target.value)}>
+                <option value="">Ninguno</option>
+                {tratamientos.map((t) => <option key={t.titulo} value={t.titulo}>{t.titulo} ({t.abrev})</option>)}
+                {tratamiento && !tratamientos.some((t) => t.titulo === tratamiento) && <option value={tratamiento}>{tratamiento}</option>}
+              </select>
+            </label>
             <label>Para (nombre)<input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={150} /></label>
             <label>Cargo<input value={cargo} onChange={(e) => setCargo(e.target.value)} maxLength={150} /></label>
             <label>Correo<input type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} maxLength={254} /></label>

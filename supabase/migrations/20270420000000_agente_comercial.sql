@@ -491,7 +491,8 @@ create or replace function public.agente_aprobar(
   p_contacto_nombre text,
   p_contacto_cargo text,
   p_contacto_correo text,
-  p_responsable uuid default null
+  p_responsable uuid default null,
+  p_contacto_tratamiento text default ''
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -505,6 +506,7 @@ declare
   v_nombre text := trim(coalesce(p_contacto_nombre, ''));
   v_cargo text := trim(coalesce(p_contacto_cargo, ''));
   v_correo text := lower(trim(coalesce(p_contacto_correo, '')));
+  v_trat text := trim(coalesce(p_contacto_tratamiento, ''));
   v_inv jsonb;
   v_nota text;
 begin
@@ -523,7 +525,7 @@ begin
   if v_correo <> '' and v_correo !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
     raise exception 'El correo del contacto no es válido.' using errcode = '22023';
   end if;
-  if length(v_nombre) > 150 or length(v_cargo) > 150 then
+  if length(v_nombre) > 150 or length(v_cargo) > 150 or length(v_trat) > 40 then
     raise exception 'El nombre o el cargo del contacto es muy largo.' using errcode = '22023';
   end if;
 
@@ -561,8 +563,8 @@ begin
   returning id into v_ent;
 
   if v_nombre <> '' then
-    insert into public.contactos (entidad_id, nombre, cargo, correo, rol_compra, es_gerente, notas)
-    values (v_ent, left(v_nombre, 150), left(v_cargo, 150), v_correo,
+    insert into public.contactos (entidad_id, tratamiento, nombre, cargo, correo, rol_compra, es_gerente, notas)
+    values (v_ent, v_trat, left(v_nombre, 150), left(v_cargo, 150), v_correo,
             case when v_cargo ~* 'gerente|director general|representante legal' then 'gerente' else 'decisor' end,
             v_cargo ~* 'gerente|representante legal',
             'Contacto sugerido por el agente comercial.');
@@ -592,7 +594,7 @@ begin
   update public.agente_prospectos
   set estado = 'aprobado', entidad_id = v_ent, oportunidad_id = v_opp, revisado_por = auth.uid(), revisado_en = now(), alerta = '',
       correo = jsonb_build_object('asunto', trim(p_asunto), 'cuerpo', trim(p_cuerpo),
-                                  'destinatario', v_nombre, 'cargo', v_cargo, 'correo', v_correo)
+                                  'destinatario', v_nombre, 'tratamiento', v_trat, 'cargo', v_cargo, 'correo', v_correo)
   where id = a.id;
 
   insert into public.auditoria (actor_id, tabla, registro_id, etiqueta, operacion, cambios)
@@ -813,11 +815,11 @@ grant execute on function public.agente_iniciar_corrida(text, text), public.agen
   public.agente_cerrar_corrida(uuid, boolean, text, text)
   to authenticated;
 
-revoke execute on function public.agente_vista_previa(integer), public.agente_aprobar(uuid, text, text, text, text, text, uuid),
+revoke execute on function public.agente_vista_previa(integer), public.agente_aprobar(uuid, text, text, text, text, text, uuid, text),
   public.agente_descartar(uuid, text), public.agente_reintentar(uuid), public.agente_marcar_enviado(uuid),
   public.agente_estado(), public.agente_generar_clave(), public.agente_proxima_corrida(timestamptz)
   from public, anon;
-grant execute on function public.agente_vista_previa(integer), public.agente_aprobar(uuid, text, text, text, text, text, uuid),
+grant execute on function public.agente_vista_previa(integer), public.agente_aprobar(uuid, text, text, text, text, text, uuid, text),
   public.agente_descartar(uuid, text), public.agente_reintentar(uuid), public.agente_marcar_enviado(uuid),
   public.agente_estado(), public.agente_generar_clave(), public.agente_proxima_corrida(timestamptz)
   to authenticated;
@@ -830,5 +832,17 @@ begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
     perform cron.unschedule(jobid) from cron.job where jobname = 'paih-agente';
     perform cron.schedule('paih-agente', '2,17,32,47 * * * *', 'select public.procesar_agente()');
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- Arreglo de paso: la validación de tratamientos (20270416) quedó abierta al visitante anónimo.
+-- La usa la regla de la tabla configuracion, que solo cambian personas con sesión.
+-- ---------------------------------------------------------------------------
+do $$
+begin
+  if to_regprocedure('public.tratamientos_validos(jsonb)') is not null then
+    revoke execute on function public.tratamientos_validos(jsonb) from public, anon;
+    grant execute on function public.tratamientos_validos(jsonb) to authenticated;
   end if;
 end $$;

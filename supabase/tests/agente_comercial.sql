@@ -113,10 +113,10 @@ do $$ declare v_id uuid := (select id from agente_prospectos where codigo_habili
   exception when sqlstate '22023' then raise notice 'OK: bloquea el nombre del software';
   end;
   r := agente_aprobar(v_id, 'Indicadores para su clínica', 'Doctora Ana, queremos mostrarle cómo tener la cartera al día en un tablero.',
-                      'Ana Gerente', 'Gerente general', 'Ana@Grande.co');
+                      'Ana Gerente', 'Gerente general', 'Ana@Grande.co', null, 'Doctora');
   if not exists (select 1 from entidades where id = (r ->> 'entidad_id')::uuid and reps_codigo = '050019900001' and origen = 'prospeccion' and camas = 150) then
     raise exception 'FALLA: entidad'; end if;
-  if not exists (select 1 from contactos where entidad_id = (r ->> 'entidad_id')::uuid and es_gerente and correo = 'ana@grande.co') then
+  if not exists (select 1 from contactos where entidad_id = (r ->> 'entidad_id')::uuid and es_gerente and correo = 'ana@grande.co' and tratamiento = 'Doctora') then
     raise exception 'FALLA: contacto'; end if;
   if not exists (select 1 from oportunidades where id = (r ->> 'oportunidad_id')::uuid and etapa = 'prospecto'
                  and responsable_id = '00000000-0000-0000-0000-000000000003') then raise exception 'FALLA: oportunidad'; end if;

@@ -35,7 +35,7 @@ export interface Investigacion {
   sistema_actual: string;
   usa_sistema_objetivo: "si" | "probable" | "no" | "desconocido";
   sitio_web: string;
-  contacto: { nombre: string; cargo: string; correo: string };
+  contacto: { tratamiento?: string; nombre: string; cargo: string; correo: string };
   fuentes: { titulo: string; url: string }[];
   siguiente_paso: string;
 }
@@ -44,6 +44,7 @@ export interface CorreoAgente {
   asunto: string;
   cuerpo: string;
   destinatario?: string;
+  tratamiento?: string;
   cargo?: string;
   correo?: string;
 }
