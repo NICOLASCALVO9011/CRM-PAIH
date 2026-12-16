@@ -11,9 +11,11 @@ import { ContactoForm, EntidadForm, OportunidadForm, TareaForm } from "../compon
 import { ubicacion } from "../lib/divipola";
 import { TaskList } from "../components/TaskList";
 import { useConfirmar } from "../components/Confirmar";
+import { buscarTratamiento, nombreConTratamiento, useTratamientos } from "../lib/tratamientos";
 
 export default function EntidadPage() {
   const { confirmar } = useConfirmar();
+  const tratamientos = useTratamientos();
   const { id = "" } = useParams();
   const nav = useNavigate();
   const { nombre, puede } = useSession();
@@ -68,7 +70,7 @@ export default function EntidadPage() {
                   <tbody>
                     {cs.map((c) => (
                       <tr key={c.id}>
-                        <td><b>{c.nombre}</b><div className="note">{c.cargo}</div></td>
+                        <td><b>{nombreConTratamiento(c.nombre, buscarTratamiento(c.tratamiento, tratamientos))}</b><div className="note">{c.cargo}</div></td>
                         <td>{c.es_gerente ? <Pill estado="ok">Gerente</Pill> : ROLES_COMPRA[c.rol_compra]}</td>
                         <td>{c.correo ? <a href={`mailto:${c.correo}`}>{c.correo}</a> : "—"}</td>
                         <td>{c.telefono ? <a href={`tel:${c.telefono.replace(/\s/g, "")}`}>{c.telefono}</a> : "—"}</td>

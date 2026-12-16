@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Modal } from "./ui";
+import { Ayuda } from "./Ayuda";
+import { PerdidaCampos, columnasPerdida, perdidaVacia, type DatosPerdida } from "./forms";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { CANALES, RESULTADOS, TIPOS_TAREA, canalDeTarea, etapaFinal, hoy, sumarDias } from "../lib/format";
@@ -18,6 +20,7 @@ const PLAZOS = [
 function sugerencia(r: ResultadoActividad | "", etapa: Oportunidad["etapa"] | undefined) {
   if (r === "sin_respuesta") return "Volver a intentar el contacto";
   if (r === "objecion") return "Responder la objeción con información";
+  if (r === "no_interesado") return "Buscar a otra persona de la entidad";
   if (etapa === "prospecto" || etapa === "contacto") return "Agendar la demo del tablero";
   if (etapa === "demo") return "Enviar la propuesta";
   if (etapa === "propuesta") return "Hacer seguimiento a la propuesta";
@@ -60,6 +63,9 @@ export function ActividadForm({
   const [sigTipo, setSigTipo] = useState<Tarea["tipo"]>("llamada");
   const [sigVence, setSigVence] = useState(sumarDias(hoy(), 3));
   const [sigResp, setSigResp] = useState<string | null>(null);
+  /** Con «No está interesado»: cerrar como perdida (recomendado) o seguir intentando con un próximo paso. */
+  const [cierre, setCierre] = useState<"perdida" | "seguir">("perdida");
+  const [perdida, setPerdida] = useState<DatosPerdida>(perdidaVacia());
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(false);
 
@@ -74,6 +80,8 @@ export function ActividadForm({
     setSigTituloTocado(false);
     setSigTipo("llamada");
     setSigVence(sumarDias(hoy(), 3));
+    setCierre("perdida");
+    setPerdida(perdidaVacia());
     setError("");
     setOcupado(false);
     setOp(null);
@@ -110,13 +118,34 @@ export function ActividadForm({
   // Si el cliente respondió, los recordatorios «hasta que responda» se cancelan y no cuentan como próximo paso.
   const otrasPendientes = pendientes.filter((t) => !(resultado && resultado !== "sin_respuesta" && t.cadencia_hasta_respuesta)).length;
   const seCancelan = resultado && resultado !== "sin_respuesta" ? pendientes.filter((t) => t.cadencia_hasta_respuesta).length : 0;
-  const pasoObligatorio = !cerrada && otrasPendientes === 0;
+  // «No está interesado» en una oportunidad abierta: por defecto se cierra como perdida y no se pide próximo paso.
+  const cerrarPerdida = !cerrada && resultado === "no_interesado" && cierre === "perdida";
+  const pasoObligatorio = !cerrada && otrasPendientes === 0 && !cerrarPerdida;
+  const pideAgendar = !cerrarPerdida && (agendar || pasoObligatorio);
 
   const enviar = async () => {
     if (!op) return;
     if (!resultado) return setError("Elija el resultado.");
     if (detalle.trim().length < 3) return setError("Escriba brevemente qué pasó.");
-    if (agendar || pasoObligatorio) {
+    if (cerrarPerdida) {
+      const r = columnasPerdida(perdida);
+      if ("error" in r) return setError(r.error);
+      setOcupado(true);
+      setError("");
+      const { error } = await supabase.rpc("registrar_no_interesado", {
+        p_oportunidad: op.id,
+        p_canal: canal,
+        p_detalle: detalle.trim(),
+        p_contacto: contacto || null,
+        p_tarea: tarea?.id ?? null,
+        p_perdida: { motivo: perdida.motivo, competidor: perdida.competidor.trim(), reactivar_en: perdida.reactivar ? perdida.reactivar_en : null },
+      });
+      setOcupado(false);
+      if (error) return setError(errorText(error));
+      onGuardado();
+      return;
+    }
+    if (pideAgendar) {
       if (!sigTitulo.trim()) return setError("Escriba cuál es el próximo paso.");
       if (!sigVence || sigVence < hoy()) return setError("El próximo paso necesita una fecha de hoy en adelante.");
     }
@@ -129,7 +158,7 @@ export function ActividadForm({
       p_detalle: detalle.trim(),
       p_contacto: contacto || null,
       p_tarea: tarea?.id ?? null,
-      p_siguiente: agendar || pasoObligatorio ? { titulo: sigTitulo.trim(), tipo: sigTipo, vence: sigVence, responsable_id: sigResp } : null,
+      p_siguiente: pideAgendar ? { titulo: sigTitulo.trim(), tipo: sigTipo, vence: sigVence, responsable_id: sigResp } : null,
     });
     setOcupado(false);
     if (error) return setError(errorText(error));
@@ -144,7 +173,9 @@ export function ActividadForm({
       onEnviar={enviar}
       ocupado={ocupado || !op}
       error={error}
-      textoEnviar={tarea ? "Marcar hecha y guardar" : "Guardar actividad"}
+      textoEnviar={
+        cerrarPerdida ? (tarea ? "Marcar hecha y cerrar como perdida" : "Guardar y cerrar como perdida") : tarea ? "Marcar hecha y guardar" : "Guardar actividad"
+      }
     >
       {op && <p className="note" style={{ marginTop: 0 }}>{op.titulo}</p>}
       <div className="row">
@@ -185,79 +216,106 @@ export function ActividadForm({
         <textarea value={detalle} onChange={(e) => setDetalle(e.target.value)} placeholder="Qué se habló, acuerdos, objeciones, quién más participa…" maxLength={5000} required />
       </label>
 
-      <div className="proximo">
-        <div className="proximo-head">
-          <b>Próximo paso</b>
-          {cerrada ? (
-            <label className="check">
-              <input type="checkbox" checked={agendar} onChange={(e) => setAgendar(e.target.checked)} /> Agendar uno (la oportunidad está cerrada)
-            </label>
-          ) : otrasPendientes > 0 ? (
-            <label className="check">
-              <input type="checkbox" checked={agendar} onChange={(e) => setAgendar(e.target.checked)} /> Agendar uno nuevo
-              <span className="note"> (ya tiene {otrasPendientes === 1 ? "otra tarea pendiente" : `${otrasPendientes} tareas pendientes`})</span>
-            </label>
-          ) : (
-            <span className="note">Obligatorio: toda oportunidad abierta debe tener una tarea pendiente.</span>
-          )}
+      {!cerrada && resultado === "no_interesado" && (
+        <fieldset className="opciones">
+          <legend>
+            ¿Qué hacemos con la oportunidad?
+            <Ayuda id="actividad.no_interesado" />
+          </legend>
+          <label className={"opcion" + (cierre === "perdida" ? " activa" : "")} style={{ ["--c" as string]: "var(--bad)" }}>
+            <input type="radio" name="cierre" checked={cierre === "perdida"} onChange={() => setCierre("perdida")} />
+            Cerrarla como perdida (recomendado)
+          </label>
+          <label className={"opcion" + (cierre === "seguir" ? " activa" : "")} style={{ ["--c" as string]: "var(--teal)" }}>
+            <input type="radio" name="cierre" checked={cierre === "seguir"} onChange={() => setCierre("seguir")} />
+            Seguir intentando (otra persona u otro momento)
+          </label>
+        </fieldset>
+      )}
+
+      {cerrarPerdida ? (
+        <div className="proximo">
+          <div className="proximo-head">
+            <b>Cerrar como perdida</b>
+            <span className="note">No se pide próximo paso y se cierran las tareas pendientes de esta oportunidad.</span>
+          </div>
+          <PerdidaCampos v={perdida} onChange={setPerdida} sinComentario />
         </div>
-        {seCancelan > 0 && (
-          <p className="note" style={{ margin: 0 }}>
-            Como el cliente respondió, se cancelan {seCancelan === 1 ? "1 recordatorio automático" : `${seCancelan} recordatorios automáticos`} de la etapa.
-          </p>
-        )}
-        {(agendar || pasoObligatorio) && (
-          <>
-            <label>
-              Qué sigue
-              <input
-                value={sigTitulo}
-                onChange={(e) => {
-                  setSigTitulo(e.target.value);
-                  setSigTituloTocado(true);
-                }}
-                placeholder="Llamar al gerente para agendar la demo"
-                maxLength={300}
-              />
-            </label>
-            <div className="row">
-              <label className="grow">
-                Tipo
-                <select value={sigTipo} onChange={(e) => setSigTipo(e.target.value as Tarea["tipo"])}>
-                  {Object.entries(TIPOS_TAREA).map(([k, t]) => (
-                    <option key={k} value={k}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
+      ) : (
+        <div className="proximo">
+          <div className="proximo-head">
+            <b>Próximo paso</b>
+            {cerrada ? (
+              <label className="check">
+                <input type="checkbox" checked={agendar} onChange={(e) => setAgendar(e.target.checked)} /> Agendar uno (la oportunidad está cerrada)
               </label>
-              <label className="grow">
-                Fecha
-                <input type="date" value={sigVence} min={hoy()} onChange={(e) => setSigVence(e.target.value)} />
+            ) : otrasPendientes > 0 ? (
+              <label className="check">
+                <input type="checkbox" checked={agendar} onChange={(e) => setAgendar(e.target.checked)} /> Agendar uno nuevo
+                <span className="note"> (ya tiene {otrasPendientes === 1 ? "otra tarea pendiente" : `${otrasPendientes} tareas pendientes`})</span>
               </label>
-              <label className="grow">
-                Responsable
-                <select value={sigResp ?? ""} onChange={(e) => setSigResp(e.target.value || null)}>
-                  {perfiles
-                    .filter((p) => p.activo || p.id === sigResp)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.nombre || p.correo}
+            ) : (
+              <span className="note">Obligatorio: toda oportunidad abierta debe tener una tarea pendiente.</span>
+            )}
+          </div>
+          {seCancelan > 0 && (
+            <p className="note" style={{ margin: 0 }}>
+              Como el cliente respondió, se cancelan {seCancelan === 1 ? "1 recordatorio automático" : `${seCancelan} recordatorios automáticos`} de la etapa.
+            </p>
+          )}
+          {pideAgendar && (
+            <>
+              <label>
+                Qué sigue
+                <input
+                  value={sigTitulo}
+                  onChange={(e) => {
+                    setSigTitulo(e.target.value);
+                    setSigTituloTocado(true);
+                  }}
+                  placeholder="Llamar al gerente para agendar la demo"
+                  maxLength={300}
+                />
+              </label>
+              <div className="row">
+                <label className="grow">
+                  Tipo
+                  <select value={sigTipo} onChange={(e) => setSigTipo(e.target.value as Tarea["tipo"])}>
+                    {Object.entries(TIPOS_TAREA).map(([k, t]) => (
+                      <option key={k} value={k}>
+                        {t}
                       </option>
                     ))}
-                </select>
-              </label>
-            </div>
-            <div className="atajos">
-              {PLAZOS.map((p) => (
-                <button type="button" key={p.d} className={sigVence === sumarDias(hoy(), p.d) ? "activo" : ""} onClick={() => setSigVence(sumarDias(hoy(), p.d))}>
-                  {p.t}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
+                  </select>
+                </label>
+                <label className="grow">
+                  Fecha
+                  <input type="date" value={sigVence} min={hoy()} onChange={(e) => setSigVence(e.target.value)} />
+                </label>
+                <label className="grow">
+                  Responsable
+                  <select value={sigResp ?? ""} onChange={(e) => setSigResp(e.target.value || null)}>
+                    {perfiles
+                      .filter((p) => p.activo || p.id === sigResp)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.nombre || p.correo}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </div>
+              <div className="atajos">
+                {PLAZOS.map((p) => (
+                  <button type="button" key={p.d} className={sigVence === sumarDias(hoy(), p.d) ? "activo" : ""} onClick={() => setSigVence(sumarDias(hoy(), p.d))}>
+                    {p.t}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </Modal>
   );
 }

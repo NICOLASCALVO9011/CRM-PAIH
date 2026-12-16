@@ -82,7 +82,6 @@ ARCHIVOS=(
   supabase/migrations/20270215000000_whatsapp.sql
   supabase/tests/whatsapp.sql
   supabase/migrations/20270220000000_endurecer_permisos.sql
-  supabase/tests/endurecer_permisos.sql
   supabase/migrations/20270225000000_nombre_sistema.sql
   supabase/tests/nombre_sistema.sql
   supabase/migrations/20270301000000_revision_seguridad.sql
@@ -106,6 +105,13 @@ ARCHIVOS=(
   supabase/tests/nombre_en_todo.sql
   supabase/migrations/20270410000000_plan_ventas.sql
   supabase/tests/plan_ventas.sql
+  supabase/migrations/20270415000000_erp_tesoreria.sql
+  supabase/tests/erp_tesoreria.sql
+  supabase/migrations/20270415100000_no_interesado.sql
+  supabase/tests/no_interesado.sql
+  supabase/tests/endurecer_permisos.sql
+  supabase/migrations/20270416000000_tratamiento_contactos.sql
+  supabase/tests/tratamiento_contactos.sql
   supabase/migrations/20270420000000_agente_comercial.sql
   supabase/tests/agente_comercial.sql
   supabase/tests/endurecer_permisos.sql

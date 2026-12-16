@@ -7,6 +7,7 @@ import { buscarDepartamento, buscarMunicipio } from "./divipola";
 import { CORREO, limpiar, telefonoNormalizado } from "./validar";
 import type { Etapa, InformesActuales } from "./types";
 import { masParecida } from "./similares";
+import { TRATAMIENTOS_BASE, reconocerTratamiento, type Tratamiento } from "./tratamientos";
 
 export type Celda = string | number | boolean | Date | null | undefined;
 export interface Hoja {
@@ -28,7 +29,7 @@ export interface FilaCliente {
   origen: string;
   responsableCorreo: string;
   responsableId: string | null;
-  gerente: { nombre: string; cargo: string; correo: string; telefono: string } | null;
+  gerente: { nombre: string; tratamiento: string; cargo: string; correo: string; telefono: string } | null;
   etapa: Etapa;
   valorMensual: number;
   proximaVisita: string | null; // AAAA-MM-DD
@@ -50,6 +51,7 @@ export interface FilaContacto {
   fila: number;
   entidad: string;
   nombre: string;
+  tratamiento: string;
   cargo: string;
   correo: string;
   telefono: string;
@@ -69,6 +71,28 @@ export interface Contexto {
   yo: string; // id de quien importa
   puedeAsignar?: boolean; // director o administrador: puede asignar otro responsable
   existentes: { id: string; nombre: string; nit: string; municipio_codigo?: string | null; ciudad?: string }[];
+  /** Lista de Configuración › Reglas › Tratamientos (sin ella, la lista inicial). */
+  tratamientos?: Tratamiento[];
+}
+
+/**
+ * Tratamiento de la columna «Tratamiento» o, si viene vacía, el que la persona escribió delante del nombre
+ * («Dra. Ana Pérez»): en ese caso se quita del nombre para que la propuesta no diga «Dra. Dra. Ana Pérez».
+ * No se adivina nada: si no está en la lista (o la abreviatura sirve para dos, como «Ing.»), queda vacío con un aviso.
+ */
+export function separarTratamiento(celda: string, nombre: string, lista: Tratamiento[], avisos: string[], quien: string) {
+  let tratamiento = "";
+  const m = nombre.match(/^(\S+)\s+(.+)$/);
+  const delNombre = m && /\.$|^(doctor|doctora|señor|señora|senor|senora)$/i.test(m[1]) ? reconocerTratamiento(m[1], lista) : null;
+  if (delNombre) nombre = m![2].trim();
+  else if (m && !celda.trim() && lista.some((x) => x.abrev.toLowerCase() === m[1].toLowerCase()))
+    avisos.push(`El nombre de ${quien} empieza con «${m[1]}», que sirve para hombre y mujer: quítelo del nombre y elija el tratamiento en la ficha (por ejemplo «Ingeniera»).`);
+  if (celda.trim()) {
+    const r = reconocerTratamiento(celda, lista);
+    if (r) tratamiento = r;
+    else avisos.push(`El tratamiento «${celda.trim()}» de ${quien} no está en la lista de Configuración (o sirve para hombre y mujer); quedó sin tratamiento. Escriba el título completo, por ejemplo «Ingeniera».`);
+  } else if (delNombre) tratamiento = delNombre;
+  return { nombre, tratamiento };
 }
 
 const norm = (s: unknown) =>
@@ -98,6 +122,7 @@ const COLS_CLIENTES: Record<string, string[]> = {
   camas: ["camas"],
   origen: ["origen"],
   responsable: ["responsable (correo)", "responsable", "correo del responsable"],
+  gTratamiento: ["gerente - tratamiento", "tratamiento del gerente"],
   gNombre: ["gerente - nombre", "gerente", "nombre del gerente"],
   gCargo: ["gerente - cargo", "cargo del gerente"],
   gCorreo: ["gerente - correo", "correo del gerente"],
@@ -116,6 +141,7 @@ const COLS_CLIENTES: Record<string, string[]> = {
 const COLS_CONTACTOS: Record<string, string[]> = {
   entidad: ["entidad", "nombre de la entidad"],
   nombre: ["nombre", "contacto"],
+  tratamiento: ["tratamiento"],
   cargo: ["cargo"],
   correo: ["correo", "email"],
   telefono: ["telefono", "celular"],
@@ -195,6 +221,7 @@ const vacia = (fila: Celda[]) => fila.every((c) => texto(c) === "");
 
 export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
   const erroresGenerales: string[] = [];
+  const tratamientos = ctx.tratamientos?.length ? ctx.tratamientos : TRATAMIENTOS_BASE;
   const porNombre = (n: string) => hojas.find((h) => norm(h.sheet) === n);
   const hCli = porNombre("clientes") ?? hojas.find((h) => !["instrucciones", "listas", "otros contactos"].includes(norm(h.sheet)));
   const hCon = porNombre("otros contactos");
@@ -307,7 +334,8 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
       }
     }
 
-    const gNombre = limpiar(txt(fila, "gNombre"));
+    const gSep = separarTratamiento(txt(fila, "gTratamiento"), limpiar(txt(fila, "gNombre")), tratamientos, avisos, "el gerente");
+    const gNombre = gSep.nombre;
     const gCorreo = txt(fila, "gCorreo").toLowerCase();
     if (gCorreo && !CORREO.test(gCorreo)) avisos.push(`El correo del gerente «${gCorreo}» no parece válido; revíselo después en la ficha.`);
     const gTelTxt = txt(fila, "gTelefono");
@@ -354,7 +382,7 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
       origen: origen ?? "",
       responsableCorreo: respCorreo,
       responsableId,
-      gerente: gNombre ? { nombre: gNombre, cargo: txt(fila, "gCargo") || "Gerente general", correo: gCorreo, telefono: gTel ?? gTelTxt } : null,
+      gerente: gNombre ? { nombre: gNombre, tratamiento: gSep.tratamiento, cargo: txt(fila, "gCargo") || "Gerente general", correo: gCorreo, telefono: gTel ?? gTelTxt } : null,
       etapa: etapa ?? "prospecto",
       valorMensual: typeof valor === "number" ? Math.round(valor) : 0,
       proximaVisita: visita === "invalida" ? null : visita,
@@ -383,7 +411,8 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
       const errores: string[] = [];
       const avisos: string[] = [];
       const entidad = t(fila, "entidad");
-      const nombre = limpiar(t(fila, "nombre"));
+      const sep = separarTratamiento(t(fila, "tratamiento"), limpiar(t(fila, "nombre")), tratamientos, avisos, "este contacto");
+      const nombre = sep.nombre;
       if (!entidad) errores.push("Falta la entidad.");
       else if (!enArchivo.has(norm(entidad)) && !existNombre.has(norm(entidad))) errores.push(`La entidad «${entidad}» no está en la hoja Clientes ni en el CRM.`);
       if (!nombre) errores.push("Falta el nombre del contacto.");
@@ -395,7 +424,7 @@ export function leerPlantilla(hojas: Hoja[], ctx: Contexto): Lectura {
       const telTxt = t(fila, "telefono");
       const tel = telefonoNormalizado(telTxt);
       if (tel === null) avisos.push(`El teléfono «${telTxt}» no tiene 10 dígitos; se guarda tal cual.`);
-      contactos.push({ fila: i + 2, entidad, nombre, cargo: t(fila, "cargo"), correo, telefono: tel ?? telTxt, rol: rol ?? "otro", errores, avisos });
+      contactos.push({ fila: i + 2, entidad, nombre, tratamiento: sep.tratamiento, cargo: t(fila, "cargo"), correo, telefono: tel ?? telTxt, rol: rol ?? "otro", errores, avisos });
     });
   }
 

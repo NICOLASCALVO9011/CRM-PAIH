@@ -26,6 +26,8 @@ interface Publica {
   complejidad: string;
   sedes: number;
   gerente: string;
+  /** Título del tratamiento del gerente («Doctora»); llega con la migración 20270416. */
+  gerente_tratamiento?: string;
   gerente_cargo: string;
   firma: string;
   firma_cargo: string;
@@ -79,7 +81,8 @@ export default function PropuestaCliente() {
         canEditRates: false,
         docDate: p.fecha,
         validUntil: p.vigente_hasta,
-        entity: {},
+        // Solo se usa si la propuesta se hizo antes de que existiera el tratamiento (y es el mismo gerente).
+        entity: { "ent-manager": p.gerente, "ent-manager-trat": p.gerente_tratamiento ?? "" },
         proposal: {
           id: p.numero,
           num: p.numero,

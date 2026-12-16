@@ -645,3 +645,9 @@ td.cap { white-space: nowrap; }
 .agente-correo { gap: 8px; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 4px; }
 .agente-dias { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .agente-dias legend { font-size: .8rem; color: var(--muted); padding: 0 4px; }
+/* Configuración › Reglas › Tratamientos */
+.tabla-tratamientos { width: 100%; border-collapse: collapse; }
+.tabla-tratamientos td { padding: 4px 6px; vertical-align: middle; }
+.tabla-tratamientos td.note { font-size: .82rem; }
+.tabla-tratamientos input, .tabla-tratamientos select { width: 100%; }
+@media (max-width: 600px) { .tabla-tratamientos td.note, .tabla-tratamientos th:nth-child(4) { display: none; } }

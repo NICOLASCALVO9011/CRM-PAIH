@@ -153,6 +153,24 @@ export const AYUDAS: Record<string, TextoAyuda> = {
       [NO_MARCA, "Se puede proponer sin saber el tamaño de la entidad."],
     ],
   },
+  "reglas.tratamientos": {
+    titulo: "Tratamientos de los contactos",
+    que: "La lista de tratamientos (Doctor, Doctora, Señor, Señora, Ingeniero…) que se elige en cada contacto. Con él, la carta de la propuesta dice «Doctora / Ana Pérez» en vez de «Señor(a)» y empieza con «Estimada Dra. Ana Pérez:»; los correos y el asistente con IA saludan igual.",
+    casos: [
+      ["Si el contacto tiene tratamiento", "La propuesta (Word, PDF y en línea), las plantillas con {{saludo}} o {{gerente_con_tratamiento}} y los correos del asistente lo usan."],
+      ["Si el contacto no tiene", "La carta dice «Señor(a)» como siempre y no agrega el saludo; en los correos queda «Estimado(a) Ana Pérez». El sistema nunca lo adivina por el nombre."],
+      ["Si quita uno de la lista", "Los contactos que ya lo tienen lo conservan; solo deja de ofrecerse para los nuevos."],
+    ],
+    consejo: "Escriba el nombre del contacto sin «Dr.» ni «Dra.» y elija el tratamiento aparte; así no sale repetido. Para llenarlo en muchos contactos a la vez, use la columna «Gerente - tratamiento» de la plantilla de importación.",
+  },
+  "reglas.tratamientos_genero": {
+    titulo: "Saludo de cada tratamiento",
+    que: "Cómo empieza el saludo con ese tratamiento, para que concuerde: «Estimada Dra. Ana Pérez», «Estimado Dr. Luis Gómez».",
+    casos: [
+      ["Estimada / Estimado", "Para los tratamientos que ya dicen si es mujer u hombre (Doctora, Señor)."],
+      ["Estimado(a)", "Para los que sirven para los dos (por ejemplo Magíster)."],
+    ],
+  },
   "reglas.aprobacion_automatica": {
     titulo: "Aprobación automática",
     que: "Permite que una propuesta se apruebe sola cuando respeta las tarifas vigentes y los límites de abajo.",
@@ -561,5 +579,51 @@ export const AYUDAS: Record<string, TextoAyuda> = {
     titulo: "Correo para aprobar",
     que: "Borrador que escribió la IA para el gerente. Puede corregirlo. «Aprobar» crea la entidad, el contacto, la oportunidad en Prospecto, una nota con la investigación y la tarea de enviar este correo.",
     casos: [["Envío", "El correo se envía desde su propio buzón con «Abrir en mi correo»; después pulse «Ya lo envié» para dejarlo en el historial."]],
+  },
+  // ── Actividades ────────────────────────────────────────────────────────────
+  "actividad.no_interesado": {
+    titulo: "Cuando el cliente no está interesado",
+    que: "Toda oportunidad abierta debe tener una tarea pendiente. Si el cliente dijo que no, lo normal es cerrarla como perdida para que deje de pedir tareas.",
+    casos: [
+      ["Cerrarla como perdida", "Se guarda la actividad, la oportunidad pasa a Perdida con su motivo, se cierran sus tareas pendientes y no se crean más. Sale del embudo y del pronóstico."],
+      ["Volver a intentar más adelante", "Si marca esa casilla y una fecha (por ejemplo en 3 o 6 meses), ese día aparece sola la tarea «Reactivar» con el contexto. Es la forma de dejarla «en nutrición» sin inflar el embudo."],
+      ["Seguir intentando", "La oportunidad sigue abierta y debe agendar el próximo paso, por ejemplo buscar a otra persona de la entidad que sí decida."],
+    ],
+    consejo: "Si quien dijo que no es el gerente, ciérrela como perdida y ponga fecha para volver a intentar cuando cambie el presupuesto o la gerencia.",
+  },
+
+  // ── Tesorería ──────────────────────────────────────────────────────────────
+  "tesoreria.saldo_inicial": {
+    titulo: "Saldo inicial",
+    que: "Lo que tenía la cuenta el día que empieza a llevarla en el sistema. Desde esa fecha, el saldo es este valor más los ingresos y menos los egresos que registre.",
+    casos: [["Si lo cambia", "Cambia el saldo de hoy y el de todos los meses. Cuando la cuenta ya tiene un mes conciliado, no se puede cambiar."]],
+    consejo: "Tome el saldo del extracto del último día del mes anterior y ponga como fecha el primer día de este mes.",
+  },
+  "tesoreria.retencion": {
+    titulo: "Retención descontada",
+    que: "Lo que el cliente le descontó al pagar (retención en la fuente, ReteICA). No entra a la cuenta, pero sí abona la factura.",
+    casos: [
+      ["Si la registra", "La factura queda pagada aunque haya entrado menos plata, y el certificado de retención le sirve para su declaración de renta."],
+      ["Si no la registra", "La factura queda con un saldo por cobrar que el cliente ya no va a pagar."],
+    ],
+    consejo: "Pida al cliente el certificado de retención y guárdelo con su contador.",
+  },
+  "tesoreria.conciliar": {
+    titulo: "Conciliar un mes",
+    que: "Comparar lo registrado en el sistema con el extracto del banco o de Nequi. Marque cada movimiento que aparece en el extracto y escriba el saldo final del extracto.",
+    casos: [
+      ["Si cuadra", "Puede cerrar el mes: sus movimientos ya no se pueden cambiar ni borrar."],
+      ["Si no cuadra", "Falta registrar algo o hay un valor distinto. Los movimientos sin marcar (por ejemplo, un pago que el banco aplicó al mes siguiente) se marcan en el mes en que salgan en el extracto."],
+    ],
+    consejo: "Concilie cada mes apenas llegue el extracto, en orden.",
+  },
+  "tesoreria.flujo": {
+    titulo: "Proyección del flujo de caja",
+    que: "Una estimación de cuánta plata tendrá los próximos meses.",
+    casos: [
+      ["Ingresos esperados", "Este mes: lo que le deben las facturas emitidas. Meses siguientes: la mensualidad (con IVA) de los contratos activos dentro de su vigencia."],
+      ["Egresos esperados", "El promedio de lo que ha gastado los últimos tres meses, sin contar traslados entre sus cuentas."],
+    ],
+    consejo: "Es una guía, no una promesa: revísela cada mes y compárela con lo que pasó.",
   },
 };

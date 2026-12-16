@@ -4,6 +4,7 @@ import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
 import { cop, fecha } from "../lib/format";
 import { CATEGORIAS, formatoNumero, nombreVariable, numeroWhatsApp, vistaPrevia, type PlantillaWhatsApp } from "../lib/whatsapp";
+import { useTratamientos, variablesTratamiento } from "../lib/tratamientos";
 import type { Contacto, Entidad, Propuesta } from "../lib/types";
 import { useNombreEmpresa } from "../lib/nombreSistema";
 
@@ -33,6 +34,7 @@ export function WhatsAppForm({
 }) {
   const empresa = useNombreEmpresa();
   const { perfil } = useSession();
+  const tratamientos = useTratamientos();
   const [plantillas, setPlantillas] = useState<PlantillaWhatsApp[]>([]);
   const [contactos, setContactos] = useState<ContactoWA[]>([]);
   const [entidad, setEntidad] = useState<Pick<Entidad, "nombre" | "ciudad"> | null>(null);
@@ -86,6 +88,7 @@ export function WhatsAppForm({
   const contacto = contactos.find((c) => c.id === contactoId) ?? null;
   const datos = useMemo<Record<string, string>>(
     () => ({
+      ...variablesTratamiento(contacto, tratamientos),
       gerente: contacto?.nombre ?? "",
       gerente_cargo: contacto?.cargo ?? "",
       entidad: entidad?.nombre ?? "",
@@ -97,7 +100,7 @@ export function WhatsAppForm({
       vigencia: propuesta?.vigente_hasta ? fecha(propuesta.vigente_hasta) : "",
       enlace_propuesta: enlace,
     }),
-    [contacto, entidad, perfil, propuesta, oportunidadValor, enlace],
+    [contacto, tratamientos, entidad, perfil, propuesta, oportunidadValor, enlace],
   );
 
   // Al cambiar de plantilla o de contacto se vuelven a llenar los datos.
