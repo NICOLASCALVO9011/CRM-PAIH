@@ -626,4 +626,46 @@ export const AYUDAS: Record<string, TextoAyuda> = {
     ],
     consejo: "Es una guía, no una promesa: revísela cada mes y compárela con lo que pasó.",
   },
+
+  // ── REPS: depuración ───────────────────────────────────────────────────────
+  "reps.calidad": {
+    titulo: "Informe de calidad de la carga",
+    que: "Cuenta lo que trae el archivo del REPS y lo que se deja fuera, antes de guardar. Lo guardado es solo una copia: nada entra al CRM hasta que alguien lo elige o lo aprueba en el agente.",
+    casos: [
+      ["Se deja fuera", "Profesionales independientes, transporte, objeto social diferente, cerrados, filas sin código y códigos repetidos."],
+      ["Aviso", "Sin NIT, sin municipio, sin camas o sin gerente: se guardan, pero conviene revisarlos al prospectar."],
+    ],
+    consejo: "Si el número de «Quedan para guardar» se ve muy bajo, revise que descargó el archivo de Prestadores completo.",
+  },
+  "reps.con_camas": {
+    titulo: "Solo con camas",
+    que: "Muestra solo prestadores que tienen camas en la capacidad instalada, es decir, clínicas y hospitales.",
+    casos: [
+      [MARCA, "Deja fuera consultorios, laboratorios, odontología y demás IPS ambulatorias. En Bogotá, de 1.552 IPS solo unas 85 tienen camas."],
+      [NO_MARCA, "Salen todas las IPS, también las que no tienen camas o de las que no se cargó la capacidad."],
+    ],
+    consejo: "Necesita haber cargado el archivo de Capacidad instalada; sin él nadie tiene camas.",
+  },
+  "reps.mismo_nit": {
+    titulo: "Mismo NIT con varios códigos",
+    que: "Una misma empresa puede tener varios códigos de habilitación. Aquí sale una sola vez, con el código de más camas, y las camas suman todo el NIT.",
+    casos: [["Al crear", "Se crea una sola entidad. Pase el mouse sobre el aviso para ver los otros códigos."]],
+  },
+  "reps.parecida": {
+    titulo: "Posible duplicado",
+    que: "En el mismo municipio ya hay una entidad del CRM con un nombre muy parecido (sin tildes, mayúsculas, «S.A.S.», «ESE» ni «Clínica»). Suele pasar con entidades cargadas a mano sin NIT.",
+    casos: [
+      ["Si es la misma", "No la cree: abra la entidad y use Entidades › REPS › Completar para vincularla y llenar sus datos."],
+      ["Si es otra", "Márquela a mano y créela. «Marcar todos» no la incluye."],
+    ],
+  },
+  "reps.excluir": {
+    titulo: "Excluir prestadores",
+    que: "Saca de la lista a prestadores que no le sirven (consultorios, cerrados, que no son su cliente) para que no vuelvan a salir aunque se cargue el REPS otra vez.",
+    casos: [
+      ["Alcance", "Se excluye también todo su NIT, y el agente comercial deja de proponerlos."],
+      ["Restaurar", "Quien carga el REPS puede restaurarlos desde la lista de excluidos. Todo queda en la auditoría."],
+    ],
+    consejo: "Escriba un motivo claro: le sirve a quien revise la lista después.",
+  },
 };

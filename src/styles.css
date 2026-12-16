@@ -651,3 +651,12 @@ td.cap { white-space: nowrap; }
 .tabla-tratamientos td.note { font-size: .82rem; }
 .tabla-tratamientos input, .tabla-tratamientos select { width: 100%; }
 @media (max-width: 600px) { .tabla-tratamientos td.note, .tabla-tratamientos th:nth-child(4) { display: none; } }
+
+/* REPS: depuración */
+.panel-detalle { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.panel-detalle > summary { cursor: pointer; font-weight: 700; color: var(--navy); }
+.reps-informe td { padding: 4px 8px; }
+.reps-informe tr.reps-fuera td:first-child { color: var(--muted); }
+.reps-informe tr.reps-aviso td:nth-child(2), tr.reps-aviso td:nth-child(2) b { color: #8a5a00; font-weight: 700; }
+tr.reps-aviso { background: #fff9ea; }
+.reps-parecida { margin-top: 4px; font-size: .82rem; color: #8a5a00; font-weight: 600; }

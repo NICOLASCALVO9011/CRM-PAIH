@@ -85,7 +85,9 @@ const COLS = {
   direccion: ["direccion", "direccion_prestador"],
   telefono: ["telefono", "telefono_prestador", "telefono_adicional"],
   correo: ["email", "correo", "correo_electronico", "email_prestador", "e_mail"],
-  gerente: ["gerente", "nombre_gerente", "rep_legal", "representante_legal", "nombre_representante_legal"],
+  gerente: ["gerente", "nombre_gerente"],
+  // El portal trae «gerente» casi siempre vacío; el representante legal sí viene y se usa en su lugar.
+  repLegal: ["rep_legal", "representante_legal", "nombre_representante_legal"],
   nivel: ["nivel", "nivel_atencion", "nivel_de_atencion"],
   habilitado: ["habilitado", "estado", "estado_prestador"],
   corte: ["fecha_corte_reps", "fecha_corte", "fecha_de_corte"],
@@ -234,6 +236,13 @@ function fechaISO(v: Celda): string | null {
   if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
   m = t.match(/^(\d{4})(\d{2})(\d{2})$/);
   if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  // «Fecha corte REPS: Dec 15 2026 7:01PM», como lo entrega el portal.
+  m = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|ene|abr|ago|dic)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/i);
+  if (m) {
+    const mes = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(
+      ({ ene: "jan", abr: "apr", ago: "aug", dic: "dec" } as Record<string, string>)[m[1].toLowerCase()] ?? m[1].toLowerCase());
+    if (mes >= 0) return `${m[3]}-${String(mes + 1).padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+  }
   return null;
 }
 
@@ -268,6 +277,24 @@ export interface Resultado {
   omitidos: number; // filas que no son IPS o vienen inactivas
   sinCodigo: number;
   conCamas: number;
+  informe: InformeCalidad;
+}
+
+/** Conteos de la carga para revisar su calidad antes de guardar (se guarda en reps_cargas: solo números). */
+export interface InformeCalidad {
+  filas: number; // filas leídas del archivo de prestadores
+  prestadores: number; // quedan para guardar
+  no_ips: number; // profesionales independientes, transporte, objeto social diferente
+  inactivos: number; // cerrados, inactivos o no habilitados
+  sin_codigo: number; // sin código de habilitación válido o sin nombre
+  repetidos: number; // el mismo código en varias filas (se queda una)
+  sin_nit: number;
+  nit_varios_codigos: number; // NIT con más de un código (en el CRM queda uno)
+  sin_municipio: number; // municipio que no se pudo reconocer
+  correos_descartados: number; // correos mal escritos que no se guardan
+  sin_camas: number;
+  sin_complejidad: number;
+  sin_gerente: number;
 }
 
 /** Une los archivos leídos en un prestador por código de habilitación. */
@@ -275,6 +302,11 @@ export function resumir(tablas: { tipo: TipoArchivo; datos: Tabla }[], op: Opcio
   const porCodigo = new Map<string, Prestador>();
   let omitidos = 0;
   let sinCodigo = 0;
+  let filas = 0;
+  let noIPS = 0;
+  let inactivos = 0;
+  let repetidos = 0;
+  let correosMalos = 0;
 
   // 1. Prestadores
   for (const { datos } of tablas.filter((t) => t.tipo === "prestadores")) {
@@ -282,17 +314,21 @@ export function resumir(tablas: { tipo: TipoArchivo; datos: Tabla }[], op: Opcio
     const p = e.pos;
     const v = (fila: Celda[], c: Col) => (p[c] === undefined ? "" : texto(fila[p[c]!]));
     for (const fila of datos.slice(e.fila + 1)) {
+      if (fila.some((x) => texto(x))) filas++;
       const cod = codigo(fila[p.codigo!]);
       if (!codigoValido(cod)) { if (fila.some((x) => texto(x))) sinCodigo++; continue; }
       const clase = v(fila, "clase");
       const habil = normalizar(v(fila, "habilitado"));
       const esIPS = !clase || /institucion|ips|e s e|empresa social/.test(normalizar(clase));
-      if ((op.soloIPS && !esIPS) || habil === "no" || habil.startsWith("inactiv") || habil.startsWith("cerrad")) { omitidos++; continue; }
+      if (op.soloIPS && !esIPS) { omitidos++; noIPS++; continue; }
+      if (habil === "no" || habil.startsWith("inactiv") || habil.startsWith("cerrad")) { omitidos++; inactivos++; continue; }
       const nombre = v(fila, "nombre") || v(fila, "razon");
       if (!nombre) { sinCodigo++; continue; }
       const nit = baseNit(v(fila, "nit"));
       const m = municipio(cod, v(fila, "municipio"), v(fila, "departamento"), v(fila, "municipioCodigo"));
       const correo = v(fila, "correo").toLowerCase();
+      if (correo && !CORREO.test(correo)) correosMalos++;
+      if (porCodigo.has(cod)) repetidos++;
       const nivel = v(fila, "nivel");
       const naturaleza = NATURALEZA(v(fila, "naturaleza"));
       const eseTexto = v(fila, "ese");
@@ -310,7 +346,7 @@ export function resumir(tablas: { tipo: TipoArchivo; datos: Tabla }[], op: Opcio
         direccion: v(fila, "direccion").slice(0, 300),
         telefono: v(fila, "telefono").slice(0, 60),
         correo: CORREO.test(correo) ? correo.slice(0, 254) : "",
-        gerente: v(fila, "gerente").slice(0, 200),
+        gerente: (v(fila, "gerente") || v(fila, "repLegal")).slice(0, 200),
         nivel: nivel.slice(0, 20),
         sedes: (() => { const n = numero(p.sedes === undefined ? null : fila[p.sedes]); return n && n >= 1 ? Math.min(500, Math.round(n)) : null; })(),
         camas: null,
@@ -402,7 +438,25 @@ export function resumir(tablas: { tipo: TipoArchivo; datos: Tabla }[], op: Opcio
   }
 
   const prestadores = [...porCodigo.values()];
-  return { prestadores, omitidos, sinCodigo, conCamas: prestadores.filter((x) => (x.camas ?? 0) > 0).length };
+  const conCamas = prestadores.filter((x) => (x.camas ?? 0) > 0).length;
+  const porNit = new Map<string, number>();
+  for (const x of prestadores) if (x.nit_base) porNit.set(x.nit_base, (porNit.get(x.nit_base) ?? 0) + 1);
+  const informe: InformeCalidad = {
+    filas,
+    prestadores: prestadores.length,
+    no_ips: noIPS,
+    inactivos,
+    sin_codigo: sinCodigo,
+    repetidos,
+    sin_nit: prestadores.filter((x) => !x.nit_base).length,
+    nit_varios_codigos: [...porNit.values()].filter((n) => n > 1).length,
+    sin_municipio: prestadores.filter((x) => !x.municipio_codigo).length,
+    correos_descartados: correosMalos,
+    sin_camas: prestadores.length - conCamas,
+    sin_complejidad: prestadores.filter((x) => !x.complejidad).length,
+    sin_gerente: prestadores.filter((x) => !x.gerente).length,
+  };
+  return { prestadores, omitidos, sinCodigo, conCamas, informe };
 }
 
 // ---------------------------------------------------------------------------
