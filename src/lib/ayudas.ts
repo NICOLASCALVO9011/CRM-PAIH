@@ -179,6 +179,15 @@ export const AYUDAS: Record<string, TextoAyuda> = {
       [NO_MARCA, "Toda propuesta espera su aprobación antes de enviarse."],
     ],
   },
+  "reglas.envio_auto_propuesta": {
+    titulo: "Enviar la propuesta al aprobarse",
+    que: "Cuando usted aprueba una propuesta (o se aprueba sola), el sistema le escribe al gerente de la entidad con el enlace para verla, descargarla y aceptarla o rechazarla en línea. Si el gerente no tiene correo, se envía a quien decide o firma en el comité de compra.",
+    casos: [
+      [MARCA, "El correo sale con la plantilla «Envío de propuesta», a nombre del comercial (las respuestas le llegan a él). La propuesta queda «Enviada al cliente» con sus seguimientos. Si el cliente acepta, la oportunidad pasa a Ganada; si rechaza, a Perdida con su motivo."],
+      [NO_MARCA, "El comercial envía la propuesta él mismo (Correo o WhatsApp) y la marca como enviada, como antes."],
+      ["Si no puede salir", "Sin contacto con correo, sin remitente de dominio propio en Avisos o sin la dirección del sistema, no se envía: el comercial recibe un aviso con el motivo y queda su tarea de enviarla."],
+    ],
+  },
   "reglas.limite_descuento": {
     titulo: "Descuento sin aprobación",
     que: "El descuento especial máximo (en %) que un vendedor puede dar sin pasar por el gerente comercial.",

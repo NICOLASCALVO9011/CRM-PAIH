@@ -122,6 +122,7 @@ function Reglas() {
         exigir_gerente_correo: c.exigir_gerente_correo,
         exigir_camas: c.exigir_camas,
         aprobacion_automatica: c.aprobacion_automatica,
+        envio_auto_propuesta: c.envio_auto_propuesta ?? true,
         limite_descuento: Math.min(50, Math.max(0, Number(c.limite_descuento) || 0)),
         tope_auto_mensual: Math.max(0, Math.round(Number(c.tope_auto_mensual) || 0)),
         dias_sin_actividad: c.dias_sin_actividad,
@@ -178,6 +179,15 @@ function Reglas() {
           {c.aprobacion_automatica
             ? `Se aprueba sola si no baja ningún precio de la tarifa, su descuento especial es de ${c.limite_descuento ?? 0} % o menos${c.tope_auto_mensual ? ` y su valor mensual no pasa de $ ${Math.round(c.tope_auto_mensual).toLocaleString("es-CO")}` : ""}. Las demás le llegan a usted como hoy.`
             : "Apagada: toda propuesta pasa por su aprobación, como hoy."}
+        </p>
+        <label className="check">
+          <input type="checkbox" checked={c.envio_auto_propuesta ?? true} onChange={(e) => setC({ ...c, envio_auto_propuesta: e.target.checked })} />
+          Al aprobarse, enviarle la propuesta al gerente de la entidad con el enlace para aceptarla en línea<Ayuda id="reglas.envio_auto_propuesta" />
+        </label>
+        <p className="note" style={{ margin: 0 }}>
+          {(c.envio_auto_propuesta ?? true)
+            ? "Si el cliente la acepta, la oportunidad pasa a Ganada; si la rechaza, a Perdida con su motivo. Necesita remitente de dominio propio y la dirección del sistema (pestaña Avisos)."
+            : "Apagado: el comercial envía la propuesta y la marca como enviada."}
         </p>
       </fieldset>
       <p className="note" style={{ marginBottom: 0 }}>

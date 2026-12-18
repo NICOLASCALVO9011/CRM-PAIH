@@ -161,6 +161,8 @@ export interface Propuesta {
   revisada_en: string | null;
   comentario: string;
   enviada_cliente_en: string | null;
+  /** A quién le llegó por correo automático: «Ana Pérez <ana@clinica.co>» (vacío si se envió a mano). Migración 20270601. */
+  enviada_cliente_a?: string;
   vigente_hasta: string | null;
   actualizado_en: string;
   descuento_especial?: number;
@@ -246,6 +248,8 @@ export interface Configuracion {
   exigir_gerente_correo: boolean;
   exigir_camas: boolean;
   aprobacion_automatica: boolean;
+  /** Enviar la propuesta al contacto de la entidad apenas se apruebe (migración 20270601). */
+  envio_auto_propuesta?: boolean;
   limite_descuento: number;
   tope_auto_mensual: number;
   limites_etapa: Partial<Record<Etapa, number>>;

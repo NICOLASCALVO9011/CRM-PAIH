@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
-import { ESTADO_CLIENTE, ESTADO_PROPUESTA, cop, fecha, fechaHora } from "../lib/format";
+import { ESTADO_CLIENTE, ESTADO_PROPUESTA, MOTIVOS_PERDIDA, cop, fecha, fechaHora } from "../lib/format";
 import type { EstadoCliente, Propuesta, Version } from "../lib/types";
 import { Pill } from "./ui";
 import { useConfirmar } from "./Confirmar";
@@ -16,6 +16,10 @@ export function PropuestaAcciones({ p, onCambio, compacto = false }: { p: Propue
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [versiones, setVersiones] = useState<Version[] | null>(null);
+  const [noAcepto, setNoAcepto] = useState(false);
+  const [motivo, setMotivo] = useState("precio");
+  const [porQue, setPorQue] = useState("");
+  const [competidor, setCompetidor] = useState("");
 
   const revisar = async (aprobar: boolean) => {
     if (!aprobar && !comentario.trim()) return setError("Escriba en el comentario por qué se rechaza.");
@@ -34,6 +38,15 @@ export function PropuestaAcciones({ p, onCambio, compacto = false }: { p: Propue
     const { error } = await supabase.rpc("estado_cliente_propuesta", { p_propuesta: p.id, p_estado: estado });
     setOcupado(false);
     if (error) return setError(errorText(error));
+    onCambio();
+  };
+  const registrarNoAcepto = async () => {
+    setOcupado(true);
+    setError("");
+    const { error } = await supabase.rpc("cliente_no_acepto", { p_propuesta: p.id, p_motivo: motivo, p_comentario: porQue, p_competidor: competidor });
+    setOcupado(false);
+    if (error) return setError(errorText(error));
+    setNoAcepto(false);
     onCambio();
   };
   const verVersiones = async () => {
@@ -66,6 +79,13 @@ export function PropuestaAcciones({ p, onCambio, compacto = false }: { p: Propue
               <br />«{p.comentario}»
             </>
           )}
+          {p.estado === "aprobada" && p.estado_cliente !== "sin_enviar" && p.enviada_cliente_a && (
+            <>
+              <br />
+              Enviada por correo a {p.enviada_cliente_a}
+              {p.enviada_cliente_en ? ` · ${fechaHora(p.enviada_cliente_en)}` : ""}
+            </>
+          )}
           {p.vigente_hasta && p.estado === "aprobada" && (
             <>
               <br />
@@ -93,7 +113,7 @@ export function PropuestaAcciones({ p, onCambio, compacto = false }: { p: Propue
             <button type="button" className="small primary" disabled={ocupado} onClick={async () => (await confirmar({ titulo: "Propuesta aceptada", mensaje: "¿El cliente aceptó? La oportunidad pasa a Ganada.", textoAceptar: "Sí, aceptó" })) && cliente("aceptada")}>
               Aceptada
             </button>
-            <button type="button" className="small danger" disabled={ocupado} onClick={() => cliente("no_aceptada")}>
+            <button type="button" className="small danger" disabled={ocupado} onClick={() => setNoAcepto(!noAcepto)}>
               No aceptada
             </button>
           </>
@@ -104,6 +124,37 @@ export function PropuestaAcciones({ p, onCambio, compacto = false }: { p: Propue
           </button>
         )}
       </div>
+      {noAcepto && (
+        <div className="warnbox" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <span>La oportunidad pasa a <b>Perdida</b> y queda agendado cuándo volver a intentar según el motivo.</span>
+          <div className="row">
+            <label style={{ width: 220 }}>
+              Motivo
+              <select value={motivo} onChange={(e) => setMotivo(e.target.value)}>
+                {Object.entries(MOTIVOS_PERDIDA).map(([k, t]) => (
+                  <option key={k} value={k}>{t}</option>
+                ))}
+              </select>
+            </label>
+            {motivo === "otro_proveedor" && (
+              <label className="grow">
+                ¿Cuál proveedor? (opcional)
+                <input maxLength={200} value={competidor} onChange={(e) => setCompetidor(e.target.value)} />
+              </label>
+            )}
+          </div>
+          <label>
+            Qué dijo el cliente (opcional)
+            <input maxLength={2000} value={porQue} onChange={(e) => setPorQue(e.target.value)} />
+          </label>
+          <div className="actions">
+            <button type="button" className="small danger" disabled={ocupado} onClick={registrarNoAcepto}>
+              Registrar como no aceptada
+            </button>
+            <button type="button" className="small ghost" onClick={() => setNoAcepto(false)}>Cancelar</button>
+          </div>
+        </div>
+      )}
       {revisando && (
         <div className="okbox" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <span>
