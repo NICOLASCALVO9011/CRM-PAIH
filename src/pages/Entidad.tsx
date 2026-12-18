@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Paginada } from "../components/Paginacion";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
@@ -64,45 +65,57 @@ export default function EntidadPage() {
           <Panel titulo={`Contactos (${cs.length})`} color="rad" accion={<button type="button" onClick={() => setContacto("nuevo")}>Agregar contacto</button>}>
             {!cs.some((c) => c.es_gerente) && <div className="warnbox">Falta el gerente de la entidad. La propuesta va dirigida a su nombre y cargo.</div>}
             {cs.length ? (
-              <div className="tablebox">
-                <table style={{ minWidth: 560 }}>
-                  <thead><tr><th>Nombre</th><th>Rol</th><th>Correo</th><th>Teléfono</th><th></th></tr></thead>
-                  <tbody>
-                    {cs.map((c) => (
-                      <tr key={c.id}>
-                        <td><b>{nombreConTratamiento(c.nombre, buscarTratamiento(c.tratamiento, tratamientos))}</b><div className="note">{c.cargo}</div></td>
-                        <td>{c.es_gerente ? <Pill estado="ok">Gerente</Pill> : ROLES_COMPRA[c.rol_compra]}</td>
-                        <td>{c.correo ? <a href={`mailto:${c.correo}`}>{c.correo}</a> : "—"}</td>
-                        <td>{c.telefono ? <a href={`tel:${c.telefono.replace(/\s/g, "")}`}>{c.telefono}</a> : "—"}</td>
-                        <td><button type="button" className="small" onClick={() => setContacto(c)}>Editar</button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Paginada filas={cs}>
+                {(visibles) => (
+                  <>
+                  <div className="tablebox">
+                    <table style={{ minWidth: 560 }}>
+                      <thead><tr><th>Nombre</th><th>Rol</th><th>Correo</th><th>Teléfono</th><th></th></tr></thead>
+                      <tbody>
+                        {visibles.map((c) => (
+                          <tr key={c.id}>
+                            <td><b>{nombreConTratamiento(c.nombre, buscarTratamiento(c.tratamiento, tratamientos))}</b><div className="note">{c.cargo}</div></td>
+                            <td>{c.es_gerente ? <Pill estado="ok">Gerente</Pill> : ROLES_COMPRA[c.rol_compra]}</td>
+                            <td>{c.correo ? <a href={`mailto:${c.correo}`}>{c.correo}</a> : "—"}</td>
+                            <td>{c.telefono ? <a href={`tel:${c.telefono.replace(/\s/g, "")}`}>{c.telefono}</a> : "—"}</td>
+                            <td><button type="button" className="small" onClick={() => setContacto(c)}>Editar</button></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  </>
+                )}
+              </Paginada>
             ) : (
               <p className="empty">Sin contactos.</p>
             )}
           </Panel>
           <Panel titulo={`Oportunidades (${os.length})`} color="fact">
             {os.length ? (
-              <ul className="tasks">
-                {os.map((o) => {
-                  const et = etapaDe(o.etapa);
-                  return (
-                    <li key={o.id}>
-                      <div className="tt">
-                        <b><Link to={`/oportunidades/${o.id}`}>{o.titulo}</Link></b>
-                        <div className="meta">
-                          <span className="pill" style={{ color: et.color, borderColor: et.color }}>{et.nombre}</span>
-                          <span className="money">{cop(o.valor_mensual)}/mes</span>
-                          <span>{nombre(o.responsable_id)}</span>
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+              <Paginada filas={os}>
+                {(visibles) => (
+                  <>
+                  <ul className="tasks">
+                    {visibles.map((o) => {
+                      const et = etapaDe(o.etapa);
+                      return (
+                        <li key={o.id}>
+                          <div className="tt">
+                            <b><Link to={`/oportunidades/${o.id}`}>{o.titulo}</Link></b>
+                            <div className="meta">
+                              <span className="pill" style={{ color: et.color, borderColor: et.color }}>{et.nombre}</span>
+                              <span className="money">{cop(o.valor_mensual)}/mes</span>
+                              <span>{nombre(o.responsable_id)}</span>
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  </>
+                )}
+              </Paginada>
             ) : (
               <p className="empty">Sin oportunidades.</p>
             )}

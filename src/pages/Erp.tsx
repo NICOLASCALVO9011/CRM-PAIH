@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { usePaginacion } from "../components/Paginacion";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { errorText, supabase } from "../lib/supabase";
 import { useQuery } from "../lib/useQuery";
@@ -107,6 +108,7 @@ function Terceros() {
       (filtro === "inactivo" ? !t.activo : t.activo) &&
       (!filtro || filtro === "inactivo" || (filtro === "cliente" ? t.es_cliente : filtro === "proveedor" ? t.es_proveedor : t.es_empleado)),
   );
+  const pagT = usePaginacion(filas);
 
   const eliminar = async (t: Tercero) => {
     const ok = await confirmar({
@@ -182,7 +184,7 @@ function Terceros() {
               </tr>
             </thead>
             <tbody>
-              {filas.map((t) => (
+              {pagT.filas.map((t) => (
                 <tr key={t.id}>
                   <td>{t.origen === "crm" && t.entidad_id ? <Link to={`/entidades/${t.entidad_id}`}>{t.nombre}</Link> : t.nombre}</td>
                   <td>{documentoLegible(t) || <span className="note">Sin NIT en el CRM</span>}</td>
@@ -198,6 +200,7 @@ function Terceros() {
               ))}
             </tbody>
           </table>
+          {pagT.control}
         </div>
       )}
       <TerceroForm tercero={editando} onCerrar={() => setEditando(null)} onGuardado={() => { setEditando(null); q.reload(); }} />
@@ -449,6 +452,7 @@ function PlanCuentas() {
   const cuentas = useMemo(() => (q.data as Cuenta[] | null) ?? [], [q.data]);
   const n = normalizar(buscar);
   const filas = cuentas.filter((c) => (inactivas || c.activa) && (!n || c.codigo.startsWith(buscar.trim()) || normalizar(c.nombre).includes(n)));
+  const pagC = usePaginacion(filas);
   const conHijas = new Set(cuentas.map((c) => c.padre ?? ""));
   const sangria: Record<string, number> = { clase: 0, grupo: 1, cuenta: 2, subcuenta: 3, auxiliar: 4 };
 
@@ -495,7 +499,7 @@ function PlanCuentas() {
               </tr>
             </thead>
             <tbody>
-              {filas.map((c) => (
+              {pagC.filas.map((c) => (
                 <tr key={c.codigo} style={{ opacity: c.activa ? 1 : 0.55 }}>
                   <td style={{ fontVariantNumeric: "tabular-nums" }}>{c.codigo}</td>
                   <td style={{ paddingLeft: 8 + 16 * (sangria[c.nivel] ?? 0), fontWeight: c.nivel === "clase" || c.nivel === "grupo" ? 600 : 400 }}>
@@ -515,6 +519,7 @@ function PlanCuentas() {
               ))}
             </tbody>
           </table>
+          {pagC.control}
         </div>
       )}
       <CuentaForm cuenta={editando} existentes={new Set(cuentas.map((c) => c.codigo))} nombres={new Map(cuentas.map((c) => [c.codigo, c.nombre]))} onCerrar={() => setEditando(null)} onGuardado={() => { setEditando(null); q.reload(); }} />

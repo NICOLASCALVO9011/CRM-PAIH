@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { usePaginacion } from "../components/Paginacion";
 import { Link } from "react-router-dom";
 import { errorText, supabase } from "../lib/supabase";
 import { useQuery } from "../lib/useQuery";
@@ -49,6 +50,7 @@ export function Contratos() {
   const [editando, setEditando] = useState<Contrato | "nuevo" | null>(null);
   const [error, setError] = useState("");
   const contratos = (q.data as Contrato[] | null) ?? [];
+  const pagK = usePaginacion(contratos);
   const porRevisar = contratos.filter((c) => c.estado === "borrador").length;
   const mensual = contratos.filter((c) => c.estado === "activo").reduce((s, c) => s + Number(c.valor_mensual), 0);
 
@@ -93,7 +95,7 @@ export function Contratos() {
               </tr>
             </thead>
             <tbody>
-              {contratos.map((c) => (
+              {pagK.filas.map((c) => (
                 <tr key={c.id}>
                   <td>{c.entidad_id ? <Link to={`/entidades/${c.entidad_id}`}>{c.cliente}</Link> : c.cliente}</td>
                   <td>{c.concepto}</td>
@@ -109,6 +111,7 @@ export function Contratos() {
               ))}
             </tbody>
           </table>
+          {pagK.control}
         </div>
       )}
       <ContratoForm contrato={editando} ivaEmisor={emisor?.iva_porcentaje ?? 19} onCerrar={() => setEditando(null)} onGuardado={() => { setEditando(null); q.reload(); }} />
@@ -246,6 +249,7 @@ export function Facturas({ onPendientes }: { onPendientes?: (n: number) => void 
   const pendientes = facturas.filter((f) => f.estado === "borrador").length;
   useEffect(() => onPendientes?.(pendientes), [pendientes, onPendientes]);
   const filas = facturas.filter((f) => (estado ? f.estado === estado : true) && (estado === "borrador" || !mes || f.fecha_emision.startsWith(mes)));
+  const pagF = usePaginacion(filas);
   const emitidasMes = facturas.filter((f) => f.estado === "emitida" && f.fecha_emision.startsWith(mes));
 
   const generar = async () => {
@@ -338,7 +342,7 @@ export function Facturas({ onPendientes }: { onPendientes?: (n: number) => void 
               </tr>
             </thead>
             <tbody>
-              {filas.map((f) => (
+              {pagF.filas.map((f) => (
                 <tr key={f.id}>
                   <td>{f.numero_completo || "—"}{f.tipo === "cuenta_cobro" && <span className="note"> cuenta de cobro</span>}</td>
                   <td>{f.cliente}</td>
@@ -357,6 +361,7 @@ export function Facturas({ onPendientes }: { onPendientes?: (n: number) => void 
               ))}
             </tbody>
           </table>
+          {pagF.control}
         </div>
       )}
       <EmitirFactura factura={emitiendo} emisor={emisor} onCerrar={() => setEmitiendo(null)} onGuardado={() => { setEmitiendo(null); q.reload(); }} />

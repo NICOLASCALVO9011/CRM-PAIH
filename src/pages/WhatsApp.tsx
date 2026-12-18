@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Paginada, usePaginacion } from "../components/Paginacion";
 import { Link, useSearchParams } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
@@ -48,6 +49,7 @@ function Conversaciones({ onLeidos }: { onLeidos: () => void }) {
     if (!q) return true;
     return [c.contacto, c.entidad, c.nombre_remitente, c.telefono, c.ultimo_texto].some((x) => (x ?? "").toLowerCase().includes(q));
   });
+  const pagCv = usePaginacion(visibles);
 
   return (
     <div className="wa-layout">
@@ -58,7 +60,7 @@ function Conversaciones({ onLeidos }: { onLeidos: () => void }) {
           <p className="empty">Aún no hay conversaciones. Envíe una plantilla desde una oportunidad («WhatsApp») o espere a que un cliente escriba.</p>
         )}
         <ul className="wa-lista">
-          {visibles.map((c) => (
+          {pagCv.filas.map((c) => (
             <li key={c.telefono}>
               <button type="button" className={c.telefono === tel ? "activa" : ""} onClick={() => setParams({ pestana: "conversaciones", tel: c.telefono }, { replace: true })}>
                 <span className="wa-quien">
@@ -78,6 +80,7 @@ function Conversaciones({ onLeidos }: { onLeidos: () => void }) {
             </li>
           ))}
         </ul>
+        {pagCv.control}
       </Panel>
       {actual ? (
         <Chat key={actual.telefono} conv={actual} perfiles={perfiles.filter((p) => p.activo)} onCambio={() => { lista.reload(); onLeidos(); }} />
@@ -212,6 +215,7 @@ function Plantillas() {
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const lista = (q.data as PlantillaWhatsApp[] | null) ?? [];
+  const pagPl = usePaginacion(lista);
 
   const activar = async (p: PlantillaWhatsApp, activa: boolean) => {
     setError("");
@@ -255,7 +259,7 @@ function Plantillas() {
             <tr><th>Plantilla</th><th>Para</th><th>Activa</th><th /></tr>
           </thead>
           <tbody>
-            {lista.map((p) => (
+            {pagPl.filas.map((p) => (
               <tr key={p.id}>
                 <td>
                   <b>{p.titulo}</b>
@@ -277,6 +281,7 @@ function Plantillas() {
             ))}
           </tbody>
         </table>
+        {pagPl.control}
       </Panel>
       <Panel titulo="Cómo crear una plantilla en Meta">
         <ol className="pasos">
@@ -347,19 +352,23 @@ function AvisosEquipo() {
       </p>
       <ErrorBox error={q.error} reintentar={q.reload} />
       {lista.length === 0 ? <p className="empty">Aún no hay avisos por WhatsApp.</p> : (
-        <table>
-          <thead><tr><th>Fecha</th><th>Para</th><th>Aviso</th><th>Estado</th></tr></thead>
-          <tbody>
-            {lista.map((m) => (
-              <tr key={m.id}>
-                <td>{fechaHora(m.creado_en)}</td>
-                <td>{nombre(m.responsable_id)}</td>
-                <td>{m.texto}</td>
-                <td><Pill estado={ESTADOS_MENSAJE[m.estado].clase}>{ESTADOS_MENSAJE[m.estado].texto}</Pill>{m.error && <div className="note">{m.error}</div>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          <Paginada filas={lista}>
+            {(visibles) => (
+              <table>
+              <thead><tr><th>Fecha</th><th>Para</th><th>Aviso</th><th>Estado</th></tr></thead>
+              <tbody>
+                {visibles.map((m) => (
+                  <tr key={m.id}>
+                    <td>{fechaHora(m.creado_en)}</td>
+                    <td>{nombre(m.responsable_id)}</td>
+                    <td>{m.texto}</td>
+                    <td><Pill estado={ESTADOS_MENSAJE[m.estado].clase}>{ESTADOS_MENSAJE[m.estado].texto}</Pill>{m.error && <div className="note">{m.error}</div>}</td>
+                  </tr>
+                ))}
+              </tbody>
+              </table>
+            )}
+          </Paginada>
       )}
     </Panel>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { usePaginacion } from "../components/Paginacion";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
@@ -349,12 +350,12 @@ export default function Embudo() {
     );
   };
 
-  const verMas = (k: Etapa | "lista", total: number) => {
+  const verMas = (k: Etapa, total: number) => {
     const n = cuantas[k] ?? LOTE;
     if (total <= n) return null;
     return (
-      <button type="button" className="ver-mas" onClick={() => setCuantas((c) => ({ ...c, [k]: n + (k === "lista" ? 50 : LOTE) }))}>
-        Ver {Math.min(total - n, k === "lista" ? 50 : LOTE)} más (quedan {total - n})
+      <button type="button" className="ver-mas" onClick={() => setCuantas((c) => ({ ...c, [k]: n + LOTE }))}>
+        Ver {Math.min(total - n, LOTE)} más (quedan {total - n})
       </button>
     );
   };
@@ -487,8 +488,6 @@ export default function Embudo() {
       ) : vista === "lista" ? (
         <ListaEmbudo
           filas={filtradas.filter((o) => columnas.some((c) => c.id === o.etapa))}
-          limite={cuantas.lista ?? 50}
-          verMas={verMas}
           semaforo={saludDB}
           nombre={nombre}
           salud={salud}
@@ -602,8 +601,6 @@ export default function Embudo() {
 /** Vista de lista: una fila por oportunidad, para revisar muchas de un vistazo. */
 function ListaEmbudo({
   filas,
-  limite,
-  verMas,
   nombre,
   salud,
   proximos,
@@ -613,14 +610,13 @@ function ListaEmbudo({
 }: {
   semaforo: Map<string, FilaSalud>;
   filas: Oportunidad[];
-  limite: number;
-  verMas: (k: "lista", total: number) => React.ReactNode;
   nombre: (id: string | null) => string;
   salud: (o: Oportunidad) => ReturnType<typeof saludDe>;
   proximos: Map<string, ProximoPaso>;
   diasTxt: (o: Oportunidad) => React.ReactNode;
   selectorEtapa: (o: Oportunidad) => React.ReactNode;
 }) {
+  const pag = usePaginacion(filas);
   if (!filas.length) return <p className="note" style={{ padding: 16, textAlign: "center" }}>No hay oportunidades con estos filtros.</p>;
   return (
     <>
@@ -639,7 +635,7 @@ function ListaEmbudo({
             </tr>
           </thead>
           <tbody>
-            {filas.slice(0, limite).map((o) => {
+            {pag.filas.map((o) => {
               const sa = salud(o);
               const px = proximos.get(o.id);
               const et = etapaDe(o.etapa);
@@ -667,8 +663,8 @@ function ListaEmbudo({
             })}
           </tbody>
         </table>
+        {pag.control}
       </div>
-      {verMas("lista", filas.length)}
     </>
   );
 }

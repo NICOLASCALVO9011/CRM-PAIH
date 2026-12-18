@@ -7,6 +7,7 @@ import { ESTADO_CLIENTE, ESTADO_PROPUESTA, cop, descargarCSV, fechaHora } from "
 import type { Propuesta } from "../lib/types";
 import { Cargando, ErrorBox } from "../components/ui";
 import { PropuestaAcciones } from "../components/PropuestaAcciones";
+import { usePaginacion } from "../components/Paginacion";
 
 export default function Propuestas() {
   const { nombre, puedeAprobar, puede } = useSession();
@@ -28,6 +29,7 @@ export default function Propuestas() {
     });
   }, [todas, estado, buscar, ver]);
   const n = (f: (p: Propuesta) => boolean) => todas.filter(f).length;
+  const pag = usePaginacion(filas);
 
   const exportar = () =>
     descargarCSV(`propuestas-paih-${new Date().toISOString().slice(0, 10)}.csv`, [
@@ -92,7 +94,7 @@ export default function Propuestas() {
               </tr>
             </thead>
             <tbody>
-              {filas.map((p) => (
+              {pag.filas.map((p) => (
                 <tr key={p.id}>
                   <td><b>{p.numero}</b>{p.version > 1 && <span className="note"> v{p.version}</span>}</td>
                   <td>
@@ -110,6 +112,7 @@ export default function Propuestas() {
               )}
             </tbody>
           </table>
+          {pag.control}
         </div>
       )}
     </>

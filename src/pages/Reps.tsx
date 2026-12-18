@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { usePaginacion } from "../components/Paginacion";
 import { Link } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
@@ -347,6 +348,7 @@ function Completar() {
   };
 
   const visibles = (lista ?? []).filter(conAlgo);
+  const pagC = usePaginacion(visibles);
 
   const aplicar = async () => {
     const sel = visibles.filter((c) => elegidas.has(c.e.id));
@@ -420,7 +422,7 @@ function Completar() {
                 </tr>
               </thead>
               <tbody>
-                {visibles.map((c) => {
+                {pagC.filas.map((c) => {
                   const cambios = aplicables(c);
                   return (
                     <tr key={c.e.id}>
@@ -461,6 +463,7 @@ function Completar() {
                 })}
               </tbody>
             </table>
+            {pagC.control}
           </div>
           <div className="actions" style={{ marginTop: 10 }}>
             <button type="button" className="primary" disabled={!!guardando || !visibles.some((c) => elegidas.has(c.e.id))} onClick={aplicar}>
@@ -493,6 +496,7 @@ function Prospectar({ yo, perfiles, puedeAsignar }: { yo: string; perfiles: { id
   const [texto, setTexto] = useState("");
   const [conCamas, setConCamas] = useState(true);
   const [lista, setLista] = useState<Fila[] | null>(null);
+  const pagP = usePaginacion(lista ?? []);
   const [excluyendo, setExcluyendo] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [errorExcluir, setErrorExcluir] = useState("");
@@ -700,7 +704,7 @@ function Prospectar({ yo, perfiles, puedeAsignar }: { yo: string; perfiles: { id
                 </tr>
               </thead>
               <tbody>
-                {lista.map((p) => (
+                {pagP.filas.map((p) => (
                   <tr key={p.codigo_habilitacion} className={p.parecida ? "reps-aviso" : ""}>
                     <td>
                       <input
@@ -743,6 +747,7 @@ function Prospectar({ yo, perfiles, puedeAsignar }: { yo: string; perfiles: { id
                 ))}
               </tbody>
             </table>
+            {pagP.control}
           </div>
           <div className="actions" style={{ marginTop: 10 }}>
             {puedeAsignar && (
@@ -832,6 +837,7 @@ function Excluidos({ version, puedeRestaurar }: { version: number; puedeRestaura
     if (error) return setError(errorText(error));
     cargar();
   };
+  const pagE = usePaginacion(lista ?? []);
   if (!lista?.length && !error) return null;
   return (
     <details className="panel-detalle">
@@ -841,7 +847,7 @@ function Excluidos({ version, puedeRestaurar }: { version: number; puedeRestaura
         <table>
           <thead><tr><th>Prestador</th><th>Motivo</th><th>Quién y cuándo</th>{puedeRestaurar && <th />}</tr></thead>
           <tbody>
-            {(lista ?? []).map((x) => (
+            {pagE.filas.map((x) => (
               <tr key={x.codigo}>
                 <td><b>{nombrePresentable(x.nombre)}</b><div className="note">Código {x.codigo}{x.nit_base ? ` · NIT ${x.nit_base} (todos sus códigos)` : ""}</div></td>
                 <td>{x.motivo}</td>
@@ -851,6 +857,7 @@ function Excluidos({ version, puedeRestaurar }: { version: number; puedeRestaura
             ))}
           </tbody>
         </table>
+        {pagE.control}
       </div>
     </details>
   );

@@ -6,6 +6,7 @@ import { hoy } from "../lib/format";
 import type { Tarea } from "../lib/types";
 import { Cargando, ErrorBox, Panel } from "../components/ui";
 import { TaskList } from "../components/TaskList";
+import { Paginada } from "../components/Paginacion";
 import { TareaForm } from "../components/forms";
 
 export default function Tareas() {
@@ -61,7 +62,7 @@ export default function Tareas() {
         <div className="grid3">
           {grupos.map((g, i) => (
             <Panel key={g.t} titulo={`${g.t} (${g.l.length})`} color={i === 0 && ver === "pendientes" && g.l.length ? "fact" : "teal"}>
-              <TaskList tareas={g.l} onCambio={q.reload} vacio="Nada aquí." />
+              <Paginada filas={g.l}>{(visibles) => <TaskList tareas={visibles} onCambio={q.reload} vacio="Nada aquí." />}</Paginada>
             </Panel>
           ))}
         </div>

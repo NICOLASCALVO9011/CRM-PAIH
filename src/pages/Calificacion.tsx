@@ -13,6 +13,7 @@ import {
   type NivelCierre,
 } from "../lib/calificacion";
 import { Cargando, ErrorBox, Panel, Pestanas } from "../components/ui";
+import { usePaginacion } from "../components/Paginacion";
 
 type Pestana = "oportunidades" | "vendedores" | "guia";
 
@@ -55,6 +56,7 @@ export default function Calificacion() {
       (!nivel ||
         (nivel === "optimista" ? f.lectura === "optimista" : nivel === "sin" ? f.respondidos === 0 : f.nivel === nivel)),
   );
+  const pag = usePaginacion(filtradas);
 
   // Ranking por vendedor.
   const ranking = useMemo(() => {
@@ -191,7 +193,7 @@ export default function Calificacion() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filtradas.map((f) => (
+                      {pag.filas.map((f) => (
                         <tr key={f.oportunidad_id}>
                           <td>
                             <Link to={`/oportunidades/${f.oportunidad_id}`}><b>{entidad.get(f.entidad_id) ?? "…"}</b></Link>
@@ -219,6 +221,7 @@ export default function Calificacion() {
                       ))}
                     </tbody>
                   </table>
+                  {pag.control}
                 </div>
               ) : (
                 <p className="empty">No hay oportunidades abiertas con este filtro.</p>

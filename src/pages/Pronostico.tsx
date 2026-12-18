@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { usePaginacion } from "../components/Paginacion";
 import { Link } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
@@ -146,6 +147,7 @@ export default function Pronostico() {
     equipo.meta_renovacion + equipo.meta_ampliacion + equipo.renovado + equipo.ampliado +
       equipo.renovacion_abierta + equipo.ampliacion_abierta > 0;
   const lista = (ops.data as Oportunidad[] | null) ?? [];
+  const pagLista = usePaginacion(lista);
 
   const cambiarCategoria = async (
     o: Oportunidad,
@@ -528,8 +530,9 @@ export default function Pronostico() {
           {ops.loading && !ops.data ? (
             <Cargando />
           ) : lista.length ? (
+            <>
             <ul className="tasks">
-              {lista.map((o) => {
+              {pagLista.filas.map((o) => {
                 const vencida =
                   !!o.cierre_estimado && o.cierre_estimado < hoy();
                 return (
@@ -591,6 +594,8 @@ export default function Pronostico() {
                 );
               })}
             </ul>
+            {pagLista.control}
+            </>
           ) : (
             <p className="empty">
               Ninguna oportunidad abierta tiene cierre estimado en este mes.

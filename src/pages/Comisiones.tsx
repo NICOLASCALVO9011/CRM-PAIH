@@ -9,6 +9,7 @@ import { ErrorBox, Panel } from "../components/ui";
 import { MarcarPago } from "../components/MarcarPago";
 import { useConfirmar } from "../components/Confirmar";
 import { useNombreEmpresa } from "../lib/nombreSistema";
+import { Paginada } from "../components/Paginacion";
 
 const sumaDe = (fs: FilaComision[]) => fs.reduce((a, f) => a + Number(f.total), 0);
 
@@ -139,46 +140,52 @@ export default function Comisiones() {
             <h3 style={{ margin: "4px 0 6px" }}>
               {nombre(c.id)} · {cop(c.total)}
             </h3>
-            <div className="tabla-scroll">
-              <table className="tabla-pronostico">
-                <thead>
-                  <tr>
-                    <th>Entidad</th>
-                    <th>Tipo</th>
-                    <th>Ganada</th>
-                    <th>Pago cliente</th>
-                    <th>Mensual</th>
-                    <th>Implementación</th>
-                    <th>Comisión</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {c.fs.map((f) => (
-                    <tr key={f.oportunidad_id ?? f.titulo}>
-                      <td>
-                        {f.oportunidad_id ? <Link to={`/oportunidades/${f.oportunidad_id}`}>{f.entidad}</Link> : f.entidad}
-                        <div className="note">{f.titulo}</div>
-                      </td>
-                      <td>{TIPOS_VENTA[f.tipo] ?? f.tipo}</td>
-                      <td>{fecha(f.ganada_en)}</td>
-                      <td>{f.pago_recibido ? fecha(f.pago_recibido) : "—"}</td>
-                      <td className="money">{cop(f.valor_mensual)}</td>
-                      <td className="money">{cop(f.valor_implementacion)}</td>
-                      <td className="money">
-                        <b>{cop(f.total)}</b>
-                        <div className="note">{f.detalle}</div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <td colSpan={6}>Total {nombre(c.id)}</td>
-                    <td className="money">{cop(c.total)}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+            <Paginada filas={c.fs}>
+              {(visibles) => (
+                <>
+                <div className="tabla-scroll">
+                  <table className="tabla-pronostico">
+                    <thead>
+                      <tr>
+                        <th>Entidad</th>
+                        <th>Tipo</th>
+                        <th>Ganada</th>
+                        <th>Pago cliente</th>
+                        <th>Mensual</th>
+                        <th>Implementación</th>
+                        <th>Comisión</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibles.map((f) => (
+                        <tr key={f.oportunidad_id ?? f.titulo}>
+                          <td>
+                            {f.oportunidad_id ? <Link to={`/oportunidades/${f.oportunidad_id}`}>{f.entidad}</Link> : f.entidad}
+                            <div className="note">{f.titulo}</div>
+                          </td>
+                          <td>{TIPOS_VENTA[f.tipo] ?? f.tipo}</td>
+                          <td>{fecha(f.ganada_en)}</td>
+                          <td>{f.pago_recibido ? fecha(f.pago_recibido) : "—"}</td>
+                          <td className="money">{cop(f.valor_mensual)}</td>
+                          <td className="money">{cop(f.valor_implementacion)}</td>
+                          <td className="money">
+                            <b>{cop(f.total)}</b>
+                            <div className="note">{f.detalle}</div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={6}>Total {nombre(c.id)}</td>
+                        <td className="money">{cop(c.total)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                </>
+              )}
+            </Paginada>
           </div>
         ))}
       </Panel>
@@ -188,37 +195,43 @@ export default function Comisiones() {
           <p className="note" style={{ marginTop: 0 }}>
             Se liquidan en el mes siguiente a la fecha de pago.{puedeAprobar ? " Marque aquí la fecha en que el cliente pagó el primer mes." : " El gerente comercial marca el pago cuando llegue."}
           </p>
-          <div className="tabla-scroll">
-            <table className="tabla-pronostico">
-              <thead>
-                <tr>
-                  <th>Comercial</th>
-                  <th>Entidad</th>
-                  <th>Ganada</th>
-                  <th>Comisión</th>
-                  {puedeAprobar && <th>Pago recibido el</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {pendientes.map((f) => (
-                  <tr key={f.oportunidad_id ?? f.titulo}>
-                    <td>{nombre(f.perfil_id)}</td>
-                    <td>
-                      {f.oportunidad_id ? <Link to={`/oportunidades/${f.oportunidad_id}`}>{f.entidad}</Link> : f.entidad}
-                      <div className="note">{TIPOS_VENTA[f.tipo] ?? f.tipo}</div>
-                    </td>
-                    <td>{fecha(f.ganada_en)}</td>
-                    <td className="money">{cop(f.total)}</td>
-                    {puedeAprobar && (
-                      <td>
-                        <MarcarPago entidad={f.entidad} onMarcar={(dia) => marcarPago(f, dia)} />
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Paginada filas={pendientes}>
+            {(visibles) => (
+              <>
+              <div className="tabla-scroll">
+                <table className="tabla-pronostico">
+                  <thead>
+                    <tr>
+                      <th>Comercial</th>
+                      <th>Entidad</th>
+                      <th>Ganada</th>
+                      <th>Comisión</th>
+                      {puedeAprobar && <th>Pago recibido el</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibles.map((f) => (
+                      <tr key={f.oportunidad_id ?? f.titulo}>
+                        <td>{nombre(f.perfil_id)}</td>
+                        <td>
+                          {f.oportunidad_id ? <Link to={`/oportunidades/${f.oportunidad_id}`}>{f.entidad}</Link> : f.entidad}
+                          <div className="note">{TIPOS_VENTA[f.tipo] ?? f.tipo}</div>
+                        </td>
+                        <td>{fecha(f.ganada_en)}</td>
+                        <td className="money">{cop(f.total)}</td>
+                        {puedeAprobar && (
+                          <td>
+                            <MarcarPago entidad={f.entidad} onMarcar={(dia) => marcarPago(f, dia)} />
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              </>
+            )}
+          </Paginada>
         </Panel>
       )}
       <p className="note">

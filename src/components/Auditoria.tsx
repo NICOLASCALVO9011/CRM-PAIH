@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { Paginador, useTamanoPagina } from "./Paginacion";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useSession } from "../lib/session";
@@ -47,7 +48,6 @@ export const AREAS: Record<string, string> = {
 const OPERACION = { crear: "Creó", cambiar: "Cambió", eliminar: "Eliminó" } as const;
 const CLASE = { crear: "st-ok", cambiar: "st-enviada", eliminar: "st-bad" } as const;
 
-const PAGINA = 50;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const etiquetaDe = (f: Fila) =>
@@ -100,6 +100,7 @@ export function Auditoria() {
   const [hasta, setHasta] = useState(hoyIso());
   const [buscar, setBuscar] = useState("");
   const [pagina, setPagina] = useState(0);
+  const [tamano, setTamano] = useTamanoPagina();
   const [abierto, setAbierto] = useState<number | null>(null);
   const [exportando, setExportando] = useState(false);
 
@@ -119,7 +120,7 @@ export function Auditoria() {
     if (b) q = q.ilike("etiqueta", `%${b}%`);
     return q;
   };
-  const q = useQuery(() => consulta(pagina * PAGINA, pagina * PAGINA + PAGINA - 1), [area, persona, operacion, desde, hasta, buscar, pagina]);
+  const q = useQuery(() => consulta(pagina * tamano, pagina * tamano + tamano - 1), [area, persona, operacion, desde, hasta, buscar, pagina, tamano]);
   const filas = (q.data as Fila[] | null) ?? [];
 
   const exportar = async () => {
@@ -225,13 +226,14 @@ export function Auditoria() {
           </tbody>
         </table>
       </div>
-      <div className="actions" style={{ justifyContent: "space-between", marginTop: 10 }}>
-        <span className="note">{filas.length ? `Mostrando ${pagina * PAGINA + 1}–${pagina * PAGINA + filas.length}` : ""}</span>
-        <div className="actions">
-          <button type="button" className="small" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anteriores</button>
-          <button type="button" className="small" disabled={filas.length < PAGINA} onClick={() => setPagina(pagina + 1)}>Siguientes</button>
-        </div>
-      </div>
+      <Paginador
+        pagina={pagina}
+        tamano={tamano}
+        total={q.count}
+        enPagina={filas.length}
+        onPagina={(p) => { setPagina(p); setAbierto(null); }}
+        onTamano={(n) => { setTamano(n); setPagina(0); setAbierto(null); }}
+      />
       <p className="note" style={{ marginTop: 10 }}>
         Registra quién creó, cambió o eliminó opciones de configuración, permisos, usuarios, metas, plantillas, reparto, entidades,
         contactos, oportunidades, propuestas, tareas y liquidaciones, con el valor anterior y el nuevo. «Automático» son procesos del

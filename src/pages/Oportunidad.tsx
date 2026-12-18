@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Paginada } from "../components/Paginacion";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
@@ -303,23 +304,29 @@ export default function OportunidadPage() {
               </label>
               <button type="button" onClick={agregarNota} disabled={!nota.trim()}>Agregar nota</button>
             </div>
-            <ul className="timeline">
-              {((eventos.data as Evento[] | null) ?? []).map((e) => (
-                <li key={e.id} className={e.tipo} style={e.tipo === "actividad" && e.resultado ? { ["--c" as string]: RESULTADOS[e.resultado].color } : undefined}>
-                  {e.tipo === "actividad" && (
-                    <span className="act">
-                      {e.canal ? CANALES[e.canal] : "Actividad"}
-                      {e.contactos ? " con " + e.contactos.nombre : ""}
-                      {e.resultado && <span> · {RESULTADOS[e.resultado].nombre}</span>}
-                    </span>
-                  )}
-                  {e.detalle}
-                  <small>
-                    {fechaHora(e.creado_en)} · {nombre(e.autor_id)}
-                  </small>
-                </li>
-              ))}
-            </ul>
+            <Paginada filas={((eventos.data as Evento[] | null) ?? [])}>
+              {(visibles) => (
+                <>
+                <ul className="timeline">
+                  {visibles.map((e) => (
+                    <li key={e.id} className={e.tipo} style={e.tipo === "actividad" && e.resultado ? { ["--c" as string]: RESULTADOS[e.resultado].color } : undefined}>
+                      {e.tipo === "actividad" && (
+                        <span className="act">
+                          {e.canal ? CANALES[e.canal] : "Actividad"}
+                          {e.contactos ? " con " + e.contactos.nombre : ""}
+                          {e.resultado && <span> · {RESULTADOS[e.resultado].nombre}</span>}
+                        </span>
+                      )}
+                      {e.detalle}
+                      <small>
+                        {fechaHora(e.creado_en)} · {nombre(e.autor_id)}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+                </>
+              )}
+            </Paginada>
           </Panel>
           {puede("eliminar") && (
             <button type="button" className="ghost danger" style={{ alignSelf: "flex-start" }} onClick={eliminar}>Eliminar oportunidad</button>
