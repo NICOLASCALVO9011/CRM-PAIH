@@ -732,4 +732,13 @@ export const AYUDAS: Record<string, TextoAyuda> = {
     ],
     consejo: "2 o 3 permite computador y celular sin que la cuenta se comparta.",
   },
+  "acceso.entidades": {
+    titulo: "Ver solo las entidades a cargo",
+    que: "Decide si un rol ve todas las clínicas y hospitales del CRM o solo los que tiene a cargo. Protege la base de clientes si un vendedor se va.",
+    casos: [
+      [ENCIENDE, "Cada persona de ese rol ve, edita y consulta solo sus entidades y sus contactos. Las demás no aparecen en listas, búsquedas ni descargas."],
+      [APAGA, "Ven todas las entidades, como hasta ahora."],
+    ],
+    consejo: "Antes de encenderla, revise que las entidades tengan responsable.",
+  },
 };

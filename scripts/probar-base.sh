@@ -124,6 +124,8 @@ ARCHIVOS=(
   supabase/tests/registro_descargas.sql
   supabase/migrations/20270520000000_sesiones_abiertas.sql
   supabase/tests/sesiones_abiertas.sql
+  supabase/migrations/20270525000000_entidades_a_cargo.sql
+  supabase/tests/entidades_a_cargo.sql
   supabase/migrations/20270601000000_propuesta_respuesta_cliente.sql
   supabase/tests/propuesta_respuesta_cliente.sql
   supabase/tests/endurecer_permisos.sql
