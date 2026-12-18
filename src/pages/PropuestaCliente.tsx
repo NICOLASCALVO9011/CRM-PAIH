@@ -173,7 +173,9 @@ export default function PropuestaCliente() {
               </div>
             )}
             {p.estado === "aprobada" && !aceptada && p.estado_cliente === "no_aceptada" && (
-              <div className="warnbox" style={{ marginBottom: 14 }}>Esta propuesta quedó cerrada. Si quiere retomarla, escríbale a {p.comercial}.</div>
+              <div className="warnbox" role="status" style={{ marginBottom: 14 }}>
+                Esta propuesta quedó cerrada como no aceptada. Gracias por su respuesta. Si más adelante quiere retomarla, escríbale a {p.comercial}.
+              </div>
             )}
             {abierta && <Responder p={p} token={token} onAceptada={() => cargar(false)} />}
             {p.cotizacion != null && (
@@ -203,7 +205,9 @@ export default function PropuestaCliente() {
 
 /** Aceptar la propuesta o dejar una pregunta. */
 function Responder({ p, token, onAceptada }: { p: Publica; token: string; onAceptada: () => void }) {
-  const [modo, setModo] = useState<"" | "aceptar" | "preguntar">("");
+  const [modo, setModo] = useState<"" | "aceptar" | "preguntar" | "rechazar">("");
+  const [motivo, setMotivo] = useState("");
+  const [comentario, setComentario] = useState("");
   const [nombre, setNombre] = useState(p.gerente);
   const [cargo, setCargo] = useState(p.gerente ? p.gerente_cargo : "");
   const [acepto, setAcepto] = useState(false);
@@ -219,6 +223,16 @@ function Responder({ p, token, onAceptada }: { p: Publica; token: string; onAcep
     if (!acepto) return setError("Marque la casilla para confirmar la aceptación.");
     setOcupado(true);
     const { error } = await supabase.rpc("propuesta_aceptar", { p_token: token, p_nombre: nombre, p_cargo: cargo, p_acepto: acepto });
+    setOcupado(false);
+    if (error) return setError(mensajeError(error));
+    onAceptada();
+  };
+  const rechazar = async (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    if (!motivo) return setError("Escoja el motivo.");
+    setOcupado(true);
+    const { error } = await supabase.rpc("propuesta_rechazar", { p_token: token, p_nombre: nombre, p_cargo: cargo, p_motivo: motivo, p_comentario: comentario });
     setOcupado(false);
     if (error) return setError(mensajeError(error));
     onAceptada();
@@ -242,6 +256,7 @@ function Responder({ p, token, onAceptada }: { p: Publica; token: string; onAcep
         <div className="actions" style={{ margin: "10px 0" }}>
           <button type="button" className={modo === "aceptar" ? "primary" : ""} onClick={() => { setModo("aceptar"); setError(""); }}>Aceptar la propuesta</button>
           <button type="button" className={modo === "preguntar" ? "navy" : ""} onClick={() => { setModo("preguntar"); setError(""); setEnviada(false); }}>Tengo una pregunta</button>
+          <button type="button" className={modo === "rechazar" ? "danger" : "ghost"} onClick={() => { setModo("rechazar"); setError(""); }}>No vamos a continuar</button>
         </div>
         {modo === "aceptar" && (
           <form onSubmit={aceptar} style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 620 }}>
@@ -258,6 +273,31 @@ function Responder({ p, token, onAceptada }: { p: Publica; token: string; onAcep
               <button type="submit" className="primary" disabled={ocupado}>{ocupado ? "Enviando…" : "Confirmar aceptación"}</button>
             </div>
             <p className="note">Al confirmar, {p.comercial} recibe el aviso y le contacta para coordinar la firma del contrato y el inicio.</p>
+          </form>
+        )}
+        {modo === "rechazar" && (
+          <form onSubmit={rechazar} style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 620 }}>
+            <label>
+              ¿Por qué no continúan?
+              <select required value={motivo} onChange={(e) => setMotivo(e.target.value)}>
+                <option value="">Escoja una opción</option>
+                <option value="precio">El precio</option>
+                <option value="presupuesto">No hay presupuesto por ahora</option>
+                <option value="no_prioridad">No es prioridad en este momento</option>
+                <option value="otro_proveedor">Escogimos otro proveedor</option>
+                <option value="otro">Otro motivo</option>
+              </select>
+            </label>
+            <label>Comentario (opcional)<textarea maxLength={2000} rows={3} value={comentario} onChange={(e) => setComentario(e.target.value)} /></label>
+            <div className="row">
+              <label className="grow">Su nombre completo<input required minLength={3} maxLength={150} autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)} /></label>
+              <label className="grow">Cargo<input required maxLength={150} autoComplete="organization-title" value={cargo} onChange={(e) => setCargo(e.target.value)} /></label>
+            </div>
+            {error && <div className="error" role="alert">{error}</div>}
+            <div className="actions">
+              <button type="submit" className="danger" disabled={ocupado}>{ocupado ? "Enviando…" : "Confirmar que no continuamos"}</button>
+            </div>
+            <p className="note">Su respuesta nos ayuda a mejorar. {p.comercial} queda enterado y la propuesta se cierra.</p>
           </form>
         )}
         {modo === "preguntar" && (enviada ? (
