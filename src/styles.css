@@ -482,6 +482,7 @@ dialog .wa-burbuja { max-width: 100%; margin: 6px 0; }
 dialog.confirmar { width: min(460px, calc(100vw - 24px)); }
 dialog.confirmar .mensaje { white-space: pre-line; color: var(--fg); }
 dialog.confirmar .puntos { margin: 0; padding-left: 20px; color: var(--fg); }
+dialog.confirmar .cuenta-regresiva { font-size: 2.2rem; font-weight: 700; color: var(--navy); text-align: center; margin: 10px 0; font-variant-numeric: tabular-nums; }
 button.peligro { background: var(--bad); border-color: var(--bad); color: #fff; }
 
 /* Colores y logo del sistema */
