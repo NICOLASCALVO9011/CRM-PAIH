@@ -138,6 +138,14 @@ export async function onRequestPost({ request, env }: Contexto): Promise<Respons
         return json(200, { ok: true, correo: ok.correo });
       }
 
+      case "quitar_codigo": {
+        // Perdió o cambió el celular: se borran sus códigos y, si su rol lo exige, activará uno nuevo al ingresar.
+        const id = validarId(d.id);
+        const ok = await base.rpc<Record<string, string>>("autorizar_quitar_codigo", { p_id: id }, token);
+        await identidad.quitarCodigos(id);
+        return json(200, { ok: true, correo: ok.correo });
+      }
+
       default:
         return json(400, { error: "Acción no válida." });
     }

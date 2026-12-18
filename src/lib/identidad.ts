@@ -9,7 +9,8 @@ export type AccionUsuario =
   | { accion: "crear"; correo: string; nombre: string; cargo: string; rol: Rol; modo: "invitacion" | "clave"; clave?: string }
   | { accion: "editar"; id: string; nombre?: string; cargo?: string; rol?: Rol; activo?: boolean; correo?: string }
   | { accion: "clave"; id: string; modo: "enlace" | "temporal"; clave?: string }
-  | { accion: "eliminar"; id: string; reasignar_a?: string | null };
+  | { accion: "eliminar"; id: string; reasignar_a?: string | null }
+  | { accion: "quitar_codigo"; id: string };
 
 export type Respuesta = { ok?: boolean; error?: string; aviso?: string; correo?: string; id?: string };
 

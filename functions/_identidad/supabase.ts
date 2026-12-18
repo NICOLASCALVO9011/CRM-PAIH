@@ -79,6 +79,15 @@ export function proveedorSupabase(env: EnvSupabase): ProveedorIdentidad {
     async eliminar(id) {
       await admin("DELETE", `/admin/users/${encodeURIComponent(id)}`, undefined, "eliminar la cuenta");
     },
+    async quitarCodigos(id) {
+      const r = await fetch(`${base}/auth/v1/admin/users/${encodeURIComponent(id)}/factors`, { headers: servicio });
+      if (!r.ok) await fallaAuth(r, "leer los códigos del celular");
+      const lista = (await r.json().catch(() => [])) as { id: string }[];
+      for (const f of Array.isArray(lista) ? lista : []) {
+        await admin("DELETE", `/admin/users/${encodeURIComponent(id)}/factors/${encodeURIComponent(f.id)}`, undefined, "quitar el código del celular");
+      }
+      return Array.isArray(lista) ? lista.length : 0;
+    },
   };
 }
 

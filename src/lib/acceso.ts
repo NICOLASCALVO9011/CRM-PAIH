@@ -15,24 +15,38 @@ export interface ConfigAcceso {
   inactividad_minutos: number;
   /** Minutos de aviso previo con cuenta regresiva (1 a 10, menor que el tiempo). */
   inactividad_aviso: number;
+  /** Roles que ingresan con el código del celular (admin, director, comercial). */
+  codigo_roles: string[];
 }
 
 export const ACCESO_POR_DEFECTO: ConfigAcceso = {
   inactividad_activa: true,
   inactividad_minutos: 30,
   inactividad_aviso: 2,
+  codigo_roles: ["admin", "director"],
 };
 
 const COLUMNAS = Object.keys(ACCESO_POR_DEFECTO).join(", ");
 
-/** Lee las opciones. Si la actualización de la base aún no está aplicada, devuelve los valores por defecto y `aplicada: false`. */
-export async function cargarAcceso(): Promise<{ config: ConfigAcceso; aplicada: boolean; error: string }> {
-  const { data, error } = await supabase.from("configuracion").select(COLUMNAS).eq("id", 1).maybeSingle();
-  if (error) {
-    const falta = /column|does not exist|schema cache/i.test(error.message);
-    return { config: ACCESO_POR_DEFECTO, aplicada: !falta, error: falta ? "" : error.message };
+/**
+ * Lee las opciones. `faltan` lista las opciones cuya actualización de la base aún no está aplicada
+ * (se usan sus valores por defecto mientras tanto).
+ */
+export async function cargarAcceso(): Promise<{ config: ConfigAcceso; faltan: (keyof ConfigAcceso)[]; error: string }> {
+  const r = await supabase.from("configuracion").select(COLUMNAS).eq("id", 1).maybeSingle();
+  if (!r.error) return { config: { ...ACCESO_POR_DEFECTO, ...((r.data as Partial<ConfigAcceso> | null) ?? {}) }, faltan: [], error: "" };
+  if (!/column|does not exist|schema cache/i.test(r.error.message)) return { config: ACCESO_POR_DEFECTO, faltan: [], error: r.error.message };
+  // Base con solo algunas partes aplicadas: se lee la fila completa y se completan las opciones que falten.
+  const t = await supabase.from("configuracion").select("*").eq("id", 1).maybeSingle();
+  if (t.error) return { config: ACCESO_POR_DEFECTO, faltan: [], error: t.error.message };
+  const fila = (t.data ?? {}) as Record<string, unknown>;
+  const config = { ...ACCESO_POR_DEFECTO } as Record<string, unknown>;
+  const faltan: (keyof ConfigAcceso)[] = [];
+  for (const k of Object.keys(ACCESO_POR_DEFECTO) as (keyof ConfigAcceso)[]) {
+    if (k in fila) config[k] = fila[k];
+    else faltan.push(k);
   }
-  return { config: { ...ACCESO_POR_DEFECTO, ...((data as Partial<ConfigAcceso> | null) ?? {}) }, aplicada: true, error: "" };
+  return { config: config as unknown as ConfigAcceso, faltan, error: "" };
 }
 
 export async function guardarAcceso(cambios: Partial<ConfigAcceso>) {

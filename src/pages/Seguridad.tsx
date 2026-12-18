@@ -171,6 +171,8 @@ const TIPOS: Record<string, { grupo: string; icono: string; color: string; texto
     grupo: "sesiones", icono: "⏱", color: "var(--m-inv)",
     texto: (r) => `Se cerró la sesión de ${r.objetivo} por inactividad${r.detalle.minutos ? ` (${r.detalle.minutos} min sin uso)` : ""}`,
   },
+  codigo_activado: { grupo: "sesiones", icono: "📱", color: "var(--m-rad)", texto: (r) => `${r.objetivo} activó su código del celular` },
+  codigo_quitado: { grupo: "sesiones", icono: "📱", color: "var(--m-glo)", texto: (r) => `Quitó el código del celular de ${r.objetivo}` },
   liquidacion_cerrada: { grupo: "comisiones", icono: "$", color: "var(--m-prod)", texto: (r) => `Cerró la liquidación de comisiones de ${r.objetivo}` },
   liquidacion_reabierta: { grupo: "comisiones", icono: "$", color: "var(--m-prod)", texto: (r) => `Reabrió la liquidación de comisiones de ${r.objetivo}` },
 };
@@ -234,7 +236,7 @@ function Bitacora() {
       </ul>
       <Paginador pagina={pagina} tamano={tamano} total={q.count} enPagina={regs.length} onPagina={setPagina} onTamano={(n) => { setTamano(n); setPagina(0); }} />
       <p className="note" style={{ marginTop: 10 }}>
-        Se registran cambios de usuarios, roles, permisos, configuración, eliminaciones, cierres de comisiones y cierres de sesión automáticos. Nadie puede editar ni borrar
+        Se registran cambios de usuarios, roles, permisos, configuración, eliminaciones, cierres de comisiones, cierres de sesión automáticos y cambios del código del celular. Nadie puede editar ni borrar
         la bitácora desde el CRM.
       </p>
     </Panel>

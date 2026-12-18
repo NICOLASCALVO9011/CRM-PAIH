@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import type { Perfil } from "./types";
 import { PERMISOS_POR_DEFECTO, type Permiso } from "./permisos";
+import { quePedir, type Pedir } from "./codigo";
 
 interface Ctx {
   session: Session | null;
@@ -20,6 +21,10 @@ interface Ctx {
   recuperando: boolean;
   terminarRecuperacion: () => void;
   salir: () => Promise<void>;
+  /** Antes de entrar hay que verificar o activar el código del celular (Seguridad › Acceso). */
+  pedirCodigo: Pedir;
+  /** Llamar cuando la persona verificó o activó su código: carga su perfil y la deja entrar. */
+  codigoListo: () => Promise<void>;
 }
 
 const SessionCtx = createContext<Ctx | null>(null);
@@ -30,6 +35,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [cargando, setCargando] = useState(true);
   const [permisos, setPermisos] = useState<Permiso[] | null>(null);
   const [recuperando, setRecuperando] = useState(false);
+  const [pedirCodigo, setPedirCodigo] = useState<Pedir>(null);
 
   const recargarPermisos = useCallback(async () => {
     const { data, error } = await supabase.rpc("mis_permisos");
@@ -63,11 +69,31 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!session) {
       setPerfiles([]);
       setPermisos(null);
+      setPedirCodigo(null);
       return;
     }
+    let vivo = true;
     setCargando(true);
-    Promise.all([recargarPerfiles(), recargarPermisos()]).finally(() => setCargando(false));
+    // Primero el código del celular: sin él, la base no deja ver nada a los roles que lo exigen.
+    quePedir()
+      .catch(() => null)
+      .then(async (p) => {
+        if (!vivo) return;
+        setPedirCodigo(p);
+        if (!p) await Promise.all([recargarPerfiles(), recargarPermisos()]);
+      })
+      .finally(() => vivo && setCargando(false));
+    return () => {
+      vivo = false;
+    };
   }, [session?.user.id, recargarPerfiles, recargarPermisos]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const codigoListo = useCallback(async () => {
+    setCargando(true);
+    setPedirCodigo(null);
+    await Promise.all([recargarPerfiles(), recargarPermisos()]);
+    setCargando(false);
+  }, [recargarPerfiles, recargarPermisos]);
 
   const value = useMemo<Ctx>(() => {
     const perfil = perfiles.find((p) => p.id === session?.user.id) ?? null;
@@ -93,8 +119,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       salir: async () => {
         await supabase.auth.signOut();
       },
+      pedirCodigo,
+      codigoListo,
     };
-  }, [session, perfiles, cargando, permisos, recuperando, recargarPerfiles, recargarPermisos]);
+  }, [session, perfiles, cargando, permisos, recuperando, recargarPerfiles, recargarPermisos, pedirCodigo, codigoListo]);
 
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }

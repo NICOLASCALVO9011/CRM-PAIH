@@ -25,6 +25,8 @@ export interface ProveedorIdentidad {
   /** Bloquea o desbloquea el inicio de sesión (además de la regla «activo» de la base). */
   bloquear(id: string, bloqueado: boolean): Promise<void>;
   eliminar(id: string): Promise<void>;
+  /** Quita los códigos del celular (segundo paso) de la cuenta; al ingresar se le pedirá activar uno nuevo si su rol lo exige. */
+  quitarCodigos(id: string): Promise<number>;
 }
 
 /** Acceso a la base del CRM con la sesión de quien hace la solicitud (sus reglas de acceso aplican). */

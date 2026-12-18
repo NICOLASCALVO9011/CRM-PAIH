@@ -34,6 +34,7 @@ import { Cargando } from "./components/ui";
 import { CompletarPerfil, perfilIncompleto } from "./components/CompletarPerfil";
 import { CambiarClave } from "./components/CambiarClave";
 import { CierreInactividad } from "./components/CierreInactividad";
+import { CodigoCelular } from "./components/CodigoCelular";
 
 function SinConfigurar() {
   return (
@@ -181,7 +182,7 @@ function Layout() {
 }
 
 export default function App() {
-  const { session, perfil, cargando, salir } = useSession();
+  const { session, perfil, cargando, salir, pedirCodigo } = useSession();
   const { pathname } = useLocation();
   // Formulario público para clientes: no pide inicio de sesión.
   if (pathname === "/contacto") return <Contacto />;
@@ -194,6 +195,7 @@ export default function App() {
     );
   if (!configured) return <SinConfigurar />;
   if (!session) return <Login />;
+  if (pedirCodigo) return <CodigoCelular />;
   if (cargando && !perfil) return <Cargando texto="Cargando su perfil…" />;
   if (!perfil || !perfil.activo)
     return (
