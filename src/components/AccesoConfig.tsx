@@ -9,9 +9,11 @@ import { ACCESO_POR_DEFECTO, avisarCambioAcceso, cargarAcceso, guardarAcceso, ty
 import { ErrorBox, Interruptor, Panel, Pestanas } from "./ui";
 import { Ayuda } from "./Ayuda";
 import { ActivarCodigo } from "./CodigoCelular";
+import { NumeroInput } from "./NumeroInput";
+import { Link } from "react-router-dom";
 import { useConfirmar } from "./Confirmar";
 
-type Sub = "inactividad" | "codigo";
+type Sub = "inactividad" | "codigo" | "descargas";
 const MINUTOS = [10, 15, 20, 30, 45, 60, 90, 120, 240, 480];
 
 /** Formulario común: carga las opciones, guarda solo lo que cambió y avisa a la sesión abierta. */
@@ -275,6 +277,65 @@ function Codigo() {
   );
 }
 
+/* ---------------------------------------------------- Descargas y consultas */
+const VENTANAS = [15, 30, 60, 120, 240, 480, 1440];
+
+function Descargas() {
+  const o = useOpciones();
+  const c = o.borrador;
+  const falta = o.falta("registro_accesos_activo");
+  const apagado = !c.registro_accesos_activo || falta;
+  const ventana = (m: number) => (m < 60 ? `${m} minutos` : m === 60 ? "1 hora" : m === 1440 ? "1 día" : `${m / 60} horas`);
+  const filasMal = c.alerta_filas < 10 || c.alerta_filas > 1000000;
+  const consultasMal = c.alerta_consultas < 5 || c.alerta_consultas > 100000;
+  return (
+    <Panel titulo="Registro de descargas y consultas" color="adm">
+      {falta && <FaltaMigracion archivo="20270515000000_registro_descargas" />}
+      <label className="check" style={{ gap: 10 }}>
+        <Interruptor
+          checked={c.registro_accesos_activo}
+          disabled={falta || !o.cargado}
+          onChange={(v) => o.poner("registro_accesos_activo", v)}
+          etiqueta="Registrar descargas y consultas"
+        />
+        <span>Registrar quién descarga archivos y quién abre fichas<Ayuda id="acceso.registro" /></span>
+      </label>
+      <h3 style={{ margin: "16px 0 6px", fontSize: "1rem" }}>Alerta por descarga masiva<Ayuda id="acceso.alerta" /></h3>
+      <div className="grid3">
+        <label>
+          <span>Filas descargadas</span>
+          <NumeroInput tipo="entero" value={c.alerta_filas} disabled={apagado} onChange={(v) => o.poner("alerta_filas", v ?? 0)} />
+          {filasMal && <span className="note" style={{ color: "var(--bad)" }}>Entre 10 y 1.000.000.</span>}
+        </label>
+        <label>
+          <span>Fichas abiertas</span>
+          <NumeroInput tipo="entero" value={c.alerta_consultas} disabled={apagado} onChange={(v) => o.poner("alerta_consultas", v ?? 0)} />
+          {consultasMal && <span className="note" style={{ color: "var(--bad)" }}>Entre 5 y 100.000.</span>}
+        </label>
+        <label>
+          <span>En un lapso de</span>
+          <select value={c.alerta_minutos} disabled={apagado} onChange={(e) => o.poner("alerta_minutos", Number(e.target.value))}>
+            {(VENTANAS.includes(c.alerta_minutos) ? VENTANAS : [...VENTANAS, c.alerta_minutos].sort((a, b) => a - b)).map((m) => (
+              <option key={m} value={m}>{ventana(m)}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label className="check" style={{ gap: 10, marginTop: 10 }}>
+        <Interruptor checked={c.alerta_correo} disabled={apagado} onChange={(v) => o.poner("alerta_correo", v)} etiqueta="Avisar por correo a los administradores" />
+        <span>Avisar por correo a los administradores</span>
+      </label>
+      <p className="note">
+        {apagado
+          ? "No se registran descargas ni consultas."
+          : `Si una persona descarga más de ${c.alerta_filas.toLocaleString("es-CO")} filas o abre más de ${c.alerta_consultas.toLocaleString("es-CO")} fichas en ${ventana(c.alerta_minutos)}, queda una alerta en la Bitácora${c.alerta_correo ? " y les llega un correo a los administradores" : ""}. La alerta se da una vez por lapso y no bloquea la descarga.`}{" "}
+        <Link to="/seguridad?pestana=auditoria&vista=accesos">Ver el registro</Link>
+      </p>
+      {!filasMal && !consultasMal && <Guardar o={o} />}
+    </Panel>
+  );
+}
+
 /* -------------------------------------------------------------------- Acceso */
 export function AccesoConfig() {
   const [sub, setSub] = useState<Sub>("inactividad");
@@ -287,10 +348,12 @@ export function AccesoConfig() {
         pestanas={[
           { id: "inactividad", titulo: "Inactividad" },
           { id: "codigo", titulo: "Código del celular" },
+          { id: "descargas", titulo: "Descargas y consultas" },
         ]}
       />
       {sub === "inactividad" && <Inactividad />}
       {sub === "codigo" && <Codigo />}
+      {sub === "descargas" && <Descargas />}
     </div>
   );
 }

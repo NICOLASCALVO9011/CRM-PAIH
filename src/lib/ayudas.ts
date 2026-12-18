@@ -696,4 +696,22 @@ export const AYUDAS: Record<string, TextoAyuda> = {
     ],
     consejo: "Exíjalo al administrador y al gerente comercial: son quienes ven y cambian todo.",
   },
+  "acceso.registro": {
+    titulo: "Registro de descargas y consultas",
+    que: "Guarda quién descargó un archivo (de cualquier lista o informe, con cuántas filas) y quién abrió la ficha de una entidad u oportunidad. Lo ve solo el administrador en Seguridad › Auditoría › Descargas y consultas.",
+    casos: [
+      [ENCIENDE, "Cada descarga y cada ficha abierta queda registrada (la misma ficha cuenta una vez cada 10 minutos). Nadie puede borrar el registro."],
+      [APAGA, "No se registra nada nuevo ni se dan alertas. Lo ya registrado se conserva."],
+    ],
+  },
+  "acceso.alerta": {
+    titulo: "Alerta por descarga masiva",
+    que: "Avisa cuando una misma persona descarga o consulta mucha información en poco tiempo, que es la señal típica de alguien que se quiere llevar la base de clientes.",
+    casos: [
+      [SUBE, "Menos alertas: solo avisa ante descargas muy grandes."],
+      [BAJA, "Más alertas: puede avisar también por trabajo normal, como exportar el embudo completo."],
+      ["Qué pasa", "Queda en la Bitácora y, si lo elige, llega un correo a los administradores. No bloquea la descarga."],
+    ],
+    consejo: "Empiece con 500 filas o 100 fichas en una hora, y ajuste según lo que vea en el registro.",
+  },
 };

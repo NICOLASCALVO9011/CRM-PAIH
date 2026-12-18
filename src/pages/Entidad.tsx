@@ -13,6 +13,7 @@ import { ubicacion } from "../lib/divipola";
 import { TaskList } from "../components/TaskList";
 import { useConfirmar } from "../components/Confirmar";
 import { buscarTratamiento, nombreConTratamiento, useTratamientos } from "../lib/tratamientos";
+import { useRegistrarConsulta } from "../lib/registro";
 
 export default function EntidadPage() {
   const { confirmar } = useConfirmar();
@@ -31,6 +32,7 @@ export default function EntidadPage() {
   const opps = useQuery(() => supabase.from("oportunidades").select("*").eq("entidad_id", id).order("creado_en", { ascending: false }), [id]);
   const tareas = useQuery(() => supabase.from("tareas").select("*, oportunidades(titulo)").eq("entidad_id", id).eq("hecha", false).order("vence"), [id]);
   const e = ent.data as Entidad | null;
+  useRegistrarConsulta("entidad", id, e?.nombre);
 
   const eliminar = async () => {
     if (!e || !(await confirmar({ titulo: "Eliminar entidad", mensaje: `¿Eliminar «${e.nombre}» con sus contactos, oportunidades y tareas?`, textoAceptar: "Eliminar", peligro: true }))) return;

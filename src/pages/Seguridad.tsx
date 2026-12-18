@@ -10,6 +10,7 @@ import { ErrorBox, Interruptor, Panel, Pestanas } from "../components/ui";
 import { Auditoria } from "../components/Auditoria";
 import { UsuariosAdmin } from "../components/UsuariosAdmin";
 import { AccesoConfig } from "../components/AccesoConfig";
+import { RegistroAccesos } from "../components/RegistroAccesos";
 import { useConfirmar } from "../components/Confirmar";
 
 type PestanaId = "usuarios" | "roles" | "acceso" | "auditoria" | "bitacora" | "revision";
@@ -171,6 +172,10 @@ const TIPOS: Record<string, { grupo: string; icono: string; color: string; texto
     grupo: "sesiones", icono: "⏱", color: "var(--m-inv)",
     texto: (r) => `Se cerró la sesión de ${r.objetivo} por inactividad${r.detalle.minutos ? ` (${r.detalle.minutos} min sin uso)` : ""}`,
   },
+  alerta_descarga: {
+    grupo: "sesiones", icono: "!", color: "var(--m-glo)",
+    texto: (r) => `Alerta: ${r.objetivo} ${r.detalle.tipo === "exportar" ? `descargó ${r.detalle.total} filas` : `abrió ${r.detalle.total} fichas`} en ${r.detalle.minutos} minutos (umbral ${r.detalle.umbral})`,
+  },
   codigo_activado: { grupo: "sesiones", icono: "📱", color: "var(--m-rad)", texto: (r) => `${r.objetivo} activó su código del celular` },
   codigo_quitado: { grupo: "sesiones", icono: "📱", color: "var(--m-glo)", texto: (r) => `Quitó el código del celular de ${r.objetivo}` },
   liquidacion_cerrada: { grupo: "comisiones", icono: "$", color: "var(--m-prod)", texto: (r) => `Cerró la liquidación de comisiones de ${r.objetivo}` },
@@ -291,6 +296,21 @@ function Revision({ onAvisos }: { onAvisos: (n: number) => void }) {
   );
 }
 
+/* ----------------------------------------------------------------- Auditoría */
+function AuditoriaVistas() {
+  const [params, setParams] = useSearchParams();
+  const vista = params.get("vista") === "accesos" ? "accesos" : "cambios";
+  return (
+    <div className="stack">
+      <div className="segmento" role="group" aria-label="Qué auditar">
+        <button type="button" className={vista === "cambios" ? "activo" : ""} onClick={() => setParams({ pestana: "auditoria" }, { replace: true })}>Cambios</button>
+        <button type="button" className={vista === "accesos" ? "activo" : ""} onClick={() => setParams({ pestana: "auditoria", vista: "accesos" }, { replace: true })}>Descargas y consultas</button>
+      </div>
+      {vista === "cambios" ? <Auditoria /> : <RegistroAccesos />}
+    </div>
+  );
+}
+
 /* -------------------------------------------------------------------- Página */
 export default function Seguridad() {
   const { perfiles } = useSession();
@@ -345,7 +365,7 @@ export default function Seguridad() {
         {activa === "usuarios" && <UsuariosAdmin />}
         {activa === "roles" && <RolesPermisos />}
         {activa === "acceso" && <AccesoConfig />}
-        {activa === "auditoria" && <Auditoria />}
+        {activa === "auditoria" && <AuditoriaVistas />}
         {activa === "bitacora" && <Bitacora />}
         {activa === "revision" && <Revision onAvisos={setAvisos} />}
       </div>

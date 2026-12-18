@@ -17,6 +17,16 @@ export interface ConfigAcceso {
   inactividad_aviso: number;
   /** Roles que ingresan con el código del celular (admin, director, comercial). */
   codigo_roles: string[];
+  /** Registrar descargas de archivos y fichas abiertas. */
+  registro_accesos_activo: boolean;
+  /** Filas descargadas por una persona en la ventana que disparan la alerta. */
+  alerta_filas: number;
+  /** Fichas abiertas por una persona en la ventana que disparan la alerta. */
+  alerta_consultas: number;
+  /** Ventana de tiempo de la alerta, en minutos. */
+  alerta_minutos: number;
+  /** Avisar por correo a los administradores. */
+  alerta_correo: boolean;
 }
 
 export const ACCESO_POR_DEFECTO: ConfigAcceso = {
@@ -24,6 +34,11 @@ export const ACCESO_POR_DEFECTO: ConfigAcceso = {
   inactividad_minutos: 30,
   inactividad_aviso: 2,
   codigo_roles: ["admin", "director"],
+  registro_accesos_activo: true,
+  alerta_filas: 500,
+  alerta_consultas: 100,
+  alerta_minutos: 60,
+  alerta_correo: true,
 };
 
 const COLUMNAS = Object.keys(ACCESO_POR_DEFECTO).join(", ");

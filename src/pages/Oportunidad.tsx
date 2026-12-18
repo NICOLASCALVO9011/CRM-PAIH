@@ -23,6 +23,7 @@ import { buscarTratamiento, nombreConTratamiento, useTratamientos } from "../lib
 import { CalificacionPanel } from "../components/CalificacionPanel";
 import type { CorreoIA } from "../lib/asistente";
 import { useConfirmar } from "../components/Confirmar";
+import { useRegistrarConsulta } from "../lib/registro";
 
 export default function OportunidadPage() {
   const { confirmar, avisar } = useConfirmar();
@@ -45,6 +46,7 @@ export default function OportunidadPage() {
 
   const op = useQuery(() => supabase.from("oportunidades").select("*, entidades(id,nombre,ciudad)").eq("id", id).maybeSingle(), [id]);
   const o = op.data as Oportunidad | null;
+  useRegistrarConsulta("oportunidad", id, o ? `${o.titulo}${o.entidades?.nombre ? ` · ${o.entidades.nombre}` : ""}` : undefined);
   const props = useQuery(() => supabase.from("propuestas").select("*").eq("oportunidad_id", id).order("creado_en", { ascending: false }), [id]);
   const tareas = useQuery(() => supabase.from("tareas").select("*").eq("oportunidad_id", id).order("hecha").order("vence"), [id]);
   const eventos = useQuery(() => supabase.from("eventos").select("*, contactos(nombre,cargo)").eq("oportunidad_id", id).order("creado_en", { ascending: false }).limit(50), [id]);
