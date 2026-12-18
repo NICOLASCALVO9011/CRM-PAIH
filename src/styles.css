@@ -661,3 +661,12 @@ td.cap { white-space: nowrap; }
 .reps-informe tr.reps-aviso td:nth-child(2), tr.reps-aviso td:nth-child(2) b { color: #8a5a00; font-weight: 700; }
 tr.reps-aviso { background: #fff9ea; }
 .reps-parecida { margin-top: 4px; font-size: .82rem; color: #8a5a00; font-weight: 600; }
+
+/* Paginación de listas (src/components/Paginacion.tsx) */
+.paginador { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-top: 10px; padding: 6px 2px; }
+.paginador-tamano { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; }
+.paginador-tamano select { width: auto; padding: 2px 6px; font-size: .82rem; }
+.paginador-botones { display: inline-flex; align-items: center; gap: 6px; }
+.paginador-num { white-space: nowrap; min-width: 92px; text-align: center; }
+@media (max-width: 640px) { .paginador { justify-content: center; } .paginador > .note { width: 100%; text-align: center; } }
+.tablebox > .paginador { margin-top: 0; padding: 8px 10px; border-top: 1px solid var(--line); position: sticky; left: 0; }

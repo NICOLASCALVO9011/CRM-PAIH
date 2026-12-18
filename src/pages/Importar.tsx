@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Paginada } from "../components/Paginacion";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
@@ -366,35 +367,41 @@ export default function Importar() {
                 Estas filas tienen un nombre muy parecido a una entidad que ya está en el CRM. No se crean a menos que lo marque. Si es la misma, corrija el
                 nombre en el Excel para que coincida y así se completan sus datos.
               </p>
-              <div className="tablebox">
-                <table style={{ minWidth: 560 }}>
-                  <thead><tr><th>Fila</th><th>En el archivo</th><th>Ya en el CRM</th><th>¿Crear de todas formas?</th></tr></thead>
-                  <tbody>
-                    {parecidas.map((c) => (
-                      <tr key={c.fila}>
-                        <td>{c.fila}</td>
-                        <td><b>{c.nombre}</b><div className="note">{ubicacion(c.ciudad, c.departamento)}</div></td>
-                        <td><Link to={`/entidades/${c.parecida!.id}`} target="_blank">{c.parecida!.nombre}</Link></td>
-                        <td>
-                          <label className="check">
-                            <input
-                              type="checkbox"
-                              checked={crearIgual.has(c.fila)}
-                              onChange={(e) => {
-                                const s = new Set(crearIgual);
-                                if (e.target.checked) s.add(c.fila);
-                                else s.delete(c.fila);
-                                setCrearIgual(s);
-                              }}
-                            />
-                            Es otra entidad
-                          </label>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Paginada filas={parecidas}>
+                {(visibles) => (
+                  <>
+                  <div className="tablebox">
+                    <table style={{ minWidth: 560 }}>
+                      <thead><tr><th>Fila</th><th>En el archivo</th><th>Ya en el CRM</th><th>¿Crear de todas formas?</th></tr></thead>
+                      <tbody>
+                        {visibles.map((c) => (
+                          <tr key={c.fila}>
+                            <td>{c.fila}</td>
+                            <td><b>{c.nombre}</b><div className="note">{ubicacion(c.ciudad, c.departamento)}</div></td>
+                            <td><Link to={`/entidades/${c.parecida!.id}`} target="_blank">{c.parecida!.nombre}</Link></td>
+                            <td>
+                              <label className="check">
+                                <input
+                                  type="checkbox"
+                                  checked={crearIgual.has(c.fila)}
+                                  onChange={(e) => {
+                                    const s = new Set(crearIgual);
+                                    if (e.target.checked) s.add(c.fila);
+                                    else s.delete(c.fila);
+                                    setCrearIgual(s);
+                                  }}
+                                />
+                                Es otra entidad
+                              </label>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  </>
+                )}
+              </Paginada>
             </Panel>
           )}
 
@@ -404,47 +411,59 @@ export default function Importar() {
                 <input type="checkbox" checked={completar} onChange={(e) => setCompletar(e.target.checked)} />
                 Completar los datos que les faltan en el CRM con los del archivo (no se reemplaza ningún dato que ya tengan)
               </label>
-              <div className="tablebox">
-                <table style={{ minWidth: 560 }}>
-                  <thead><tr><th>Fila</th><th>Entidad</th><th>Se completa</th></tr></thead>
-                  <tbody>
-                    {porCompletar.map((x) => (
-                      <tr key={x.c.fila}>
-                        <td>{x.c.fila}</td>
-                        <td><Link to={`/entidades/${x.c.existenteId}`} target="_blank">{x.c.nombre}</Link></td>
-                        <td>{[...Object.keys(x.patch).map((k) => ETIQUETAS[k] ?? k), ...(x.gerente ? ["gerente"] : []), ...(x.tratamiento ? [`tratamiento del gerente (${x.tratamiento.tratamiento})`] : [])].join(", ")}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Paginada filas={porCompletar}>
+                {(visibles) => (
+                  <>
+                  <div className="tablebox">
+                    <table style={{ minWidth: 560 }}>
+                      <thead><tr><th>Fila</th><th>Entidad</th><th>Se completa</th></tr></thead>
+                      <tbody>
+                        {visibles.map((x) => (
+                          <tr key={x.c.fila}>
+                            <td>{x.c.fila}</td>
+                            <td><Link to={`/entidades/${x.c.existenteId}`} target="_blank">{x.c.nombre}</Link></td>
+                            <td>{[...Object.keys(x.patch).map((k) => ETIQUETAS[k] ?? k), ...(x.gerente ? ["gerente"] : []), ...(x.tratamiento ? [`tratamiento del gerente (${x.tratamiento.tratamiento})`] : [])].join(", ")}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  </>
+                )}
+              </Paginada>
             </Panel>
           )}
 
           <Panel titulo={`2. Revise lo que se va a crear (${validas.length})`}>
             {validas.length ? (
-              <div className="tablebox">
-                <table style={{ minWidth: 900 }}>
-                  <thead>
-                    <tr><th>Fila</th><th>Entidad</th><th>NIT</th><th>Ciudad</th><th>Gerente</th><th>Etapa</th><th className="r">Mensual</th><th>Visita</th><th>Avisos</th></tr>
-                  </thead>
-                  <tbody>
-                    {validas.map((c) => (
-                      <tr key={c.fila}>
-                        <td>{c.fila}</td>
-                        <td><b>{c.nombre}</b><div className="note">{c.tipo === "ese" ? "ESE" : "Privada"} · {c.complejidad}</div></td>
-                        <td className="money">{nitLegible(c.nit) || "—"}</td>
-                        <td>{ubicacion(c.ciudad, c.departamento) || "—"}</td>
-                        <td>{c.gerente ? nombreConTratamiento(c.gerente.nombre, buscarTratamiento(c.gerente.tratamiento, tratamientos)) : <span className="note">Sin gerente</span>}</td>
-                        <td>{etapaDe(c.etapa).nombre}</td>
-                        <td className="r money">{c.valorMensual ? cop(c.valorMensual) : "—"}</td>
-                        <td>{c.proximaVisita ? fecha(c.proximaVisita) : "—"}</td>
-                        <td className="note">{c.avisos.join(" ")}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Paginada filas={validas}>
+                {(visibles) => (
+                  <>
+                  <div className="tablebox">
+                    <table style={{ minWidth: 900 }}>
+                      <thead>
+                        <tr><th>Fila</th><th>Entidad</th><th>NIT</th><th>Ciudad</th><th>Gerente</th><th>Etapa</th><th className="r">Mensual</th><th>Visita</th><th>Avisos</th></tr>
+                      </thead>
+                      <tbody>
+                        {visibles.map((c) => (
+                          <tr key={c.fila}>
+                            <td>{c.fila}</td>
+                            <td><b>{c.nombre}</b><div className="note">{c.tipo === "ese" ? "ESE" : "Privada"} · {c.complejidad}</div></td>
+                            <td className="money">{nitLegible(c.nit) || "—"}</td>
+                            <td>{ubicacion(c.ciudad, c.departamento) || "—"}</td>
+                            <td>{c.gerente ? nombreConTratamiento(c.gerente.nombre, buscarTratamiento(c.gerente.tratamiento, tratamientos)) : <span className="note">Sin gerente</span>}</td>
+                            <td>{etapaDe(c.etapa).nombre}</td>
+                            <td className="r money">{c.valorMensual ? cop(c.valorMensual) : "—"}</td>
+                            <td>{c.proximaVisita ? fecha(c.proximaVisita) : "—"}</td>
+                            <td className="note">{c.avisos.join(" ")}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  </>
+                )}
+              </Paginada>
             ) : (
               <p className="empty">No hay entidades nuevas para crear.</p>
             )}

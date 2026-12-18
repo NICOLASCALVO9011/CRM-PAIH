@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorText } from "./supabase";
 
-/** Carga datos con una función async y permite recargarlos. */
-export function useQuery<T>(fn: () => PromiseLike<{ data: T | null; error: unknown }>, deps: unknown[]) {
+/**
+ * Carga datos con una función async y permite recargarlos.
+ * Si la consulta pide el total ({ count: "exact" }), queda en `count` (sirve para paginar en la base).
+ */
+export function useQuery<T>(fn: () => PromiseLike<{ data: T | null; error: unknown; count?: number | null }>, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null);
+  const [count, setCount] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const fnRef = useRef(fn);
@@ -20,6 +24,7 @@ export function useQuery<T>(fn: () => PromiseLike<{ data: T | null; error: unkno
       else {
         setError("");
         setData(r.data);
+        setCount(typeof r.count === "number" ? r.count : null);
       }
     } catch (e) {
       if (n === seq.current) setError(errorText(e));
@@ -32,5 +37,5 @@ export function useQuery<T>(fn: () => PromiseLike<{ data: T | null; error: unkno
     reload();
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { data, error, loading, reload, setData };
+  return { data, count, error, loading, reload, setData };
 }

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { Paginador, useTamanoPagina } from "../components/Paginacion";
 import { useSearchParams } from "react-router-dom";
 import { supabase, errorText } from "../lib/supabase";
 import { useSession } from "../lib/session";
@@ -187,12 +188,19 @@ const fechaHora = (s: string) =>
 
 function Bitacora() {
   const { nombre } = useSession();
-  const [limite, setLimite] = useState(100);
+  const [tamano, setTamano] = useTamanoPagina();
+  const [pagina, setPagina] = useState(0);
   const [grupo, setGrupo] = useState("");
   const acciones = useMemo(() => Object.entries(TIPOS).filter(([, t]) => !grupo || t.grupo === grupo).map(([k]) => k), [grupo]);
   const q = useQuery(
-    () => supabase.from("bitacora_seguridad").select("*").in("accion", acciones).order("creado_en", { ascending: false }).limit(limite),
-    [limite, acciones],
+    () =>
+      supabase
+        .from("bitacora_seguridad")
+        .select("*", { count: "exact" })
+        .in("accion", acciones)
+        .order("creado_en", { ascending: false })
+        .range(pagina * tamano, pagina * tamano + tamano - 1),
+    [pagina, tamano, acciones],
   );
   const regs = (q.data as Registro[] | null) ?? [];
   return (
@@ -200,7 +208,7 @@ function Bitacora() {
       <div className="toolbar" style={{ marginBottom: 10, alignItems: "center" }}>
         <div className="segmento" role="group" aria-label="Filtrar bitácora">
           {GRUPOS.map((g) => (
-            <button key={g.id} type="button" className={grupo === g.id ? "activo" : ""} onClick={() => setGrupo(g.id)}>{g.titulo}</button>
+            <button key={g.id} type="button" className={grupo === g.id ? "activo" : ""} onClick={() => { setGrupo(g.id); setPagina(0); }}>{g.titulo}</button>
           ))}
         </div>
       </div>
@@ -224,11 +232,7 @@ function Bitacora() {
           );
         })}
       </ul>
-      {regs.length >= limite && (
-        <div className="actions" style={{ justifyContent: "center", marginTop: 10 }}>
-          <button type="button" onClick={() => setLimite(limite + 100)}>Ver más</button>
-        </div>
-      )}
+      <Paginador pagina={pagina} tamano={tamano} total={q.count} enPagina={regs.length} onPagina={setPagina} onTamano={(n) => { setTamano(n); setPagina(0); }} />
       <p className="note" style={{ marginTop: 10 }}>
         Se registran cambios de usuarios, roles, permisos, configuración, eliminaciones, cierres de comisiones y cierres de sesión automáticos. Nadie puede editar ni borrar
         la bitácora desde el CRM.

@@ -7,6 +7,7 @@ import { ESTADO_ENTIDAD, copCorto, diasDesde, etapa as etapaDe, fecha, hoy, suma
 import type { Entidad, Etapa, Tarea } from "../lib/types";
 import { Cargando, ErrorBox, Panel, Pill } from "../components/ui";
 import { TaskList } from "../components/TaskList";
+import { usePaginacion } from "../components/Paginacion";
 
 /** Una fila de la vista visitas_candidatas. */
 interface Candidata {
@@ -101,6 +102,7 @@ export default function Visitas() {
         return (a.ultimo_contacto ?? "").localeCompare(b.ultimo_contacto ?? "");
       });
   }, [todas, buscar, mostrar]);
+  const pag = usePaginacion(filas);
 
   const alternar = (id: string) =>
     setMarcadas((s) => {
@@ -248,7 +250,7 @@ export default function Visitas() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filas.map((c) => (
+                    {pag.filas.map((c) => (
                       <tr key={c.id} className={marcadas.has(c.id) ? "marcada" : ""} onClick={(e) => !(e.target as HTMLElement).closest("a,input") && alternar(c.id)}>
                         <td>
                           <input type="checkbox" checked={marcadas.has(c.id)} onChange={() => alternar(c.id)} aria-label={"Visitar " + c.nombre} />
@@ -296,6 +298,7 @@ export default function Visitas() {
                     ))}
                   </tbody>
                 </table>
+                {pag.control}
               </div>
             </>
           )}

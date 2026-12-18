@@ -8,6 +8,7 @@ import { nombreCompletoValido } from "./CompletarPerfil";
 import { ErrorBox, Interruptor, Modal, Panel, Pestanas } from "./ui";
 import { useConfirmar } from "./Confirmar";
 import { useNombreEmpresa } from "../lib/nombreSistema";
+import { usePaginacion } from "./Paginacion";
 
 const ORDEN_ROLES: Rol[] = ["admin", "director", "comercial"];
 const CORREO = /^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/i;
@@ -364,6 +365,7 @@ export function UsuariosAdmin() {
     .filter((p) => verInactivos || p.activo)
     .filter((p) => !q || `${p.nombre} ${p.correo} ${p.cargo}`.toLowerCase().includes(q))
     .sort((a, b) => Number(b.activo) - Number(a.activo) || ORDEN_ROLES.indexOf(a.rol) - ORDEN_ROLES.indexOf(b.rol) || a.nombre.localeCompare(b.nombre));
+  const pag = usePaginacion(lista);
 
   return (
     <div className="stack">
@@ -388,7 +390,7 @@ export function UsuariosAdmin() {
           <table style={{ minWidth: 640 }}>
             <thead><tr><th>Persona</th><th>Rol</th><th style={{ textAlign: "center" }}>Puede entrar</th><th /></tr></thead>
             <tbody>
-              {lista.map((p) => {
+              {pag.filas.map((p) => {
                 const yo = p.id === perfil?.id;
                 return (
                   <tr key={p.id} className={p.activo ? "" : "inactiva"}>
@@ -421,6 +423,7 @@ export function UsuariosAdmin() {
               {!lista.length && <tr><td colSpan={4} className="empty">Nadie coincide con la búsqueda.</td></tr>}
             </tbody>
           </table>
+          {pag.control}
         </div>
       </Panel>
       <Panel titulo="Cómo funciona" color="teal">

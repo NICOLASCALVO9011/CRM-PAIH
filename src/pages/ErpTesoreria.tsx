@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { usePaginacion } from "../components/Paginacion";
 import { Link } from "react-router-dom";
 import { errorText, supabase } from "../lib/supabase";
 import { useQuery } from "../lib/useQuery";
@@ -49,6 +50,7 @@ export function Cartera() {
   const facturas = useMemo(() => (q.data as FacturaCartera[] | null) ?? [], [q.data]);
   const pendientes = facturas.filter((f) => f.saldo > 0);
   const filas = facturas.filter((f) => (filtro === "todas" ? true : filtro === "vencidas" ? f.saldo > 0 && f.dias_vencida > 0 : f.saldo > 0));
+  const pagFa = usePaginacion(filas);
   const suma = (fs: FacturaCartera[]) => fs.reduce((s, f) => s + Number(f.saldo), 0);
   const mes = inicioMesDe(hoyISO());
   const recaudadoMes = facturas.filter((f) => f.ultimo_pago && f.ultimo_pago >= mes).length;
@@ -63,6 +65,7 @@ export function Cartera() {
     }
     return [...m.values()].sort((a, b) => b.total - a.total);
   }, [pendientes]);
+  const pagPc = usePaginacion(porCliente);
 
   const exportar = () =>
     descargarCSV("cartera", [
@@ -113,7 +116,7 @@ export function Cartera() {
                 </tr>
               </thead>
               <tbody>
-                {filas.map((f) => (
+                {pagFa.filas.map((f) => (
                   <tr key={f.id}>
                     <td>{f.numero_completo}{f.tipo === "cuenta_cobro" && <span className="note"> cuenta de cobro</span>}</td>
                     <td>{f.entidad_id ? <Link to={`/entidades/${f.entidad_id}`}>{f.cliente}</Link> : f.cliente}</td>
@@ -130,6 +133,7 @@ export function Cartera() {
                 ))}
               </tbody>
             </table>
+            {pagFa.control}
           </div>
         )}
       </Panel>
@@ -145,7 +149,7 @@ export function Cartera() {
                 </tr>
               </thead>
               <tbody>
-                {porCliente.map((c) => (
+                {pagPc.filas.map((c) => (
                   <tr key={c.cliente}>
                     <td>{c.cliente}</td>
                     {edades.map((e) => <td key={e} style={derecha}>{c.edades[e] ? cop(c.edades[e]) : "—"}</td>)}
@@ -154,6 +158,7 @@ export function Cartera() {
                 ))}
               </tbody>
             </table>
+            {pagPc.control}
           </div>
         </Panel>
       )}
@@ -270,6 +275,7 @@ export function Tesoreria() {
   const editable = puede("tesoreria");
   const lista = (cuentas.data as CuentaTesoreria[] | null) ?? [];
   const filas = ((movs.data as Movimiento[] | null) ?? []).filter((m) => (!cuentaFiltro || m.cuenta_id === cuentaFiltro) && (!tipoFiltro || m.tipo === tipoFiltro));
+  const pagM = usePaginacion(filas);
   const recargar = () => setVersion((v) => v + 1);
   const total = lista.filter((c) => c.activa).reduce((s, c) => s + Number(c.saldo ?? 0), 0);
   const ingresos = filas.filter((m) => m.tipo === "ingreso" && m.categoria !== "traslado").reduce((s, m) => s + Number(m.valor), 0);
@@ -373,7 +379,7 @@ export function Tesoreria() {
                 </tr>
               </thead>
               <tbody>
-                {filas.map((m) => (
+                {pagM.filas.map((m) => (
                   <tr key={m.id}>
                     <td>{fecha(m.fecha)}</td>
                     <td>{m.cuenta}</td>
@@ -403,6 +409,7 @@ export function Tesoreria() {
                 ))}
               </tbody>
             </table>
+            {pagM.control}
           </div>
         )}
       </Panel>
@@ -703,6 +710,7 @@ export function Conciliacion() {
   const d = datos.data;
   const cerrada = d?.hist.find((h) => h.periodo === periodo && h.cerrada);
   const movs = d?.movs ?? [];
+  const pagCo = usePaginacion(movs);
   const sinMarcar = movs.filter((m) => !m.conciliado);
   const cuadre = cuadreConciliacion(d?.libros ?? 0, sinMarcar, extracto);
   const terminado = fin < hoyISO();
@@ -798,7 +806,7 @@ export function Conciliacion() {
                     </tr>
                   </thead>
                   <tbody>
-                    {movs.map((m) => (
+                    {pagCo.filas.map((m) => (
                       <tr key={m.id}>
                         <td><input type="checkbox" aria-label="Aparece en el extracto" checked={m.conciliado} disabled={!editable} onChange={(e) => marcar(m, e.target.checked)} /></td>
                         <td>{fecha(m.fecha)}{m.fecha < periodo && <div className="note">de un mes anterior</div>}</td>
@@ -809,6 +817,7 @@ export function Conciliacion() {
                     ))}
                   </tbody>
                 </table>
+                {pagCo.control}
               </div>
             )}
             {editable && (

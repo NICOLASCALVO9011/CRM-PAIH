@@ -11,6 +11,7 @@ import type { Contacto, Entidad } from "../lib/types";
 import { Cargando, ErrorBox, Pill } from "../components/ui";
 import { EntidadForm } from "../components/forms";
 import { useConfirmar } from "../components/Confirmar";
+import { usePaginacion } from "../components/Paginacion";
 
 type Fila = Entidad & { contactos: Pick<Contacto, "nombre" | "tratamiento" | "cargo" | "es_gerente" | "correo" | "telefono">[]; oportunidades: { id: string; etapa: string }[] };
 
@@ -51,6 +52,7 @@ export default function Entidades() {
     () => [...new Set(((q.data as Fila[] | null) ?? []).map((e) => e.departamento).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")),
     [q.data],
   );
+  const pag = usePaginacion(filas);
 
   const exportar = () =>
     descargarCSV(`entidades-paih-${new Date().toISOString().slice(0, 10)}.csv`, [
@@ -129,7 +131,7 @@ export default function Entidades() {
               </tr>
             </thead>
             <tbody>
-              {filas.map((e) => {
+              {pag.filas.map((e) => {
                 const g = e.contactos.find((c) => c.es_gerente);
                 const abiertas = e.oportunidades.filter((o) => o.etapa !== "ganada" && o.etapa !== "perdida").length;
                 return (
@@ -155,6 +157,7 @@ export default function Entidades() {
               )}
             </tbody>
           </table>
+          {pag.control}
         </div>
       )}
       <EntidadForm abierto={nueva} onCerrar={() => setNueva(false)} onGuardado={(e) => { setNueva(false); nav(`/entidades/${e.id}`); }} />
@@ -166,6 +169,7 @@ export default function Entidades() {
 function Duplicados({ filas, onFusion }: { filas: Fila[]; onFusion: () => void }) {
   const { confirmar } = useConfirmar();
   const parejas = useMemo(() => parejasDuplicadas(filas), [filas]);
+  const pag = usePaginacion(parejas);
   const [ocupado, setOcupado] = useState("");
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -194,7 +198,7 @@ function Duplicados({ filas, onFusion }: { filas: Fila[]; onFusion: () => void }
           <>
             <p className="note" style={{ margin: 0 }}>Mismo NIT, o nombre muy parecido en el mismo municipio. Elija cuál se conserva: la otra pasa a ella con todo lo que tiene.</p>
             <ul className="tasks">
-              {parejas.map(({ a, b, motivo }) => (
+              {pag.filas.map(({ a, b, motivo }) => (
                 <li key={a.id + b.id} className="duplicado">
                   <div className="tt">
                     <div className="meta"><span className="txt-alerta">{motivo}</span></div>
@@ -213,6 +217,7 @@ function Duplicados({ filas, onFusion }: { filas: Fila[]; onFusion: () => void }
                 </li>
               ))}
             </ul>
+            {pag.control}
           </>
         ) : (
           <p className="empty">No encontré entidades duplicadas.</p>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as EventoMouse } from "react";
+import { usePaginacion } from "./Paginacion";
 import { Link } from "react-router-dom";
 import { ETAPAS_ABIERTAS, copCorto, cop, etapa as etapaDe, fecha } from "../lib/format";
 import type { Etapa, Oportunidad } from "../lib/types";
@@ -150,6 +151,7 @@ export function EmbudoGrafico({
       })
       .sort((a, b) => Number(b.valor_mensual) - Number(a.valor_mensual));
   }, [ops, calif, sel, hayFoco]);
+  const pag = usePaginacion(lista);
 
   return (
     <div className="embudo-grafico">
@@ -379,7 +381,7 @@ export function EmbudoGrafico({
                   </tr>
                 </thead>
                 <tbody>
-                  {lista.slice(0, 100).map((o) => {
+                  {pag.filas.map((o) => {
                     const c = calif.get(o.id);
                     const g = grupoDe(c);
                     const cerrada = o.etapa === "ganada" || o.etapa === "perdida";
@@ -412,11 +414,11 @@ export function EmbudoGrafico({
                   })}
                 </tbody>
               </table>
+              {pag.control}
             </div>
           ) : (
             <p className="note" style={{ padding: 14, margin: 0 }}>No hay oportunidades aquí con estos filtros.</p>
           )}
-          {lista.length > 100 && <p className="note" style={{ padding: "0 14px 10px", margin: 0 }}>Se muestran las 100 de mayor valor. Use los filtros para ver menos.</p>}
         </section>
       ) : (
         <p className="note eg-pista">Haga clic en una franja o en un color para ver esas oportunidades.</p>

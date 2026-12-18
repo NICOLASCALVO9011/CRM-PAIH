@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Paginada, usePaginacion } from "../components/Paginacion";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { errorText, supabase } from "../lib/supabase";
 import { useQuery } from "../lib/useQuery";
@@ -197,26 +198,32 @@ function Bandeja({ recargarEstado }: { recargarEstado: () => void }) {
             {filtro === "investigado" ? "No hay prospectos por revisar. Pulse «Ejecutar ahora» o espere la próxima corrida." : "No hay prospectos en esta lista."}
           </p>
         ) : (
-          <ul className="agente-lista">
-            {lista.map((p) => (
-              <li key={p.id}>
-                <button type="button" className={p.id === elegido ? "activa" : ""} onClick={() => setElegido(p.id)} aria-pressed={p.id === elegido}>
-                  <span className={"agente-clase clase-" + (p.clasificacion ?? "x")} aria-label={p.clasificacion ? `Clase ${p.clasificacion}` : "Sin clase"}>
-                    {p.clasificacion ?? "·"}
-                  </span>
-                  <span className="agente-item">
-                    <b>{p.nombre}</b>
-                    <small>
-                      {p.municipio}, {p.departamento}
-                      {p.camas ? ` · ${p.camas} camas` : ""}
-                      {p.complejidad ? ` · ${p.complejidad.toLowerCase()}` : ""}
-                    </small>
-                  </span>
-                  <span className="num">{p.puntaje ?? p.puntaje_reglas}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <Paginada filas={lista}>
+            {(visibles) => (
+              <>
+              <ul className="agente-lista">
+                {visibles.map((p) => (
+                  <li key={p.id}>
+                    <button type="button" className={p.id === elegido ? "activa" : ""} onClick={() => setElegido(p.id)} aria-pressed={p.id === elegido}>
+                      <span className={"agente-clase clase-" + (p.clasificacion ?? "x")} aria-label={p.clasificacion ? `Clase ${p.clasificacion}` : "Sin clase"}>
+                        {p.clasificacion ?? "·"}
+                      </span>
+                      <span className="agente-item">
+                        <b>{p.nombre}</b>
+                        <small>
+                          {p.municipio}, {p.departamento}
+                          {p.camas ? ` · ${p.camas} camas` : ""}
+                          {p.complejidad ? ` · ${p.complejidad.toLowerCase()}` : ""}
+                        </small>
+                      </span>
+                      <span className="num">{p.puntaje ?? p.puntaje_reglas}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              </>
+            )}
+          </Paginada>
         )}
       </Panel>
       {actual ? (
@@ -414,6 +421,7 @@ function Detalle({ p, sistema, alCambiar }: { p: Prospecto; sistema: string; alC
 function Corridas() {
   const q = useQuery(() => supabase.from("agente_corridas").select("*").order("creado_en", { ascending: false }).limit(100), []);
   const lista = (q.data ?? []) as Corrida[];
+  const pagK = usePaginacion(lista);
   return (
     <Panel titulo="Historial de corridas" color="teal">
       <ErrorBox error={q.error} reintentar={q.reload} />
@@ -424,7 +432,7 @@ function Corridas() {
               <tr><th>Fecha</th><th>Origen</th><th>Estado</th><th className="r">Prospectos</th><th className="r">Investigados</th><th className="r">Errores</th><th className="r">Costo</th><th>Detalle</th></tr>
             </thead>
             <tbody>
-              {lista.map((k) => (
+              {pagK.filas.map((k) => (
                 <tr key={k.id}>
                   <td className="cap">{fechaHora(k.creado_en)}</td>
                   <td>{k.origen === "programada" ? "Programada" : "Manual"}</td>
@@ -438,6 +446,7 @@ function Corridas() {
               ))}
             </tbody>
           </table>
+          {pagK.control}
         </div>
       )}
     </Panel>
