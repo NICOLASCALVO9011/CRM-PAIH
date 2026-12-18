@@ -120,6 +120,8 @@ ARCHIVOS=(
   supabase/tests/cierre_inactividad.sql
   supabase/migrations/20270510000000_codigo_celular.sql
   supabase/tests/codigo_celular.sql
+  supabase/migrations/20270515000000_registro_descargas.sql
+  supabase/tests/registro_descargas.sql
   supabase/tests/endurecer_permisos.sql
 )
 

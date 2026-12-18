@@ -1,4 +1,5 @@
 import type { Canal, CategoriaPronostico, Etapa, EstadoCliente, EstadoPropuesta, ResultadoActividad, Tarea, Entidad } from "./types";
+import { registrarAcceso } from "./registro";
 
 export const ETAPAS: { id: Etapa; nombre: string; prob: number; color: string }[] = [
   { id: "prospecto", nombre: "Prospecto", prob: 10, color: "var(--muted)" },
@@ -189,8 +190,12 @@ export function vencimiento(t: Pick<Tarea, "vence" | "hecha">) {
   return { txt: fecha(t.vence), cls: "" };
 }
 
-/** Descarga filas como CSV con separador ; (Excel en español). */
+/**
+ * Descarga filas como CSV con separador ; (Excel en español). Toda descarga pasa por aquí y queda en
+ * Seguridad › Auditoría › Descargas y consultas (quién, qué archivo y cuántas filas; la primera fila son los títulos).
+ */
 export function descargarCSV(nombre: string, filas: (string | number | boolean | null | undefined)[][]) {
+  registrarAcceso("exportar", nombre.split(/[-_.]/)[0] || nombre, "", nombre, Math.max(0, filas.length - 1));
   const csv = "﻿" + filas.map((f) => f.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
