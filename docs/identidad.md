@@ -40,3 +40,16 @@ auditoría). El correo y la contraseña viven en el proveedor; cuando el correo 
    y el disparador `crear_perfil` por una llamada del servidor al crear la cuenta.
 
 Las reglas de negocio, la Bitácora y la Auditoría no cambian.
+
+## Código del celular (segundo paso)
+
+Seguridad › Acceso › Código del celular define qué roles ingresan con un código de una app autenticadora (TOTP).
+La regla la cumple la base: `mi_rol()`, `es_miembro()` y `tiene_permiso()` exigen `sesion_verificada()` (migración
+`20270510000000_codigo_celular.sql`). Lo propio del proveedor está en cuatro lugares:
+
+| Pieza | Dónde | Hoy (Supabase Auth) |
+|---|---|---|
+| Nivel de la sesión | `nivel_sesion()` en la base | claim `aal` del token (`aal2` = verificó el código) |
+| Códigos activos | `codigos_activos()` en la base | tabla `auth.mfa_factors` |
+| Activar y verificar | `src/lib/codigo.ts` | `supabase.auth.mfa` (enroll, challengeAndVerify) |
+| Quitar el código de alguien | `quitarCodigos()` en `functions/_identidad/supabase.ts` | API de administración `/admin/users/{id}/factors` |

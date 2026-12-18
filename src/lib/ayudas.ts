@@ -687,4 +687,13 @@ export const AYUDAS: Record<string, TextoAyuda> = {
       [BAJA, "El aviso interrumpe menos, pero da menos tiempo para reaccionar."],
     ],
   },
+  "acceso.codigo": {
+    titulo: "Código del celular",
+    que: "Un segundo paso al ingresar: después de la contraseña se escribe un código de 6 números que genera una app gratuita del celular (Google Authenticator, Microsoft Authenticator o Authy). Cambia cada 30 segundos.",
+    casos: [
+      ["Rol marcado", "Esas personas no pueden ver ni cambiar nada sin el código; la regla la cumple la base de datos, no solo la pantalla. La primera vez lo activan escaneando un código QR."],
+      ["Rol sin marcar", "Ingresan solo con contraseña. Si alguien activa su código por su cuenta, igual se le pide."],
+    ],
+    consejo: "Exíjalo al administrador y al gerente comercial: son quienes ven y cambian todo.",
+  },
 };

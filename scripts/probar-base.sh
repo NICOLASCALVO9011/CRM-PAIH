@@ -118,6 +118,8 @@ ARCHIVOS=(
   supabase/tests/reps_depuracion.sql
   supabase/migrations/20270505000000_cierre_inactividad.sql
   supabase/tests/cierre_inactividad.sql
+  supabase/migrations/20270510000000_codigo_celular.sql
+  supabase/tests/codigo_celular.sql
   supabase/tests/endurecer_permisos.sql
 )
 

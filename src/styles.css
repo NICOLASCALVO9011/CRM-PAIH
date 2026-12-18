@@ -483,6 +483,15 @@ dialog.confirmar { width: min(460px, calc(100vw - 24px)); }
 dialog.confirmar .mensaje { white-space: pre-line; color: var(--fg); }
 dialog.confirmar .puntos { margin: 0; padding-left: 20px; color: var(--fg); }
 dialog.confirmar .cuenta-regresiva { font-size: 2.2rem; font-weight: 700; color: var(--navy); text-align: center; margin: 10px 0; font-variant-numeric: tabular-nums; }
+.codigo-card { width: min(460px, 100%); }
+.codigo-activar { display: flex; flex-direction: column; gap: 12px; }
+.pasos-codigo { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: .9rem; color: var(--fg); }
+.pasos-codigo .qr { display: flex; justify-content: center; margin: 8px 0 4px; min-height: 180px; align-items: center; }
+.pasos-codigo .qr img { background: #fff; padding: 6px; border: 1px solid var(--line); border-radius: 8px; }
+.pasos-codigo .secreto { display: block; margin-top: 6px; font-size: .95rem; letter-spacing: .05em; word-break: break-all; user-select: all; }
+.chip.ok { background: var(--ok-soft); color: var(--m-rad); font-weight: 600; }
+.chip.aviso { background: #fdf3dc; color: #8a5a00; font-weight: 600; }
+input.campo-codigo { font-size: 1.6rem; letter-spacing: .4em; text-align: center; font-variant-numeric: tabular-nums; }
 button.peligro { background: var(--bad); border-color: var(--bad); color: #fff; }
 
 /* Colores y logo del sistema */
