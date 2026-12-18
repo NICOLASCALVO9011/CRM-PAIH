@@ -491,6 +491,7 @@ dialog.confirmar .cuenta-regresiva { font-size: 2.2rem; font-weight: 700; color:
 .pasos-codigo .secreto { display: block; margin-top: 6px; font-size: .95rem; letter-spacing: .05em; word-break: break-all; user-select: all; }
 .chip.ok { background: var(--ok-soft); color: var(--m-rad); font-weight: 600; }
 .chip.aviso { background: #fdf3dc; color: #8a5a00; font-weight: 600; }
+.sesiones-persona { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 input.campo-codigo { font-size: 1.6rem; letter-spacing: .4em; text-align: center; font-variant-numeric: tabular-nums; }
 button.peligro { background: var(--bad); border-color: var(--bad); color: #fff; }
 

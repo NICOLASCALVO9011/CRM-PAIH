@@ -27,6 +27,8 @@ export interface ConfigAcceso {
   alerta_minutos: number;
   /** Avisar por correo a los administradores. */
   alerta_correo: boolean;
+  /** Sesiones abiertas a la vez por persona (0 = sin límite). */
+  sesiones_max: number;
 }
 
 export const ACCESO_POR_DEFECTO: ConfigAcceso = {
@@ -39,6 +41,7 @@ export const ACCESO_POR_DEFECTO: ConfigAcceso = {
   alerta_consultas: 100,
   alerta_minutos: 60,
   alerta_correo: true,
+  sesiones_max: 0,
 };
 
 const COLUMNAS = Object.keys(ACCESO_POR_DEFECTO).join(", ");
@@ -118,4 +121,12 @@ export function leerMotivoSalida() {
   const m = sessionStorage.getItem(CLAVE_MOTIVO) ?? "";
   sessionStorage.removeItem(CLAVE_MOTIVO);
   return m;
+}
+
+/** «Chrome en Windows», «Safari en iPhone»… a partir del navegador que reporta la sesión. */
+export function describirNavegador(ua: string): string {
+  if (!ua) return "Navegador desconocido";
+  const nav = /Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Navegador";
+  const so = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "";
+  return so ? `${nav} en ${so}` : nav;
 }

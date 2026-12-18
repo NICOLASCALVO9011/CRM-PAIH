@@ -35,6 +35,7 @@ import { CompletarPerfil, perfilIncompleto } from "./components/CompletarPerfil"
 import { CambiarClave } from "./components/CambiarClave";
 import { CierreInactividad } from "./components/CierreInactividad";
 import { CodigoCelular } from "./components/CodigoCelular";
+import { VigilanteSesion } from "./components/VigilanteSesion";
 
 function SinConfigurar() {
   return (
@@ -103,6 +104,7 @@ function Layout() {
   return (
     <>
       <CierreInactividad />
+      <VigilanteSesion />
       <header className="brand">
         <div className="inner">
           <NavLink to="/" className="logo">
