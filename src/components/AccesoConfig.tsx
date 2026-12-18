@@ -5,7 +5,7 @@ import { useQuery } from "../lib/useQuery";
 import { ROLES } from "../lib/permisos";
 import type { Rol } from "../lib/types";
 import { gestionarUsuario } from "../lib/identidad";
-import { ACCESO_POR_DEFECTO, avisarCambioAcceso, cargarAcceso, guardarAcceso, type ConfigAcceso } from "../lib/acceso";
+import { ACCESO_POR_DEFECTO, avisarCambioAcceso, cargarAcceso, describirNavegador, guardarAcceso, type ConfigAcceso } from "../lib/acceso";
 import { ErrorBox, Interruptor, Panel, Pestanas } from "./ui";
 import { Ayuda } from "./Ayuda";
 import { ActivarCodigo } from "./CodigoCelular";
@@ -13,7 +13,7 @@ import { NumeroInput } from "./NumeroInput";
 import { Link } from "react-router-dom";
 import { useConfirmar } from "./Confirmar";
 
-type Sub = "inactividad" | "codigo" | "descargas";
+type Sub = "inactividad" | "codigo" | "descargas" | "sesiones";
 const MINUTOS = [10, 15, 20, 30, 45, 60, 90, 120, 240, 480];
 
 /** Formulario común: carga las opciones, guarda solo lo que cambió y avisa a la sesión abierta. */
@@ -336,6 +336,129 @@ function Descargas() {
   );
 }
 
+/* --------------------------------------------------------- Sesiones abiertas */
+type Sesion = { id: string; usuario_id: string; creada: string; actividad: string; nivel: string; ip: string; navegador: string; actual: boolean };
+
+function hace(s: string) {
+  const min = Math.max(0, Math.round((Date.now() - new Date(s).getTime()) / 60000));
+  if (min < 2) return "ahora";
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `hace ${h} h`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "hace 1 día" : `hace ${d} días`;
+}
+const fechaCorta = (s: string) =>
+  new Date(s).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" });
+
+function Sesiones() {
+  const o = useOpciones();
+  const { perfiles } = useSession();
+  const { confirmar } = useConfirmar();
+  const q = useQuery(() => supabase.rpc("sesiones_abiertas"), []);
+  const [ocupado, setOcupado] = useState("");
+  const [error, setError] = useState("");
+  const [msg, setMsg] = useState("");
+  const lista = (q.data as Sesion[] | null) ?? [];
+  const personas = perfiles
+    .map((p) => ({ p, sesiones: lista.filter((s) => s.usuario_id === p.id) }))
+    .filter((x) => x.sesiones.length > 0);
+  const falta = o.falta("sesiones_max");
+
+  const cerrar = async (s: Sesion | null, usuario: string) => {
+    const quien = perfiles.find((p) => p.id === usuario);
+    const nombreQuien = quien?.nombre || quien?.correo || "esta persona";
+    const ok = await confirmar({
+      titulo: s ? "Cerrar sesión" : "Cerrar todas sus sesiones",
+      mensaje: s ? `¿Cerrar la sesión de ${nombreQuien} en ${describirNavegador(s.navegador)}?` : `¿Cerrar todas las sesiones abiertas de ${nombreQuien}?`,
+      puntos: ["Deja de ver datos de inmediato y en menos de un minuto vuelve a la pantalla de ingreso.", "Puede volver a ingresar con su contraseña: para impedirlo, desactive su cuenta en Usuarios.", "Queda en la Bitácora de seguridad."],
+      textoAceptar: "Cerrar sesión",
+      peligro: true,
+    });
+    if (!ok) return;
+    setError("");
+    setMsg("");
+    setOcupado(s?.id ?? usuario);
+    const r = s ? await supabase.rpc("cerrar_sesion_remota", { p_sesion: s.id }) : await supabase.rpc("cerrar_sesiones_usuario", { p_usuario: usuario });
+    setOcupado("");
+    if (r.error) return setError(errorText(r.error));
+    setMsg(s ? `Se cerró la sesión de ${nombreQuien}.` : `Se cerraron ${r.data ?? 0} sesiones de ${nombreQuien}.`);
+    q.reload();
+  };
+
+  return (
+    <div className="stack">
+      <Panel titulo="Sesiones abiertas" color="adm" accion={<button type="button" onClick={q.reload}>Actualizar</button>}>
+        <ErrorBox error={q.error || error} reintentar={q.error ? q.reload : undefined} />
+        {q.error.includes("sesiones_abiertas") && <FaltaMigracion archivo="20270520000000_sesiones_abiertas" />}
+        {msg && <div className="okbox" role="status">{msg}</div>}
+        {!q.error && !q.loading && !personas.length && <div className="empty">No hay sesiones abiertas.</div>}
+        <div className="stack" style={{ gap: 14 }}>
+          {personas.map(({ p, sesiones }) => (
+            <div key={p.id} className="sesiones-persona">
+              <div className="row" style={{ alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                <div>
+                  <b>{p.nombre || p.correo}</b> <span className="note">· {ROLES[p.rol]} · {sesiones.length} {sesiones.length === 1 ? "sesión" : "sesiones"}</span>
+                </div>
+                {sesiones.some((s) => !s.actual) && (
+                  <button type="button" className="small" disabled={ocupado === p.id} onClick={() => cerrar(null, p.id)}>
+                    {ocupado === p.id ? "Cerrando…" : sesiones.some((s) => s.actual) ? "Cerrar las demás" : "Cerrar todas"}
+                  </button>
+                )}
+              </div>
+              <div className="tablebox" style={{ marginTop: 6 }}>
+                <table>
+                  <thead>
+                    <tr><th>Equipo</th><th>Desde</th><th>Último uso</th><th>Código del celular</th><th /></tr>
+                  </thead>
+                  <tbody>
+                    {sesiones.map((s) => (
+                      <tr key={s.id}>
+                        <td>{describirNavegador(s.navegador)}{s.ip && <div className="note">IP {s.ip}</div>}</td>
+                        <td>{fechaCorta(s.creada)}</td>
+                        <td>{hace(s.actividad)}</td>
+                        <td>{s.nivel === "aal2" ? <span className="chip ok">Verificado</span> : <span className="note">No</span>}</td>
+                        <td style={{ textAlign: "right" }}>
+                          {s.actual ? (
+                            <span className="chip">Esta sesión</span>
+                          ) : (
+                            <button type="button" className="small" disabled={ocupado === s.id} onClick={() => cerrar(s, p.id)}>
+                              {ocupado === s.id ? "Cerrando…" : "Cerrar"}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="note" style={{ marginTop: 10 }}>
+          Una sesión sigue abierta hasta que la persona pulse «Salir», se cierre por inactividad o usted la cierre aquí. «Último uso» es la última
+          vez que el sistema renovó la sesión (cada hora, más o menos, mientras se usa).
+        </p>
+      </Panel>
+      <Panel titulo="Límite de sesiones por persona" color="teal">
+        <label>
+          <span>Sesiones abiertas a la vez<Ayuda id="acceso.sesiones_max" /></span>
+          <select value={o.borrador.sesiones_max} disabled={falta || !o.cargado} onChange={(e) => o.poner("sesiones_max", Number(e.target.value))} style={{ maxWidth: 320 }}>
+            <option value={0}>Sin límite</option>
+            {[1, 2, 3, 4, 5, 10].map((n) => <option key={n} value={n}>{n === 1 ? "1 (un solo equipo a la vez)" : `${n} equipos a la vez`}</option>)}
+          </select>
+        </label>
+        <p className="note">
+          {o.borrador.sesiones_max
+            ? `Si alguien ingresa en un equipo más, se cierra su sesión más antigua. Queda en la Bitácora.`
+            : "Cada persona puede tener abiertas las sesiones que quiera (computador, celular, otro navegador)."}
+        </p>
+        <Guardar o={o} />
+      </Panel>
+    </div>
+  );
+}
+
 /* -------------------------------------------------------------------- Acceso */
 export function AccesoConfig() {
   const [sub, setSub] = useState<Sub>("inactividad");
@@ -349,11 +472,13 @@ export function AccesoConfig() {
           { id: "inactividad", titulo: "Inactividad" },
           { id: "codigo", titulo: "Código del celular" },
           { id: "descargas", titulo: "Descargas y consultas" },
+          { id: "sesiones", titulo: "Sesiones abiertas" },
         ]}
       />
       {sub === "inactividad" && <Inactividad />}
       {sub === "codigo" && <Codigo />}
       {sub === "descargas" && <Descargas />}
+      {sub === "sesiones" && <Sesiones />}
     </div>
   );
 }

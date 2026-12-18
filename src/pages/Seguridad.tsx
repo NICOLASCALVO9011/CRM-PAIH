@@ -176,6 +176,14 @@ const TIPOS: Record<string, { grupo: string; icono: string; color: string; texto
     grupo: "sesiones", icono: "!", color: "var(--m-glo)",
     texto: (r) => `Alerta: ${r.objetivo} ${r.detalle.tipo === "exportar" ? `descargó ${r.detalle.total} filas` : `abrió ${r.detalle.total} fichas`} en ${r.detalle.minutos} minutos (umbral ${r.detalle.umbral})`,
   },
+  sesion_cerrada: {
+    grupo: "sesiones", icono: "⏻", color: "var(--m-glo)",
+    texto: (r) => (Number(r.detalle.sesiones) > 1 ? `Cerró ${r.detalle.sesiones} sesiones de ${r.objetivo}` : `Cerró a distancia una sesión de ${r.objetivo}`),
+  },
+  sesion_limite: {
+    grupo: "sesiones", icono: "⏻", color: "var(--m-inv)",
+    texto: (r) => `Se cerró la sesión más antigua de ${r.objetivo} por el límite de ${r.detalle.maximo} a la vez`,
+  },
   codigo_activado: { grupo: "sesiones", icono: "📱", color: "var(--m-rad)", texto: (r) => `${r.objetivo} activó su código del celular` },
   codigo_quitado: { grupo: "sesiones", icono: "📱", color: "var(--m-glo)", texto: (r) => `Quitó el código del celular de ${r.objetivo}` },
   liquidacion_cerrada: { grupo: "comisiones", icono: "$", color: "var(--m-prod)", texto: (r) => `Cerró la liquidación de comisiones de ${r.objetivo}` },
@@ -241,7 +249,7 @@ function Bitacora() {
       </ul>
       <Paginador pagina={pagina} tamano={tamano} total={q.count} enPagina={regs.length} onPagina={setPagina} onTamano={(n) => { setTamano(n); setPagina(0); }} />
       <p className="note" style={{ marginTop: 10 }}>
-        Se registran cambios de usuarios, roles, permisos, configuración, eliminaciones, cierres de comisiones, cierres de sesión automáticos y cambios del código del celular. Nadie puede editar ni borrar
+        Se registran cambios de usuarios, roles, permisos, configuración, eliminaciones, cierres de comisiones, cierres de sesión (automáticos o a distancia), cambios del código del celular y alertas de descargas. Nadie puede editar ni borrar
         la bitácora desde el CRM.
       </p>
     </Panel>
