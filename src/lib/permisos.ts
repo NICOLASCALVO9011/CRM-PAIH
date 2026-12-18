@@ -2,7 +2,7 @@ import type { Rol } from "./types";
 
 export type Permiso =
   | "embudo" | "entidades" | "visitas" | "propuestas" | "tareas" | "pronostico" | "informes" | "comisiones" | "configuracion"
-  | "ver_todo" | "gerencia" | "reasignar" | "eliminar" | "importar" | "exportar" | "asistente"
+  | "ver_todo" | "ver_entidades" | "gerencia" | "reasignar" | "eliminar" | "importar" | "exportar" | "asistente"
   | "whatsapp" | "terceros" | "contabilidad" | "facturacion" | "tesoreria" | "agente";
 
 /** Descripción corta de cada rol. */
@@ -51,6 +51,7 @@ export const CATALOGO: { grupo: string; items: { id: Permiso; titulo: string; ay
     grupo: "Datos",
     items: [
       { id: "ver_todo", titulo: "Ver todo el equipo", ayuda: "Ver oportunidades, propuestas, tareas y metas de todos. Sin esta casilla, solo ve las que tiene a cargo." },
+      { id: "ver_entidades", titulo: "Ver todas las entidades", ayuda: "Ver todas las clínicas y hospitales con sus contactos. Sin esta casilla, solo ve las que tiene a cargo (es el responsable o tiene una oportunidad en ella)." },
     ],
   },
   {
@@ -66,7 +67,7 @@ export const CATALOGO: { grupo: string; items: { id: Permiso; titulo: string; ay
   },
 ];
 
-const VENDEDOR: Permiso[] = ["embudo", "entidades", "visitas", "propuestas", "tareas", "pronostico", "asistente", "whatsapp"];
+const VENDEDOR: Permiso[] = ["embudo", "entidades", "ver_entidades", "visitas", "propuestas", "tareas", "pronostico", "asistente", "whatsapp"];
 const TODOS: Permiso[] = CATALOGO.flatMap((g) => g.items.map((i) => i.id));
 
 /** Se usan solo mientras la migración de permisos no se haya ejecutado en Supabase. */

@@ -13,7 +13,7 @@ import { NumeroInput } from "./NumeroInput";
 import { Link } from "react-router-dom";
 import { useConfirmar } from "./Confirmar";
 
-type Sub = "inactividad" | "codigo" | "descargas" | "sesiones";
+type Sub = "inactividad" | "codigo" | "descargas" | "sesiones" | "entidades";
 const MINUTOS = [10, 15, 20, 30, 45, 60, 90, 120, 240, 480];
 
 /** Formulario común: carga las opciones, guarda solo lo que cambió y avisa a la sesión abierta. */
@@ -459,6 +459,83 @@ function Sesiones() {
   );
 }
 
+/* --------------------------------------------------------- Entidades a cargo */
+const ROLES_ENTIDADES: Rol[] = ["comercial", "director"];
+
+function EntidadesACargo() {
+  const { perfiles, recargarPermisos } = useSession();
+  const q = useQuery(() => supabase.from("permisos_rol").select("rol, permitido").eq("permiso", "ver_entidades"), []);
+  const sin = useQuery(() => supabase.rpc("entidades_sin_responsable"), []);
+  const [guardando, setGuardando] = useState("");
+  const [error, setError] = useState("");
+  const [msg, setMsg] = useState("");
+  const filas = (q.data as { rol: Rol; permitido: boolean }[] | null) ?? [];
+  const falta = !q.loading && !q.error && filas.length === 0;
+  const sinResponsable = typeof sin.data === "number" ? sin.data : null;
+
+  const cambiar = async (rol: Rol, soloACargo: boolean) => {
+    setError("");
+    setMsg("");
+    setGuardando(rol);
+    const { error } = await supabase.from("permisos_rol").update({ permitido: !soloACargo }).eq("rol", rol).eq("permiso", "ver_entidades");
+    setGuardando("");
+    if (error) return setError(errorText(error));
+    setMsg(soloACargo ? `Listo: cada ${ROLES[rol].toLowerCase()} ve solo las entidades a su cargo.` : `Listo: ${ROLES[rol]} ve todas las entidades.`);
+    q.reload();
+    recargarPermisos();
+  };
+
+  return (
+    <div className="stack">
+      <Panel titulo="Ver solo las entidades a cargo" color="adm">
+        {falta && <FaltaMigracion archivo="20270525000000_entidades_a_cargo" />}
+        <p className="note" style={{ marginBottom: 10 }}>
+          Con la opción encendida, esas personas solo ven, editan y consultan las clínicas y hospitales a su cargo, con sus contactos. La regla
+          la cumple la base de datos.<Ayuda id="acceso.entidades" />
+        </p>
+        <div className="stack" style={{ gap: 8 }}>
+          {ROLES_ENTIDADES.map((r) => {
+            const f = filas.find((x) => x.rol === r);
+            const personas = perfiles.filter((p) => p.activo && p.rol === r).length;
+            return (
+              <label key={r} className="check" style={{ gap: 10 }}>
+                <Interruptor
+                  checked={f ? !f.permitido : false}
+                  disabled={!f || guardando === r}
+                  onChange={(v) => cambiar(r, v)}
+                  etiqueta={`${ROLES[r]}: ver solo las entidades a su cargo`}
+                />
+                <span><b>{ROLES[r]}</b>: ver solo las entidades a su cargo <span className="note">({personas} {personas === 1 ? "persona" : "personas"})</span></span>
+              </label>
+            );
+          })}
+        </div>
+        <ErrorBox error={q.error || error} />
+        {msg && <div className="okbox" role="status">{msg}</div>}
+        <p className="note" style={{ marginTop: 8 }}>
+          Es la misma casilla «Ver todas las entidades» de Roles y permisos (encendida aquí = apagada allá). Se guarda al instante, queda en
+          Auditoría y aplica la próxima vez que la persona abra una pantalla. El administrador siempre ve todo.
+        </p>
+      </Panel>
+      <Panel titulo="Qué cuenta como «a su cargo»" color="teal">
+        <ul className="chequeos">
+          <li className="chequeo manual"><span className="estado" aria-hidden="true">1</span><div>Es el <b>responsable</b> de la entidad.</div></li>
+          <li className="chequeo manual"><span className="estado" aria-hidden="true">2</span><div>Es el responsable de alguna <b>oportunidad</b> de esa entidad.</div></li>
+          <li className="chequeo manual"><span className="estado" aria-hidden="true">3</span><div>La <b>creó</b> y todavía no tiene responsable.</div></li>
+        </ul>
+        {sinResponsable !== null && sinResponsable > 0 && (
+          <p className="note" style={{ marginTop: 8 }}>
+            Hay <b>{sinResponsable.toLocaleString("es-CO")}</b> {sinResponsable === 1 ? "entidad sin responsable" : "entidades sin responsable"}: con la
+            opción encendida, nadie de ese rol las verá (salvo quien las creó o tenga una oportunidad en ellas). Asígneles responsable en{" "}
+            <Link to="/entidades">Entidades</Link> antes de encenderla.
+          </p>
+        )}
+        {sinResponsable === 0 && <p className="note" style={{ marginTop: 8 }}>✓ Todas las entidades tienen responsable.</p>}
+      </Panel>
+    </div>
+  );
+}
+
 /* -------------------------------------------------------------------- Acceso */
 export function AccesoConfig() {
   const [sub, setSub] = useState<Sub>("inactividad");
@@ -473,12 +550,14 @@ export function AccesoConfig() {
           { id: "codigo", titulo: "Código del celular" },
           { id: "descargas", titulo: "Descargas y consultas" },
           { id: "sesiones", titulo: "Sesiones abiertas" },
+          { id: "entidades", titulo: "Entidades a cargo" },
         ]}
       />
       {sub === "inactividad" && <Inactividad />}
       {sub === "codigo" && <Codigo />}
       {sub === "descargas" && <Descargas />}
       {sub === "sesiones" && <Sesiones />}
+      {sub === "entidades" && <EntidadesACargo />}
     </div>
   );
 }
