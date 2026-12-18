@@ -668,4 +668,23 @@ export const AYUDAS: Record<string, TextoAyuda> = {
     ],
     consejo: "Escriba un motivo claro: le sirve a quien revise la lista después.",
   },
+  // ── Seguridad › Acceso ─────────────────────────────────────────────────────
+  "acceso.inactividad": {
+    titulo: "Cerrar la sesión por inactividad",
+    que: "Si nadie mueve el mouse, escribe ni toca la pantalla durante el tiempo elegido, el sistema cierra la sesión solo. Protege la información cuando alguien deja el computador abierto.",
+    casos: [
+      [ENCIENDE, "Antes de cerrar aparece un aviso con cuenta regresiva y el botón «Seguir trabajando». Si el computador estuvo apagado o el navegador cerrado más tiempo del permitido, al volver hay que ingresar de nuevo."],
+      [APAGA, "La sesión queda abierta hasta que la persona pulse «Salir»."],
+      ["Varias pestañas", "Trabajar en una pestaña mantiene abiertas las demás del mismo navegador."],
+    ],
+    consejo: "30 minutos es un buen equilibrio. Para equipos compartidos, use 10 o 15.",
+  },
+  "acceso.aviso": {
+    titulo: "Minutos de aviso",
+    que: "Cuánto tiempo antes del cierre aparece la cuenta regresiva.",
+    casos: [
+      [SUBE, "Hay más margen para volver al computador y pulsar «Seguir trabajando»."],
+      [BAJA, "El aviso interrumpe menos, pero da menos tiempo para reaccionar."],
+    ],
+  },
 };

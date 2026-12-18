@@ -116,6 +116,8 @@ ARCHIVOS=(
   supabase/tests/agente_comercial.sql
   supabase/migrations/20270425000000_reps_depuracion.sql
   supabase/tests/reps_depuracion.sql
+  supabase/migrations/20270505000000_cierre_inactividad.sql
+  supabase/tests/cierre_inactividad.sql
   supabase/tests/endurecer_permisos.sql
 )
 

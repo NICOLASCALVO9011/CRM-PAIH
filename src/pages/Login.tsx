@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { supabase, errorText } from "../lib/supabase";
 import { nombreEmpresa, useNombreSistema } from "../lib/nombreSistema";
 import { urlLogo, useMarca } from "../lib/marca";
+import { leerMotivoSalida, marcarActividad } from "../lib/acceso";
 
 export default function Login() {
   const nombreSistema = useNombreSistema();
@@ -12,6 +13,8 @@ export default function Login() {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  // Si la sesión se cerró sola (por ejemplo, por inactividad), se explica una vez.
+  const [motivo] = useState(leerMotivoSalida);
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
@@ -19,6 +22,7 @@ export default function Login() {
     setMsg("");
     setOcupado(true);
     if (modo === "clave") {
+      marcarActividad();
       const { error } = await supabase.auth.signInWithPassword({ email: correo.trim(), password: clave });
       if (error) setError(errorText(error));
     } else {
@@ -91,6 +95,7 @@ export default function Login() {
               <input type="password" autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} required />
             </label>
           )}
+          {motivo && !error && !msg && <div className="okbox" role="status">{motivo}</div>}
           {error && <div className="error" role="alert">{error}</div>}
           {msg && <div className="okbox" role="status">{msg}</div>}
           <button type="submit" className="primary" disabled={ocupado}>

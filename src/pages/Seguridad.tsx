@@ -8,9 +8,10 @@ import { CATALOGO, PERMISOS_POR_DEFECTO, ROLES, ROLES_AYUDA, type Permiso } from
 import { ErrorBox, Interruptor, Panel, Pestanas } from "../components/ui";
 import { Auditoria } from "../components/Auditoria";
 import { UsuariosAdmin } from "../components/UsuariosAdmin";
+import { AccesoConfig } from "../components/AccesoConfig";
 import { useConfirmar } from "../components/Confirmar";
 
-type PestanaId = "usuarios" | "roles" | "auditoria" | "bitacora" | "revision";
+type PestanaId = "usuarios" | "roles" | "acceso" | "auditoria" | "bitacora" | "revision";
 type FilaPermiso = { rol: Rol; permiso: Permiso; permitido: boolean };
 type Chequeo = { id: string; titulo: string; estado: "ok" | "aviso" | "riesgo"; detalle: string };
 type Registro = { id: number; creado_en: string; actor_id: string | null; actor_nombre?: string; accion: string; objetivo: string; detalle: Record<string, unknown> };
@@ -165,12 +166,17 @@ const TIPOS: Record<string, { grupo: string; icono: string; color: string; texto
     grupo: "configuracion", icono: "🔑", color: "var(--m-fact)",
     texto: (r) => (r.detalle.nueva ? "Creó la clave de conexión del agente comercial" : "Cambió la clave de conexión del agente comercial"),
   },
+  sesion_inactividad: {
+    grupo: "sesiones", icono: "⏱", color: "var(--m-inv)",
+    texto: (r) => `Se cerró la sesión de ${r.objetivo} por inactividad${r.detalle.minutos ? ` (${r.detalle.minutos} min sin uso)` : ""}`,
+  },
   liquidacion_cerrada: { grupo: "comisiones", icono: "$", color: "var(--m-prod)", texto: (r) => `Cerró la liquidación de comisiones de ${r.objetivo}` },
   liquidacion_reabierta: { grupo: "comisiones", icono: "$", color: "var(--m-prod)", texto: (r) => `Reabrió la liquidación de comisiones de ${r.objetivo}` },
 };
 const GRUPOS = [
   { id: "", titulo: "Todo" }, { id: "usuarios", titulo: "Usuarios" }, { id: "permisos", titulo: "Permisos" },
   { id: "eliminaciones", titulo: "Eliminaciones" }, { id: "configuracion", titulo: "Configuración" }, { id: "comisiones", titulo: "Comisiones" },
+  { id: "sesiones", titulo: "Sesiones" },
 ];
 function tituloPermiso(p: unknown) {
   for (const g of CATALOGO) for (const it of g.items) if (it.id === p) return it.titulo;
@@ -224,7 +230,7 @@ function Bitacora() {
         </div>
       )}
       <p className="note" style={{ marginTop: 10 }}>
-        Se registran cambios de usuarios, roles, permisos, configuración, eliminaciones y cierres de comisiones. Nadie puede editar ni borrar
+        Se registran cambios de usuarios, roles, permisos, configuración, eliminaciones, cierres de comisiones y cierres de sesión automáticos. Nadie puede editar ni borrar
         la bitácora desde el CRM.
       </p>
     </Panel>
@@ -237,6 +243,7 @@ const MANUALES: { titulo: string; detalle: string }[] = [
   { titulo: "Verificación en dos pasos en sus cuentas", detalle: "Active la verificación en dos pasos en Supabase, GitHub y Cloudflare. Quien entra ahí puede cambiar todo." },
   { titulo: "Clave secreta fuera del navegador", detalle: "La clave «service_role» de Supabase nunca va en .env.local ni en una variable VITE_: solo como secreto (tipo Secret) SUPABASE_SERVICE_ROLE_KEY en Cloudflare, para invitar usuarios." },
   { titulo: "Copias de seguridad", detalle: "Con el plan Pro de Supabase hay copias diarias. Revise en Database › Backups que existan." },
+  { titulo: "Inactividad también en el servidor (opcional)", detalle: "El CRM ya cierra la sesión por inactividad en el navegador (Seguridad › Acceso). Con el plan Pro de Supabase puede reforzarlo en Authentication › Sessions › «Inactivity timeout», con un tiempo igual o mayor." },
   { titulo: "Contraseñas", detalle: "En Authentication › Policies exija mínimo 8 caracteres y active la revisión de contraseñas filtradas." },
 ];
 
@@ -283,7 +290,7 @@ export default function Seguridad() {
   const { perfiles } = useSession();
   const [params, setParams] = useSearchParams();
   const [avisos, setAvisos] = useState(0);
-  const activa = (["usuarios", "roles", "auditoria", "bitacora", "revision"].includes(params.get("pestana") ?? "") ? params.get("pestana") : "usuarios") as PestanaId;
+  const activa = (["usuarios", "roles", "acceso", "auditoria", "bitacora", "revision"].includes(params.get("pestana") ?? "") ? params.get("pestana") : "usuarios") as PestanaId;
   const revision = useQuery(() => supabase.rpc("revision_seguridad"), []);
   useEffect(() => {
     if (revision.data) setAvisos((revision.data as Chequeo[]).filter((c) => c.estado !== "ok").length);
@@ -304,7 +311,7 @@ export default function Seguridad() {
       <div className="page-head">
         <div>
           <h1>Seguridad</h1>
-          <p className="sub">Usuarios, roles y permisos, auditoría de cambios y revisión. Solo la ve el administrador.</p>
+          <p className="sub">Usuarios, roles y permisos, reglas de acceso, auditoría de cambios y revisión. Solo la ve el administrador.</p>
         </div>
       </div>
       <div className="seg-kpis">
@@ -322,6 +329,7 @@ export default function Seguridad() {
         pestanas={[
           { id: "usuarios", titulo: "Usuarios" },
           { id: "roles", titulo: "Roles y permisos" },
+          { id: "acceso", titulo: "Acceso" },
           { id: "auditoria", titulo: "Auditoría" },
           { id: "bitacora", titulo: "Bitácora de seguridad" },
           { id: "revision", titulo: "Revisión", aviso: avisos },
@@ -330,6 +338,7 @@ export default function Seguridad() {
       <div role="tabpanel">
         {activa === "usuarios" && <UsuariosAdmin />}
         {activa === "roles" && <RolesPermisos />}
+        {activa === "acceso" && <AccesoConfig />}
         {activa === "auditoria" && <Auditoria />}
         {activa === "bitacora" && <Bitacora />}
         {activa === "revision" && <Revision onAvisos={setAvisos} />}

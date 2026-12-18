@@ -33,6 +33,7 @@ import PropuestaCliente from "./pages/PropuestaCliente";
 import { Cargando } from "./components/ui";
 import { CompletarPerfil, perfilIncompleto } from "./components/CompletarPerfil";
 import { CambiarClave } from "./components/CambiarClave";
+import { CierreInactividad } from "./components/CierreInactividad";
 
 function SinConfigurar() {
   return (
@@ -100,6 +101,7 @@ function Layout() {
 
   return (
     <>
+      <CierreInactividad />
       <header className="brand">
         <div className="inner">
           <NavLink to="/" className="logo">
