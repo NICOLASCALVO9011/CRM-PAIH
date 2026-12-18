@@ -122,6 +122,8 @@ ARCHIVOS=(
   supabase/tests/codigo_celular.sql
   supabase/migrations/20270515000000_registro_descargas.sql
   supabase/tests/registro_descargas.sql
+  supabase/migrations/20270520000000_sesiones_abiertas.sql
+  supabase/tests/sesiones_abiertas.sql
   supabase/migrations/20270601000000_propuesta_respuesta_cliente.sql
   supabase/tests/propuesta_respuesta_cliente.sql
   supabase/tests/endurecer_permisos.sql

@@ -723,4 +723,13 @@ export const AYUDAS: Record<string, TextoAyuda> = {
     ],
     consejo: "Empiece con 500 filas o 100 fichas en una hora, y ajuste según lo que vea en el registro.",
   },
+  "acceso.sesiones_max": {
+    titulo: "Límite de sesiones por persona",
+    que: "Cuántos equipos o navegadores puede tener abiertos cada persona al mismo tiempo.",
+    casos: [
+      ["Con límite", "Al ingresar en un equipo más, se cierra sola su sesión más antigua. Sirve para evitar que alguien comparta su cuenta."],
+      ["Sin límite", "Cada persona puede tener abierto el CRM en el computador, el celular y otros navegadores a la vez."],
+    ],
+    consejo: "2 o 3 permite computador y celular sin que la cuenta se comparta.",
+  },
 };

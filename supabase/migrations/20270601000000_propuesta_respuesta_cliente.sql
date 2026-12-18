@@ -16,7 +16,7 @@
 -- Si algo falta, no sale y el comercial recibe un aviso con el motivo; la tarea «Enviar la propuesta» sigue ahí.
 --
 -- La lógica es SQL estándar (funciones y disparadores), sin depender de servicios de Supabase.
--- Ejecutar después de 20270515000000_registro_descargas.sql.
+-- Ejecutar después de 20270520000000_sesiones_abiertas.sql.
 
 -- ---------------------------------------------------------------------------
 -- 1. Datos nuevos
